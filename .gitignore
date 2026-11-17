@@ -12,3 +12,6 @@ coverage.out
 
 # Never commit populated private mapping or credentials.
 .cse/
+
+# Local session handoff note (not shared)
+.session-handoff.md

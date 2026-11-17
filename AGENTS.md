@@ -4,6 +4,11 @@
 
 **Start of every development session:** the developer works on several PCs. Before changing anything, run `git fetch` and compare `dev` with `origin/dev`. If local `dev` is behind, say so and pull before starting work.
 
+**Session economy (development sessions):** long history and long tool output are re-read every turn, so keep both small.
+- Report only what matters from tests and builds: use `go test -count=1`, and show failures plus the final pass/fail line, not full logs. Read large files by range and search with Grep instead of dumping them; hand wide searches to an Explore subagent.
+- Do not change tools, MCP servers or model mid-task; suggest a new session instead.
+- When a task ends and the next one is unrelated, suggest `/clear`. Before a long break, write a 3-line Goal / Done / Next note to the git-ignored `.session-handoff.md`; at the start of a session, read it if present. Compact only with explicit keep-instructions, and only while the session is still active.
+
 Distribution is **Dev → userinstall branch (git) → UserInstall**, with a ZIP as the fallback and optional **UserInstall ↔ UserSync**. `scripts/package-userinstall.ps1` builds the teacher-facing tree; a teacher's clone of the `userinstall` branch (or the extracted fallback ZIP) is already UserInstall and runs in place. In a git install git owns the playbooks and `AGENTS.md`/`CLAUDE.md`, and the teacher's choices live in `Teacher_Override.md` and `context/`. Setup connects apps and Canvas without creating a second product folder. These are role names, not mandatory directory names. Keep existing CLI/API/storage spellings (`install`, `--workspace`, `install_root`, `sync_root`, `local`/`sync`) compatible.
 
 **Developer or teacher?** If the user is writing code, fixing bugs, building the Engine, running tests or discussing architecture, follow this file. If they ask for classroom work (an assignment, a page, a quiz, scoring, class setup), stop acting as a software engineer: read [workspace-template/TEACHER.md](workspace-template/TEACHER.md) and the matching playbook, and speak in plain classroom terms. Real teacher work belongs in UserInstall, not Dev.
