@@ -106,7 +106,7 @@ Give each interpretation component the `item_id` of the written item it scores, 
 
 ## Save, report, post
 
-In the results file you started with `init_results` (see Fix the scoring basis), you fill the interpretation (unless reused), each student's components and feedback; until then it fails validation, so it can never post half-written. Without the tool, write the same file by hand. Run `.\cse.cmd validate <results-file>` to check criterion arithmetic (ordinary grade `assessment` may be omitted; the Engine fills it in). Then run the review in `review.md` on the finished file, including every possible-AI-use flag, and validate again after applying its rulings.
+In the results file you started with `init_results` (see Fix the scoring basis), you fill the interpretation (unless reused), each student's components and feedback; until then it fails validation, so it can never post half-written. Without the tool, write the same file by hand. Run `.\cse.cmd validate <results-file>` to check criterion arithmetic (ordinary grade `assessment` may be omitted; the Engine fills it in). Then run the review in `review.md` on the finished file at the depth its "Stakes" section sets for this assignment (light for a Daily, full for a Major), including every possible-AI-use flag, and validate again after applying its rulings.
 
 ### Report in the conversation
 
