@@ -804,6 +804,12 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 			return e
 		}
 	}
+	if !definite(g.Outcomes.Comment) && domain.PointsOnly(g.Feedback, g.Components) {
+		g.Outcomes.Comment = domain.ActionOutcome{Status: "not-requested", Message: "points only; no feedback written"}
+		if e := save(); e != nil {
+			return e
+		}
+	}
 	if !definite(g.Outcomes.Comment) {
 		text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *rubric, Interpretation: v.Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: workspace.ReplaceStudentName(g.Feedback, source.student), Late: isLate(g.LateTiming), Entered: entered, Header: g.Header})
 		if e != nil {

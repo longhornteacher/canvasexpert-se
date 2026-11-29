@@ -505,6 +505,20 @@ type ComponentScore struct {
 
 // ItemFeedback reports whether every part carries its own feedback, so the
 // comment needs no closing feedback.
+// PointsOnly reports a grade with no feedback written anywhere: the score is
+// posted and no comment is added.
+func PointsOnly(feedback string, components []ComponentScore) bool {
+	if strings.TrimSpace(feedback) != "" {
+		return false
+	}
+	for _, c := range components {
+		if strings.TrimSpace(c.Feedback) != "" || strings.TrimSpace(c.Exemplar) != "" {
+			return false
+		}
+	}
+	return true
+}
+
 func ItemFeedback(components []ComponentScore) bool {
 	for _, c := range components {
 		if strings.TrimSpace(c.Feedback) == "" {

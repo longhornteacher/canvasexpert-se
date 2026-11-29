@@ -722,6 +722,9 @@ func validateDocument(path string, roots ...string) error {
 		return e
 	}
 	kind, kindErr := workspace.DocumentKind(b)
+	if kind == "" && kindErr != nil && !strings.Contains(kindErr.Error(), "kind is required") {
+		return kindErr
+	}
 	var target any
 	switch kind {
 	case "assignment":
