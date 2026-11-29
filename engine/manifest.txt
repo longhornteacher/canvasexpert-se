@@ -1,6 +1,6 @@
 # Written by scripts/package-userinstall.ps1. get-engine.cmd and the Engine read this file.
-version=2.6.1
-identity=2.6.1
-base_url=https://github.com/longhornteacher/canvasexpert-se/releases/download/v2.6.1
-sha256.cse.exe=2a57e6f5dacb21b447432536a61195d1c6096bd9a11d4afe6118013e70a514ac
-sha256.CanvasExpert-SE-Cowork.mcpb=c04d873a06b52dd9302ff466859de7b7a70f956d510d9092e07cf6a6a3d3ba8a
+version=2.6.2
+identity=2.6.2
+base_url=https://github.com/longhornteacher/canvasexpert-se/releases/download/v2.6.2
+sha256.cse.exe=5c76f1df4f99b216cfedf28b2110b4b52727ffd52a495af1097088261ce0cf30
+sha256.CanvasExpert-SE-Cowork.mcpb=1737da00a17f2b8c7b2560d45d2f700c86fc7a2cd64804df7a8b413302624f62
