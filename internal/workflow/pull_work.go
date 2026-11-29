@@ -333,6 +333,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 			}
 		}
 		summaryStart := len(report.Assignments)
+		var sessionAssignments []Assignment
 		for _, a := range assignments {
 			setPhase("discovery")
 			row := PullAssignmentSummary{Outcome: "not-reached", Course: course.Nickname, AssignmentID: a.ID, Title: a.Name, NeedsGradingCount: a.NeedsGradingCount, DueState: assignmentDueState(a, time.Now())}
@@ -344,32 +345,32 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				group := groups[*a.AssignmentGroupID]
 				row.AssignmentGroupName, row.AssignmentGroupWeight = group.Name, group.Weight
 			}
+			if options.Session {
+				// Classify once so the list and broad pull use the same candidates.
+				switch {
+				case query == "" && a.NeedsGradingCount != nil && *a.NeedsGradingCount == 0:
+					row.Outcome = "skipped"
+					row.SkipReason = "Canvas reports no work needing grading"
+				case query == "" && a.InClosedGradingPeriod:
+					row.Outcome = "skipped"
+					row.ClosedGradingPeriod = true
+					row.SkipReason = "closed grading period, not pulled"
+				case options.List:
+					row.Outcome = "listed"
+				default:
+					sessionAssignments = append(sessionAssignments, a)
+				}
+			}
 			report.Assignments = append(report.Assignments, row)
 		}
 		if options.List {
-			// The rows above come from assignment discovery alone. Give each one
-			// its final outcome without fetching anything per assignment.
-			for i, a := range assignments {
-				row := &report.Assignments[summaryStart+i]
-				switch {
-				case a.NeedsGradingCount != nil && *a.NeedsGradingCount == 0:
-					row.Outcome = "skipped"
-					row.SkipReason = "Canvas reports no work needing grading"
-				case a.InClosedGradingPeriod:
-					row.ClosedGradingPeriod = true
-					row.SkipReason = "closed grading period, not pulled"
-					row.Outcome = "skipped"
-				default:
-					row.Outcome = "listed"
-				}
-			}
 			continue
 		}
 		stopPhase = course.Nickname + ": submission discovery"
 		var sessionLists map[int64][]Submission
 		var sessionErrors map[int64]error
 		if options.Session {
-			sessionLists, sessionErrors = detailedSessionSubmissions(ctx, s.Client, course.ID, assignments, query == "")
+			sessionLists, sessionErrors = detailedSessionSubmissions(ctx, s.Client, course.ID, sessionAssignments)
 		}
 		for i, a := range assignments {
 			if ctx.Err() != nil {
@@ -377,21 +378,11 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 			}
 			setPhase("discovery")
 			summary := &report.Assignments[summaryStart+i]
+			if summary.Outcome == "skipped" {
+				continue
+			}
 			assignmentPhase := "submission discovery"
 			e = func() error {
-				if options.Session && query == "" {
-					if a.NeedsGradingCount != nil && *a.NeedsGradingCount == 0 {
-						summary.Outcome = "skipped"
-						summary.SkipReason = "Canvas reports no work needing grading"
-						return nil
-					}
-					if a.InClosedGradingPeriod {
-						summary.ClosedGradingPeriod = true
-						summary.SkipReason = "closed grading period, not pulled"
-						summary.Outcome = "skipped"
-						return nil
-					}
-				}
 				if groupFilter != nil && (a.GroupCategoryID == nil || *a.GroupCategoryID <= 0) {
 					return fmt.Errorf("assignment %d is not a collaborative group assignment", a.ID)
 				}
@@ -452,7 +443,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					if sub.Late {
 						summary.Late++
 					}
-					if sub.Missing || sub.SubmittedAt == nil || sub.Attempt < 1 {
+					if sub.SubmittedAt == nil || sub.Attempt < 1 || (!options.Session && sub.Missing) {
 						summary.Missing++
 					}
 					why := unsupportedSubmission(sub)
@@ -742,8 +733,16 @@ func unsupportedSubmission(s Submission) string {
 	}
 	return ""
 }
+
+// Canvas can keep an earlier score when a student submits and the graded
+// workflow state when a teacher clears a grade. Both the current-attempt
+// flag and an actual grade are needed to call the submitted work assessed.
 func liveHandled(s Submission) bool {
-	return s.State == "graded" && s.GradeMatchesCurrentSubmission != nil && *s.GradeMatchesCurrentSubmission
+	return s.State == "graded" && s.GradeMatchesCurrentSubmission != nil && *s.GradeMatchesCurrentSubmission && hasLiveGrade(s)
+}
+
+func hasLiveGrade(s Submission) bool {
+	return s.Score != nil || s.EnteredScore != nil || s.Grade != nil && strings.TrimSpace(*s.Grade) != ""
 }
 
 func timingCandidate(s Submission) bool {
@@ -1025,6 +1024,11 @@ func plainTextExtension(name string) bool {
 
 // Completed actions belong to an identity/attempt, even after teacher output edits.
 func (s *Service) completedHint(id int64, ref string, sub Submission, snapshot domain.AssignmentSnapshot) bool {
+	// A previous CE-SE post cannot complete a grade Canvas now reports as
+	// belonging to another attempt or cleared in the gradebook.
+	if sub.GradeMatchesCurrentSubmission != nil && !*sub.GradeMatchesCurrentSubmission || sub.State == "graded" && !hasLiveGrade(sub) {
+		return false
+	}
 	return s.indexedResults().completedHint(id, ref, sub, snapshot)
 }
 
