@@ -76,8 +76,11 @@ type PullAssignmentSummary struct {
 	Undated                  int
 	DueUnavailable           int
 	CommentOnlyCompleted     int
-	TimingCandidates         int
-	ClosedGradingPeriod      bool
+	// PossiblePlaceholders counts turned-in work whose grade looks like a
+	// missing-work placeholder; it is pulled even though Canvas counts it graded.
+	PossiblePlaceholders int
+	TimingCandidates     int
+	ClosedGradingPeriod  bool
 }
 
 // PullWork with empty scope considers configured current courses only. Explicit
@@ -346,12 +349,22 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 			}
 			report.Assignments = append(report.Assignments, row)
 		}
+		var placeholders map[int64]int
+		if options.Session && query == "" {
+			var scanErr error
+			if placeholders, scanErr = placeholderAssignments(ctx, s.Client, course.ID, time.Now()); scanErr != nil {
+				report.Warnings = append(report.Warnings, fmt.Sprintf("%s: check for missing-work placeholders on turned-in work unavailable: %v", course.Nickname, scanErr))
+			}
+		}
 		if options.List {
 			// The rows above come from assignment discovery alone. Give each one
 			// its final outcome without fetching anything per assignment.
 			for i, a := range assignments {
 				row := &report.Assignments[summaryStart+i]
+				row.PossiblePlaceholders = placeholders[a.ID]
 				switch {
+				case row.PossiblePlaceholders > 0 && !a.InClosedGradingPeriod:
+					row.Outcome = "listed"
 				case a.NeedsGradingCount != nil && *a.NeedsGradingCount == 0:
 					row.Outcome = "skipped"
 					row.SkipReason = "Canvas reports no work needing grading"
@@ -369,7 +382,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 		var sessionLists map[int64][]Submission
 		var sessionErrors map[int64]error
 		if options.Session {
-			sessionLists, sessionErrors = detailedSessionSubmissions(ctx, s.Client, course.ID, assignments, query == "")
+			sessionLists, sessionErrors = detailedSessionSubmissions(ctx, s.Client, course.ID, assignments, query == "", placeholders)
 		}
 		for i, a := range assignments {
 			if ctx.Err() != nil {
@@ -380,7 +393,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 			assignmentPhase := "submission discovery"
 			e = func() error {
 				if options.Session && query == "" {
-					if a.NeedsGradingCount != nil && *a.NeedsGradingCount == 0 {
+					if a.NeedsGradingCount != nil && *a.NeedsGradingCount == 0 && placeholders[a.ID] == 0 {
 						summary.Outcome = "skipped"
 						summary.SkipReason = "Canvas reports no work needing grading"
 						return nil
@@ -433,6 +446,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					return e
 				}
 				candidates := []Submission{}
+				suspects := placeholderSuspects(basic)
 				for _, sub := range basic {
 					if builtin != nil && sub.UserID != builtin.ID {
 						continue
@@ -480,7 +494,10 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 							summary.CommentOnlyCompleted++
 							continue
 						}
-						if liveHandled(sub) || options.Session && s.completedHint(a.ID, ref, sub, identity) {
+						done := options.Session && s.completedHint(a.ID, ref, sub, identity)
+						if suspects[sub.UserID] && !done {
+							summary.PossiblePlaceholders++
+						} else if liveHandled(sub) || done {
 							summary.Handled++
 							continue
 						}
@@ -573,7 +590,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				handled := make([]bool, len(detailed))
 				var downloads []attemptDownload
 				for i, sub := range detailed {
-					handled[i] = liveHandled(sub) || (options.Session || query == "") && s.completedHint(a.ID, roster[i].Ref, sub, snapshot)
+					handled[i] = liveHandled(sub) && !suspects[sub.UserID] || (options.Session || query == "") && s.completedHint(a.ID, roster[i].Ref, sub, snapshot)
 					if (options.Session || query == "") && handled[i] {
 						continue
 					}
@@ -604,6 +621,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						continue
 					}
 					doc := domain.StudentWorkDocument{Schema: 1, Kind: "student-work", StudentRef: st.Ref, Alias: st.Alias, AssignmentID: a.ID, AssignmentVisible: sub.AssignmentVisible, Excused: sub.Excused, Monitored: st.Monitored, ExtraTime: &st.ExtraTime, ExtraTimeSchoolDays: st.ExtraTimeDays}
+					doc.PossiblePlaceholder = suspects[sub.UserID] && !s.completedHint(a.ID, st.Ref, sub, snapshot)
 					if options.Session {
 						switch {
 						case needsTiming:
@@ -742,8 +760,16 @@ func unsupportedSubmission(s Submission) string {
 	}
 	return ""
 }
+
+// liveHandled reports a grade Canvas holds for the current attempt. A grade
+// cleared in the gradebook leaves the submission "graded" with no score; that
+// work is still unscored.
 func liveHandled(s Submission) bool {
-	return s.State == "graded" && s.GradeMatchesCurrentSubmission != nil && *s.GradeMatchesCurrentSubmission
+	return s.State == "graded" && s.GradeMatchesCurrentSubmission != nil && *s.GradeMatchesCurrentSubmission && hasLiveGrade(s)
+}
+
+func hasLiveGrade(s Submission) bool {
+	return s.Score != nil || s.EnteredScore != nil || s.Grade != nil && strings.TrimSpace(*s.Grade) != ""
 }
 
 func timingCandidate(s Submission) bool {

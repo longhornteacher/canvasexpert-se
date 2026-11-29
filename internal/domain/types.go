@@ -307,10 +307,10 @@ type AssignmentDocument struct {
 	OmitCorrections bool `yaml:"omit_corrections,omitempty"`
 	// AllowedAttempts (create only) is the number of online submissions a
 	// student may make; -1 is unlimited. Omitted means one.
-	AllowedAttempts *int `yaml:"allowed_attempts,omitempty"`
-	Observed                       *AssignmentSnapshot     `yaml:"observed,omitempty"`
-	Created                        *CreatedResources       `yaml:"created,omitempty"`
-	UpdateOutcome                  ActionOutcome           `yaml:"update_outcome,omitempty"`
+	AllowedAttempts *int                `yaml:"allowed_attempts,omitempty"`
+	Observed        *AssignmentSnapshot `yaml:"observed,omitempty"`
+	Created         *CreatedResources   `yaml:"created,omitempty"`
+	UpdateOutcome   ActionOutcome       `yaml:"update_outcome,omitempty"`
 }
 type PacketDocument struct {
 	Schema     int                `yaml:"schema"`
@@ -342,6 +342,7 @@ type AttemptRef struct {
 	Attempt     int    `yaml:"attempt" json:"attempt"`
 	SubmittedAt string `yaml:"submitted_at" json:"submitted_at"`
 }
+
 // Attachment is one student upload. Status is downloaded (original saved at
 // Path; inspect it), readable (also a text preview at ReadablePath), failed
 // (Reason says why the file is unavailable; no Path) or not-downloaded.
@@ -378,6 +379,7 @@ func (a Attachment) HasOriginal() bool {
 func (f WrittenFile) HasOriginal() bool {
 	return f.Path != "" && (f.Status == "downloaded" || f.Status == "readable")
 }
+
 type ExistingComment struct {
 	ID        int64  `yaml:"id"`
 	Attempt   *int   `yaml:"attempt,omitempty"`
@@ -466,7 +468,11 @@ type StudentWorkDocument struct {
 	// DiscussionEvidence references this student's own attributed posts in the
 	// pulled conversation packet when the assignment is a graded discussion.
 	DiscussionEvidence *DiscussionEvidenceRef `yaml:"discussion_evidence,omitempty"`
-	Notes              []string               `yaml:"notes,omitempty"`
+	// PossiblePlaceholder marks turned-in work whose current grade matches, in
+	// the same few minutes, the grader's identical grade on classmates' missing
+	// work: likely a missing-work placeholder rather than an assessment.
+	PossiblePlaceholder bool     `yaml:"possible_placeholder,omitempty"`
+	Notes               []string `yaml:"notes,omitempty"`
 }
 type Component struct {
 	Key          string   `yaml:"key"`
@@ -501,7 +507,6 @@ type ComponentScore struct {
 	Feedback string `yaml:"feedback,omitempty"`
 	Exemplar string `yaml:"exemplar,omitempty"`
 }
-
 
 // ItemFeedback reports whether every part carries its own feedback, so the
 // comment needs no closing feedback.

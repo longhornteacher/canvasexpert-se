@@ -73,6 +73,8 @@ func TestTargetedSessionSkipsZeroAndClosedAndKeepsFutureAndUndated(t *testing.T)
 			_ = json.NewEncoder(w).Encode(assignments[2])
 		case "/api/v1/courses/1/assignments/13":
 			_ = json.NewEncoder(w).Encode(assignments[3])
+		case "/api/v1/courses/1/students/submissions":
+			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected request (zero/closed assignments and individual submissions must not be read): %s", r.URL.Path)
 			http.NotFound(w, r)
@@ -84,7 +86,7 @@ func TestTargetedSessionSkipsZeroAndClosedAndKeepsFutureAndUndated(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Students != 2 || len(report.Packets) != 2 || s.Client.Requests()-before != 7 {
+	if report.Students != 2 || len(report.Packets) != 2 || s.Client.Requests()-before != 8 { // includes the one course-wide placeholder check
 		t.Fatalf("targeting/request count: %+v", report)
 	}
 	if !report.Assignments[1].ClosedGradingPeriod || report.Assignments[1].SkipReason != "closed grading period, not pulled" {
@@ -131,6 +133,8 @@ func TestSessionCommentOnlyCompletionRemindsUntilNewAttempt(t *testing.T) {
 			_ = json.NewEncoder(w).Encode([]any{map[string]any{"student_data": map[string]any{"id": 5, "attempt": live.Attempt, "submitted_at": *live.SubmittedAt}, "item_responses": []any{map[string]any{"item_id": 21, "item_type": "essay", "answer": "A thoughtful answer"}}}})
 		case strings.HasSuffix(r.URL.Path, "/items"):
 			_, _ = w.Write([]byte(`[{"id":"21","entry_type":"Item","entry":{"id":"121","interaction_type_slug":"essay","item_body":"Explain."}}]`))
+		case r.URL.Path == "/api/v1/courses/1/students/submissions":
+			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
@@ -221,6 +225,8 @@ func TestPullDownloadsAttachmentsConcurrentlyAtClientCap(t *testing.T) {
 				t.Error("attachment downloads did not overlap")
 			}
 			_, _ = w.Write([]byte("file " + strings.Split(r.URL.Path, "/")[2]))
+		case r.URL.Path == "/api/v1/courses/1/students/submissions":
+			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected request: %s", r.URL.Path)
 			http.NotFound(w, r)

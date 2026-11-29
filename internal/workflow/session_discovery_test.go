@@ -232,6 +232,8 @@ func TestSessionPullSkipsAcceptedNormalizedTimingOnSecondRun(t *testing.T) {
 			_ = json.NewEncoder(w).Encode([]Assignment{assignment})
 		case r.URL.Path == "/api/v1/courses/1/assignments/10/submissions":
 			_ = json.NewEncoder(w).Encode([]Submission{live})
+		case r.URL.Path == "/api/v1/courses/1/students/submissions":
+			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected session pull request %s", r.URL.Path)
 			_ = json.NewEncoder(w).Encode([]any{})
@@ -252,7 +254,7 @@ func TestSessionPullSkipsAcceptedNormalizedTimingOnSecondRun(t *testing.T) {
 	assignment = fixtureAssignment()
 	assignment.DueAt = &due
 	lateStatus := "none"
-	live = Submission{ID: 100, UserID: 5, AssignmentID: 10, Attempt: 2, SubmittedAt: &currentSubmitted, Type: "online_text_entry", State: "graded", Late: false, LateKnown: true, LatePolicyStatus: &lateStatus, LatePolicyStatusKnown: true, SecondsLate: 86400, SecondsLateKnown: true, CachedDueDate: &due, CachedDueDatePresent: true, GradeMatchesCurrentSubmission: boolPtr(true), User: CanvasUser{ID: 5, Name: "Synthetic Student"}, History: []Submission{{Attempt: 1, SubmittedAt: &submitted}}}
+	live = Submission{ID: 100, UserID: 5, AssignmentID: 10, Attempt: 2, SubmittedAt: &currentSubmitted, Type: "online_text_entry", State: "graded", Late: false, LateKnown: true, LatePolicyStatus: &lateStatus, LatePolicyStatusKnown: true, SecondsLate: 86400, SecondsLateKnown: true, CachedDueDate: &due, CachedDueDatePresent: true, GradeMatchesCurrentSubmission: boolPtr(true), Score: num("15"), User: CanvasUser{ID: 5, Name: "Synthetic Student"}, History: []Submission{{Attempt: 1, SubmittedAt: &submitted}}}
 	store, err := workspace.OpenStudents(s.Root)
 	if err != nil {
 		t.Fatal(err)
@@ -303,6 +305,8 @@ func TestSessionPullDoesNotReReadOrRetimeAlreadyScoredWork(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(live)
 		case "/api/v1/courses/1/assignments/10/submissions":
 			_ = json.NewEncoder(w).Encode([]Submission{live})
+		case "/api/v1/courses/1/students/submissions":
+			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected scoring-session request %s", r.URL.Path)
 			_ = json.NewEncoder(w).Encode([]any{})
