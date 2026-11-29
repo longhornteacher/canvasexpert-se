@@ -199,8 +199,7 @@ type Submission struct {
 	Body                          string                 `json:"body"`
 	SubmittedAt                   *string                `json:"submitted_at"`
 	GradedAt                      *string                `json:"graded_at"`
-	GraderID                      int64                  `json:"grader_id"`
-	CachedDueDate                *string                `json:"cached_due_date"`
+	CachedDueDate                 *string                `json:"cached_due_date"`
 	CachedDueDatePresent          bool                   `json:"-"`
 	Type                          string                 `json:"submission_type"`
 	State                         string                 `json:"workflow_state"`

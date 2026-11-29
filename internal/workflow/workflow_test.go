@@ -1193,12 +1193,10 @@ func TestRepresentativeSyntheticClassPullPost(t *testing.T) {
 			t.Fatalf("class row not complete: %#v", row)
 		}
 	}
-	// Canvas output edits should not erase the recorded completed attempt.
-	// Force discovery to rely on persisted outcomes rather than liveHandled.
+	// Where Canvas omits its grade-to-attempt flag, a recorded successful
+	// post for the exact attempt still prevents duplicate discovery.
 	for user, sub := range lives {
-		sub.State = "submitted"
-		matches := false
-		sub.GradeMatchesCurrentSubmission = &matches
+		sub.GradeMatchesCurrentSubmission = nil
 		lives[user] = sub
 	}
 	discovery, e := s.PullWork(context.Background(), "TEST", "")

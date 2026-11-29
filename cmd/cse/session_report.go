@@ -76,7 +76,6 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 			{"inactive", a.Inactive}, {"not visible", a.NotVisible}, {"excused", a.Excused},
 			{"unsupported", a.Unsupported}, {"undated", a.Undated}, {"effective due date is unavailable", a.DueUnavailable},
 			{"already scored", a.Handled}, {"comment posted, item points not entered", a.CommentOnlyCompleted},
-			{"possible missing-work placeholder on turned-in work", a.PossiblePlaceholders},
 			{"missing submission", a.Missing}, {"files unavailable (not downloaded)", a.UnavailableAttachments},
 			{"report attempt not matched", a.UnmatchedAttempts},
 		} {
@@ -84,7 +83,7 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 				details = append(details, fmt.Sprintf("%s: %d", reason.label, reason.count))
 			}
 		}
-		if !list && a.NeedsGradingCount != nil && *a.NeedsGradingCount != a.Students+a.CommentOnlyCompleted-a.PossiblePlaceholders {
+		if !list && a.NeedsGradingCount != nil && *a.NeedsGradingCount != a.Students+a.CommentOnlyCompleted {
 			details = append(details, "Canvas count differs from pulled count")
 		}
 		if list {

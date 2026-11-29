@@ -31,8 +31,6 @@ func TestListSessionReportsAssignmentsWithoutFetchingWork(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(assignments)
 		case "/api/v1/courses/1/assignment_groups":
 			_ = json.NewEncoder(w).Encode([]AssignmentGroup{{ID: 7, Name: "Daily", Weight: "40"}})
-		case "/api/v1/courses/1/students/submissions":
-			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("list mode must not make per-assignment requests: %s", r.URL.Path)
 			http.NotFound(w, r)

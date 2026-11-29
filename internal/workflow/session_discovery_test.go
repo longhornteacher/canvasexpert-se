@@ -232,8 +232,6 @@ func TestSessionPullSkipsAcceptedNormalizedTimingOnSecondRun(t *testing.T) {
 			_ = json.NewEncoder(w).Encode([]Assignment{assignment})
 		case r.URL.Path == "/api/v1/courses/1/assignments/10/submissions":
 			_ = json.NewEncoder(w).Encode([]Submission{live})
-		case r.URL.Path == "/api/v1/courses/1/students/submissions":
-			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected session pull request %s", r.URL.Path)
 			_ = json.NewEncoder(w).Encode([]any{})
@@ -305,8 +303,6 @@ func TestSessionPullDoesNotReReadOrRetimeAlreadyScoredWork(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(live)
 		case "/api/v1/courses/1/assignments/10/submissions":
 			_ = json.NewEncoder(w).Encode([]Submission{live})
-		case "/api/v1/courses/1/students/submissions":
-			_ = json.NewEncoder(w).Encode([]Submission{})
 		default:
 			t.Errorf("unexpected scoring-session request %s", r.URL.Path)
 			_ = json.NewEncoder(w).Encode([]any{})
@@ -326,7 +322,7 @@ func TestSessionPullDoesNotReReadOrRetimeAlreadyScoredWork(t *testing.T) {
 	assignment = fixtureAssignment()
 	assignment.DueAt = &due
 	visible := true
-	live = Submission{ID: 100, UserID: 5, AssignmentID: 10, Attempt: 2, SubmittedAt: &currentSubmitted, CachedDueDate: &due, CachedDueDatePresent: true, Type: "online_text_entry", State: "graded", Late: true, LateKnown: true, LatePolicyStatusKnown: true, SecondsLate: 7200, SecondsLateKnown: true, GradeMatchesCurrentSubmission: boolPtr(true), AssignmentVisible: &visible, Body: "The student's current evidence.", User: CanvasUser{ID: 5, Name: "Synthetic Student"}, History: []Submission{{Attempt: 1, SubmittedAt: &firstSubmitted, Type: "online_text_entry"}}}
+	live = Submission{ID: 100, UserID: 5, AssignmentID: 10, Attempt: 2, SubmittedAt: &currentSubmitted, CachedDueDate: &due, CachedDueDatePresent: true, Type: "online_text_entry", State: "graded", Late: true, LateKnown: true, LatePolicyStatusKnown: true, SecondsLate: 7200, SecondsLateKnown: true, GradeMatchesCurrentSubmission: boolPtr(true), Score: num("12"), AssignmentVisible: &visible, Body: "The student's current evidence.", User: CanvasUser{ID: 5, Name: "Synthetic Student"}, History: []Submission{{Attempt: 1, SubmittedAt: &firstSubmitted, Type: "online_text_entry"}}}
 	resultsPath := scoringFiles(t, s, 5)
 	var results domain.ResultsDocument
 	if _, err := workspace.ReadDocument(resultsPath, &results); err != nil {
@@ -344,16 +340,15 @@ func TestSessionPullDoesNotReReadOrRetimeAlreadyScoredWork(t *testing.T) {
 	if pull.Students != 0 || len(pull.Packets) != 0 || pull.Assignments[0].Handled != 1 || pull.FetchRequests != 0 {
 		t.Fatalf("already-scored work must not create timing-only packets or detailed per-student reads: %+v", pull)
 	}
-	// A teacher edit to the live output does not undo an accepted academic
-	// result for this attempt, even when its timing action was held.
-	live.State = "submitted"
-	live.GradeMatchesCurrentSubmission = boolPtr(false)
+	// Clearing the score in Canvas reopens the same attempt, even after CE-SE
+	// successfully posted its original assessment.
+	live.Score = nil
 	pull, err = s.PullWorkWithOptions(context.Background(), "TEST", "", PullWorkOptions{Session: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pull.Students != 0 || pull.Assignments[0].Handled != 1 || pull.FetchRequests != 0 {
-		t.Fatalf("accepted local academic result recurred after a live output edit: %+v", pull)
+	if pull.Students != 1 || len(pull.Packets) != 1 || pull.Assignments[0].Handled != 0 {
+		t.Fatalf("cleared live grade masked by earlier local result: %+v", pull)
 	}
 }
 

@@ -50,8 +50,6 @@ func TestSessionPullIsolatesAssignmentFailures(t *testing.T) {
 					fmt.Fprint(w, `[{"student_data":{"id":5,"attempt":99},"item_responses":[{"item_id":21,"answer":"Synthetic response"}]}]`)
 				case strings.HasSuffix(r.URL.Path, "/items"):
 					fmt.Fprint(w, `[{"id":21,"points_possible":1,"entry":{"id":121,"interaction_type_slug":"essay","item_body":"Explain"}}]`)
-				case r.URL.Path == "/api/v1/courses/1/students/submissions":
-					_ = json.NewEncoder(w).Encode([]Submission{})
 				default:
 					var id int
 					if _, err := fmt.Sscanf(r.URL.Path, "/api/v1/courses/1/assignments/%d", &id); err != nil || id < 10 || id > 12 {
