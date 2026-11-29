@@ -4,6 +4,12 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.6.2 (2026-11-29)
+
+- Scoring sessions now pull turned-in work whose grade was cleared in the gradebook. Canvas leaves such work marked "graded" with no score, and the session had counted it as already scored. A grade the Engine posted and the teacher later cleared also reopens the work. Read-only Canvas Live evidence for the cleared case; the fix has local tests only.
+- A grade entered for missing work no longer hides a later submission: when Canvas reports the grade belongs to an earlier state, the session scores the new attempt whatever the grade's value. A session's missing count now means nothing turned in, not Canvas's Missing label.
+- The session list and the session pull choose assignments the same way.
+
 ## 2.6.1 (2026-11-29)
 
 - A grade can be points only: leave `feedback` empty and write no part feedback, and the Engine posts the grade with no comment. The Engine no longer requires feedback on every grade; whether feedback is owed (for example on late work) is the teacher's call. Local tests only.
