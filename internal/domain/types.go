@@ -468,10 +468,7 @@ type StudentWorkDocument struct {
 	// DiscussionEvidence references this student's own attributed posts in the
 	// pulled conversation packet when the assignment is a graded discussion.
 	DiscussionEvidence *DiscussionEvidenceRef `yaml:"discussion_evidence,omitempty"`
-	// Legacy student-work packets may contain this field. Keep them readable;
-	// new pulls leave it unset.
-	PossiblePlaceholder bool     `yaml:"possible_placeholder,omitempty"`
-	Notes               []string `yaml:"notes,omitempty"`
+	Notes              []string               `yaml:"notes,omitempty"`
 }
 type Component struct {
 	Key          string   `yaml:"key"`
