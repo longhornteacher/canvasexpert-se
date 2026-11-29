@@ -54,6 +54,8 @@ Agents save clear ongoing teacher requests/corrections with scope, date and sour
 
 These paths already follow the configured teacher-setup authority: UserInstall by default, UserSync when selected. In git installs product playbooks/instructions remain git-managed in UserInstall. Reusable assessment guidance is shared, while student responses/excerpts, result rows, drafts, write receipts and grading/planning sessions remain local. File-tool hash guards preserve intervening teacher edits. Educational calibration and remembering choices are playbook judgment; local routing tests do not prove provider delivery, agent adoption or classroom calibration.
 
+Private scoring locks are teacher decisions in `.cse/scoring-locks.json` under the active setup authority, outside MCP file access. The key is Canvas origin, course, assignment, student and optionally attempt. The WebUI records or reopens the decision and shows its confirmed points alongside the live entered grade. Scoring discovery uses submission identity to exclude protected work, and Engine scoring writes recheck the active file so earlier results cannot bypass the decision.
+
 ## Spine and operation boundaries
 
 UserSync must contain no CE-SE `.cmd` launchers. CE-SE's `cse.cmd` and `webui.cmd` belong in local UserInstall. MCP-connected agents access UserInstall's instructions, playbooks and context through tools; no CE-SE launcher or copy of UserInstall belongs in UserSync. MCP registrations target UserInstall. The optional extension launcher forwards stdio to UserInstall's `engine/cse.exe`; direct registration starts that Engine itself. Old extensions with a separately bundled Engine need explicit replacement through the client.

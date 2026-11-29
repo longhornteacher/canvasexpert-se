@@ -245,3 +245,19 @@ func TestRetakeAssignNeedsAPolicy(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestRetakeAssignSkipsLockedOriginalGrades(t *testing.T) {
+	f := newRetakeFixture(t)
+	f.protected = false
+	for _, user := range []int64{3, 5} {
+		saveGroupRetakeTestLock(t, f.s, 40, user, 0)
+	}
+	report, err := f.s.RetakeAssign(t.Context(), "TEST", 40, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := retakeRows(report)
+	if len(f.puts) != 0 || len(f.overrides) != 0 || rows[f.refs[3]].Reason != scoringLockedReason || rows[f.refs[5]].Reason != scoringLockedReason {
+		t.Fatalf("locked students were offered a retake: %+v puts=%v overrides=%v", rows, f.puts, f.overrides)
+	}
+}
