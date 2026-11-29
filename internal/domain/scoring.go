@@ -420,8 +420,11 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			if !validHeader(g.Header) {
 				return fail(fmt.Errorf("header must be score, full or none"))
 			}
-			if strings.TrimSpace(g.Feedback) == "" && !(ItemFeedback(g.Components) && fullHeader(g.Header)) {
-				return fail(fmt.Errorf("conversational feedback required"))
+			// Empty feedback with no part feedback is a points-only grade: the
+			// Engine posts the score and no comment. Whether feedback is owed is
+			// the teacher's call, not the Engine's.
+			if !PointsOnly(g.Feedback, g.Components) && strings.TrimSpace(g.Feedback) == "" && !(ItemFeedback(g.Components) && fullHeader(g.Header)) {
+				return fail(fmt.Errorf("feedback must be written overall, on every part with header: full, or left empty everywhere for points only"))
 			}
 			if prior := g.StrongestPrior; prior != nil {
 				if e := validateAttempt(prior.Attempt); e != nil {
