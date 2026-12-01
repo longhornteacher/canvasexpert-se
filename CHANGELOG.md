@@ -4,6 +4,17 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.6.2 (2026-11-29)
+
+- Scoring sessions now pull turned-in work whose grade was cleared in the gradebook. Canvas leaves such work marked "graded" with no score, and the session had counted it as already scored. A grade the Engine posted and the teacher later cleared also reopens the work. Read-only Canvas Live evidence for the cleared case; the fix has local tests only.
+- A grade entered for missing work no longer hides a later submission: when Canvas reports the grade belongs to an earlier state, the session scores the new attempt whatever the grade's value. A session's missing count now means nothing turned in, not Canvas's Missing label.
+- The session list and the session pull choose assignments the same way.
+
+## 2.6.1 (2026-11-29)
+
+- A grade can be points only: leave `feedback` empty and write no part feedback, and the Engine posts the grade with no comment. The Engine no longer requires feedback on every grade; whether feedback is owed (for example on late work) is the teacher's call. Local tests only.
+- `validate` now shows the real YAML error when a results file's header cannot be read, instead of "unsupported document kind ''".
+
 ## 2.6.0 (2026-11-20)
 
 - The full four-helper review (separate logic and pedagogy reviewers, arbiter on every finding) is now only for a Major and its tutorial retake. New quizzes and rubrics use the two-helper review, with the arbiter only for a flag or a dispute. In a four-helper review, the logic and pedagogy reviewers start together once the fact-check corrections are in.

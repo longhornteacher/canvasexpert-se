@@ -397,7 +397,7 @@ func TestOwnedPullRequiresTheTag(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	for _, p := range paths {
-		if strings.Contains(p, "/assignments/11/") || strings.Contains(p, "/assignments/12/") {
+		if strings.Contains(p, "/submissions") && !strings.Contains(p, "/assignments/10/submissions") {
 			t.Fatalf("an untagged assignment's submissions were read: %s", p)
 		}
 	}

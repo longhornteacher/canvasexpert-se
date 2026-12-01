@@ -206,6 +206,10 @@ func (s *Service) RetakeApply(ctx context.Context, nickname string, originalID i
 	}
 	sort.Slice(retakeSubs, func(i, j int) bool { return retakeSubs[i].UserID < retakeSubs[j].UserID })
 	floor := s.effortFloor(course.ID)
+	locks, err := workspace.ReadScoringLocks(s.Root)
+	if err != nil {
+		return report, err
+	}
 
 	var calcs []*retakeCalc
 	for _, rs := range retakeSubs {
@@ -222,12 +226,16 @@ func (s *Service) RetakeApply(ctx context.Context, nickname string, originalID i
 			row.Status, row.Reason = "held", reason
 			calcs = append(calcs, &retakeCalc{row: row, user: st.UserID})
 		}
+		orig, has := origByUser[st.UserID]
+		if locks.Match(s.Client.Origin(), course.ID, original.ID, st.UserID, orig.Attempt) {
+			hold(scoringLockedReason)
+			continue
+		}
 		retakeEntered, graded := enteredRat(rs)
 		if !graded || rs.State != "graded" {
 			hold("the retake is not fully graded (written items may still need points)")
 			continue
 		}
-		orig, has := origByUser[st.UserID]
 		entered, originalGraded := enteredRat(orig)
 		switch {
 		case !has || orig.Excused:
@@ -320,6 +328,15 @@ func (s *Service) RetakeApply(ctx context.Context, nickname string, originalID i
 		want, ok := savedBy[c.saved.Ref]
 		if !ok || want != c.saved {
 			row.Status, row.Reason = "held", "changed since the reviewed preview; run a fresh preview"
+			continue
+		}
+		locked, err := s.scoringLock(course.ID, original.ID, c.user, c.sub.Attempt)
+		if err != nil {
+			collect()
+			return report, err
+		}
+		if locked {
+			row.Status, row.Reason = "held", scoringLockedReason
 			continue
 		}
 		attempt := c.sub.Attempt

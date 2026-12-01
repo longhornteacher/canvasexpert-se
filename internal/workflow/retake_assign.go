@@ -136,11 +136,10 @@ func (s *Service) RetakeAssign(ctx context.Context, nickname string, originalID 
 	if err != nil {
 		return report, err
 	}
-	// Re-check the retake's protections from a fresh read before any student sees it.
-	if err = s.ensureRetakeProtected(ctx, course.ID, retake, preview, &report); err != nil {
+	locks, err := workspace.ReadScoringLocks(s.Root)
+	if err != nil {
 		return report, err
 	}
-
 	points, ok := new(big.Rat).SetString(original.Points.String())
 	if !ok || points.Sign() <= 0 {
 		return report, fmt.Errorf("%q has no point value to measure a failing grade against", original.Name)
@@ -210,6 +209,10 @@ func (s *Service) RetakeAssign(ctx context.Context, nickname string, originalID 
 			row.Status, row.Reason = status, reason
 			report.Rows = append(report.Rows, row)
 		}
+		if locks.Match(s.Client.Origin(), course.ID, original.ID, sub.UserID, sub.Attempt) {
+			finish("held", scoringLockedReason)
+			continue
+		}
 		entered, graded := enteredRat(sub)
 		switch {
 		case sub.Excused:
@@ -244,6 +247,14 @@ func (s *Service) RetakeAssign(ctx context.Context, nickname string, originalID 
 		finish("planned", "")
 		picks = append(picks, chosen{row: len(report.Rows) - 1, student: st, sub: sub, deadline: deadline})
 	}
+	if len(picks) == 0 && locks.HasAssignment(s.Client.Origin(), course.ID, original.ID) {
+		report.Published = retake.Published
+		return report, nil
+	}
+	// Re-check the retake's protections before assigning or publishing it.
+	if err = s.ensureRetakeProtected(ctx, course.ID, retake, preview, &report); err != nil {
+		return report, err
+	}
 	if preview {
 		return report, nil
 	}
@@ -251,6 +262,14 @@ func (s *Service) RetakeAssign(ctx context.Context, nickname string, originalID 
 	assigned := 0
 	for _, pk := range picks {
 		row := &report.Rows[pk.row]
+		locked, err := s.scoringLock(course.ID, original.ID, pk.student.UserID, pk.sub.Attempt)
+		if err != nil {
+			return report, err
+		}
+		if locked {
+			row.Status, row.Reason = "held", scoringLockedReason
+			continue
+		}
 		var done []string
 		if !hasOverride[pk.student.UserID] {
 			fields := map[string]any{
@@ -263,20 +282,30 @@ func (s *Service) RetakeAssign(ctx context.Context, nickname string, originalID 
 			}
 			done = append(done, "assigned")
 		}
-		assigned++
 		text := "Tutorial retake open until " + pk.deadline.Format("01/02") + "."
 		if !hasComment(pk.sub, text) {
+			locked, err := s.scoringLock(course.ID, original.ID, pk.student.UserID, pk.sub.Attempt)
+			if err != nil {
+				return report, err
+			}
+			if locked {
+				row.Status, row.Reason = "held", scoringLockedReason
+				row.Steps = strings.Trim(strings.Join(done, ", ")+"; "+row.Steps, "; ")
+				continue
+			}
 			attempt := pk.sub.Attempt
 			if attempt < 1 {
 				attempt = 1
 			}
 			path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", course.ID, original.ID, pk.student.UserID)
 			if e := s.Client.Write(ctx, "PUT", path, map[string]any{"comment": map[string]any{"text_comment": text, "attempt": attempt}}, nil); e != nil {
+				assigned++
 				row.Status, row.Reason = "held", "assigned, but the comment on the original was not posted: "+e.Error()
 				continue
 			}
 			done = append(done, "comment")
 		}
+		assigned++
 		row.Status = "assigned"
 		if len(done) == 0 {
 			row.Status = "complete"

@@ -212,10 +212,11 @@ func (s *Service) CarryGrades(ctx context.Context, nickname string, targetID int
 	}
 
 	type calc struct {
-		row   CarryGradesRow
-		user  int64
-		saved carrySavedRow
-		value domain.Decimal
+		row     CarryGradesRow
+		user    int64
+		attempt int
+		saved   carrySavedRow
+		value   domain.Decimal
 	}
 	var calcs []*calc
 	for _, user := range users {
@@ -257,6 +258,11 @@ func (s *Service) CarryGrades(ctx context.Context, nickname string, targetID int
 			hold("the target column is not assigned to this student")
 			continue
 		}
+		if reason := s.scoringLockHold(course.ID, target.ID, user, sub.Attempt); reason != "" {
+			hold(reason)
+			continue
+		}
+		c.attempt = sub.Attempt
 		if sub.Excused {
 			hold("excused on the target column")
 			continue
@@ -342,6 +348,10 @@ func (s *Service) CarryGrades(ctx context.Context, nickname string, targetID int
 		// preview both show up as a different saved row.
 		if want, ok := savedBy[c.saved.Ref]; !ok || want != c.saved {
 			c.row.Status, c.row.Reason = "held", "the source score or the target grade changed since the reviewed preview; run a fresh preview"
+			continue
+		}
+		if reason := s.scoringLockHold(course.ID, target.ID, c.user, c.attempt); reason != "" {
+			c.row.Status, c.row.Reason = "held", reason
 			continue
 		}
 		path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", course.ID, target.ID, c.user)

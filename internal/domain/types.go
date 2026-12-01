@@ -307,10 +307,10 @@ type AssignmentDocument struct {
 	OmitCorrections bool `yaml:"omit_corrections,omitempty"`
 	// AllowedAttempts (create only) is the number of online submissions a
 	// student may make; -1 is unlimited. Omitted means one.
-	AllowedAttempts *int `yaml:"allowed_attempts,omitempty"`
-	Observed                       *AssignmentSnapshot     `yaml:"observed,omitempty"`
-	Created                        *CreatedResources       `yaml:"created,omitempty"`
-	UpdateOutcome                  ActionOutcome           `yaml:"update_outcome,omitempty"`
+	AllowedAttempts *int                `yaml:"allowed_attempts,omitempty"`
+	Observed        *AssignmentSnapshot `yaml:"observed,omitempty"`
+	Created         *CreatedResources   `yaml:"created,omitempty"`
+	UpdateOutcome   ActionOutcome       `yaml:"update_outcome,omitempty"`
 }
 type PacketDocument struct {
 	Schema     int                `yaml:"schema"`
@@ -342,6 +342,7 @@ type AttemptRef struct {
 	Attempt     int    `yaml:"attempt" json:"attempt"`
 	SubmittedAt string `yaml:"submitted_at" json:"submitted_at"`
 }
+
 // Attachment is one student upload. Status is downloaded (original saved at
 // Path; inspect it), readable (also a text preview at ReadablePath), failed
 // (Reason says why the file is unavailable; no Path) or not-downloaded.
@@ -378,6 +379,7 @@ func (a Attachment) HasOriginal() bool {
 func (f WrittenFile) HasOriginal() bool {
 	return f.Path != "" && (f.Status == "downloaded" || f.Status == "readable")
 }
+
 type ExistingComment struct {
 	ID        int64  `yaml:"id"`
 	Attempt   *int   `yaml:"attempt,omitempty"`
@@ -502,9 +504,22 @@ type ComponentScore struct {
 	Exemplar string `yaml:"exemplar,omitempty"`
 }
 
-
 // ItemFeedback reports whether every part carries its own feedback, so the
 // comment needs no closing feedback.
+// PointsOnly reports a grade with no feedback written anywhere: the score is
+// posted and no comment is added.
+func PointsOnly(feedback string, components []ComponentScore) bool {
+	if strings.TrimSpace(feedback) != "" {
+		return false
+	}
+	for _, c := range components {
+		if strings.TrimSpace(c.Feedback) != "" || strings.TrimSpace(c.Exemplar) != "" {
+			return false
+		}
+	}
+	return true
+}
+
 func ItemFeedback(components []ComponentScore) bool {
 	for _, c := range components {
 		if strings.TrimSpace(c.Feedback) == "" {

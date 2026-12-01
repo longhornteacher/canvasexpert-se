@@ -30,6 +30,9 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 			collapsed++
 			continue
 		}
+		if list && outcome == "skipped" && a.SkipReason == workflow.NoUnlockedScoringWork {
+			continue
+		}
 		if shown == 0 && list {
 			fmt.Fprintln(table, "Course\tAssignment\tTitle\tGroup (weight)\tDue state\tCanvas needs grading\tOutcome\tDetails")
 		} else if shown == 0 {
@@ -64,6 +67,9 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 		if a.SkipReason != "" {
 			details = append(details, a.SkipReason)
 		}
+		if list && a.CandidatesKnown {
+			details = append(details, "eligible: "+eligible)
+		}
 		if a.NeedsGradingCountUnknown && list {
 			details = append(details, "Canvas count unavailable")
 		} else if a.NeedsGradingCountUnknown {
@@ -76,6 +82,7 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 			{"inactive", a.Inactive}, {"not visible", a.NotVisible}, {"excused", a.Excused},
 			{"unsupported", a.Unsupported}, {"undated", a.Undated}, {"effective due date is unavailable", a.DueUnavailable},
 			{"already scored", a.Handled}, {"comment posted, item points not entered", a.CommentOnlyCompleted},
+			{"scoring locked", a.ScoringLocked},
 			{"missing submission", a.Missing}, {"files unavailable (not downloaded)", a.UnavailableAttachments},
 			{"report attempt not matched", a.UnmatchedAttempts},
 		} {
@@ -94,7 +101,7 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 	}
 	_ = table.Flush()
 	if list {
-		fmt.Fprintf(out, "Assignments: %d known; %d listed; %d skipped.\n", len(assignments), counts["listed"], counts["skipped"])
+		fmt.Fprintf(out, "Assignments: %d known; %d listed; %d skipped; %d failed; %d not reached.\n", len(assignments), counts["listed"], counts["skipped"], counts["failed"], counts["not-reached"])
 	} else {
 		fmt.Fprintf(out, "Assignments: %d known; %d completed; %d no eligible work; %d skipped; %d failed; %d not reached.\n", len(assignments), counts["complete"], counts["filtered"], counts["skipped"], counts["failed"], counts["not-reached"])
 	}

@@ -300,3 +300,19 @@ func TestRetakeApplyRetriesAfterAFailedWriteWithoutALocalRecord(t *testing.T) {
 		t.Fatalf("retry: %+v", f.originals[3])
 	}
 }
+
+func TestRetakeApplySeesLockAddedAfterReviewedPreview(t *testing.T) {
+	f := newApplyFixture(t)
+	if _, err := f.s.RetakeApply(t.Context(), "TEST", 40, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	saveGroupRetakeTestLock(t, f.s, 40, 3, 0)
+	report, err := f.s.RetakeApply(t.Context(), "TEST", 40, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := applyRows(report)
+	if rows[f.refs[3]].Reason != scoringLockedReason || len(f.originals[3].comments) != 0 || f.originals[3].entered != "52" || rows[f.refs[5]].Status != "written" {
+		t.Fatalf("unexpected retake credit or hold: %+v original=%+v", rows, f.originals[3])
+	}
+}

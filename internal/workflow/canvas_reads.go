@@ -404,7 +404,13 @@ func Submissions(ctx context.Context, c *canvas.Client, courseID, id int64, deta
 	return result, err
 }
 func GroupSubmissions(ctx context.Context, c *canvas.Client, courseID, id int64) ([]Submission, error) {
-	path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions?per_page=100&include[]=user&include[]=group&include[]=visibility&include[]=submission_history&include[]=submission_comments&include[]=rubric_assessment", courseID, id)
+	return listGroupSubmissions(ctx, c, courseID, id, true)
+}
+func listGroupSubmissions(ctx context.Context, c *canvas.Client, courseID, id int64, detailed bool) ([]Submission, error) {
+	path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions?per_page=100&include[]=user&include[]=group&include[]=visibility", courseID, id)
+	if detailed {
+		path += "&include[]=submission_history&include[]=submission_comments&include[]=rubric_assessment"
+	}
 	var result []Submission
 	err := c.List(ctx, path, &result)
 	return result, err

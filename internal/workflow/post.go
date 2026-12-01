@@ -112,6 +112,30 @@ func (s *Service) Post(ctx context.Context, path string) (report PostReport, err
 	if err != nil {
 		return report, err
 	}
+	save := func() error { return workspace.WriteDocument(path, &doc, body) }
+	locks, err := workspace.ReadScoringLocks(s.Root)
+	if err != nil {
+		return report, fmt.Errorf("scoring locks could not be checked: %w", err)
+	}
+	ready, held := 0, make(map[string]bool)
+	for i := range doc.Students {
+		row := &doc.Students[i]
+		if resultComplete(*row) || s.Skip[row.StudentRef] {
+			continue
+		}
+		userID := sources[row.StudentRef].student.UserID
+		if locks.Match(doc.Assignment.Instance, doc.Assignment.CourseID, doc.Assignment.AssignmentID, userID, resultAttempt(*row)) {
+			holdScoringRow(row, scoringLockedReason)
+			held[row.StudentRef] = true
+			continue
+		}
+		ready++
+	}
+	if len(held) > 0 {
+		if err := save(); err != nil || ready == 0 {
+			return report, err
+		}
+	}
 	liveAssignment, err := GetAssignment(ctx, s.Client, doc.Assignment.CourseID, doc.Assignment.AssignmentID)
 	if err != nil {
 		return report, err
@@ -147,7 +171,6 @@ func (s *Service) Post(ctx context.Context, path string) (report PostReport, err
 			break
 		}
 	}
-	save := func() error { return workspace.WriteDocument(path, &doc, body) }
 	if owned {
 		// A teammate's grades are written only for an assignment tagged (CE) right
 		// now, and only after Canvas confirms it will hide them from students.
@@ -159,7 +182,7 @@ func (s *Service) Post(ctx context.Context, path string) (report PostReport, err
 		}
 		if hold != "" {
 			for i := range doc.Students {
-				if r := &doc.Students[i]; !resultComplete(*r) && !s.Skip[r.StudentRef] {
+				if r := &doc.Students[i]; !resultComplete(*r) && !s.Skip[r.StudentRef] && !held[r.StudentRef] {
 					holdStudentResult(r, hold)
 				}
 			}
@@ -229,7 +252,7 @@ func (s *Service) Post(ctx context.Context, path string) (report PostReport, err
 	}
 	for i := range doc.Students {
 		r := doc.Students[i]
-		if resultComplete(r) || s.Skip[r.StudentRef] {
+		if resultComplete(r) || s.Skip[r.StudentRef] || held[r.StudentRef] {
 			continue
 		}
 		mu.Lock()
@@ -245,6 +268,37 @@ func (s *Service) Post(ctx context.Context, path string) (report PostReport, err
 	wg.Wait()
 	report.StoppedBefore = stopped
 	return report, firstErr
+}
+
+func resultAttempt(row domain.StudentResult) int {
+	switch {
+	case row.Grade != nil:
+		return row.Grade.Attempt.Attempt
+	case row.CommentOnly != nil:
+		return row.CommentOnly.Attempt.Attempt
+	case row.ReviseFeedback != nil:
+		return row.ReviseFeedback.Attempt.Attempt
+	case row.LateOnly != nil:
+		return row.LateOnly.Attempt.Attempt
+	}
+	return 0
+}
+
+func holdScoringRow(row *domain.StudentResult, reason string) {
+	if row.ReviseFeedback != nil {
+		holdOutcome(&row.ReviseFeedback.Outcome, reason)
+		return
+	}
+	if c := row.CommentOnly; c != nil {
+		if !definite(c.Outcome) {
+			holdOutcome(&c.Outcome, reason)
+		}
+		if c.ItemScores && !definite(c.ItemScoresOutcome) {
+			holdOutcome(&c.ItemScoresOutcome, reason)
+		}
+		return
+	}
+	holdStudentResult(row, reason)
 }
 
 // postWorkers is how many students post at once; it matches the Canvas
@@ -432,6 +486,10 @@ func (s *Service) postCommentOnly(ctx context.Context, doc *domain.ResultsDocume
 	}
 	if matches >= 1 {
 		c.Outcome = domain.ActionOutcome{Status: "preserved", PostedText: text, Message: "exact intended text is already present; ownership not assumed"}
+		return save()
+	}
+	if reason := s.scoringLockHold(doc.Assignment.CourseID, doc.Assignment.AssignmentID, source.student.UserID, c.Attempt.Attempt); reason != "" {
+		holdOutcome(&c.Outcome, reason)
 		return save()
 	}
 	c.Outcome = domain.ActionOutcome{Status: "pending", PostedText: text}
@@ -673,6 +731,9 @@ func ambiguous(o domain.ActionOutcome) bool { return o.Status == "pending" || o.
 func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, row *domain.StudentResult, v domain.ValidatedStudent, source postSource, live Submission, coupledRubric bool, save func() error, beforeNumeric ...func() string) error {
 	g := row.Grade
 	checkNumeric := func() string {
+		if reason := s.scoringLockHold(doc.Assignment.CourseID, doc.Assignment.AssignmentID, source.student.UserID, g.Attempt.Attempt); reason != "" {
+			return reason
+		}
 		if len(beforeNumeric) > 0 {
 			return beforeNumeric[0]()
 		}
@@ -776,10 +837,6 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 		}
 	}
 	if (noCanvasRubric || (coupledRubric && definite(g.Outcomes.Rubric))) && !definite(g.Outcomes.Grade) && !ambiguous(g.Outcomes.Grade) {
-		if hold := checkNumeric(); hold != "" {
-			holdGrade(g, hold)
-			return save()
-		}
 		fresh, e := GetSubmission(ctx, s.Client, doc.Assignment.CourseID, doc.Assignment.AssignmentID, source.student.UserID)
 		if e != nil {
 			g.Outcomes.Grade = domain.ActionOutcome{Status: "held", Message: e.Error()}
@@ -787,6 +844,10 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 			holdGrade(g, "student resubmitted between actions")
 			return save()
 		} else {
+			if hold := checkNumeric(); hold != "" {
+				holdGrade(g, hold)
+				return save()
+			}
 			g.Outcomes.Grade = domain.ActionOutcome{Status: "pending"}
 			if err := save(); err != nil {
 				return err
@@ -801,6 +862,12 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 			}
 		}
 		if e = save(); e != nil {
+			return e
+		}
+	}
+	if !definite(g.Outcomes.Comment) && domain.PointsOnly(g.Feedback, g.Components) {
+		g.Outcomes.Comment = domain.ActionOutcome{Status: "not-requested", Message: "points only; no feedback written"}
+		if e := save(); e != nil {
 			return e
 		}
 	}
@@ -930,6 +997,10 @@ func (s *Service) addFeedback(ctx context.Context, doc domain.ResultsDocument, u
 	for _, c := range submissionComments(live) {
 		before[c.ID] = true
 	}
+	if reason := s.scoringLockHold(doc.Assignment.CourseID, doc.Assignment.AssignmentID, userID, attempt.Attempt); reason != "" {
+		holdOutcome(out, reason)
+		return nil
+	}
 	*out = domain.ActionOutcome{Status: "pending", PostedText: text}
 	if err := save(); err != nil {
 		return err
@@ -1005,6 +1076,10 @@ func (s *Service) postRevision(ctx context.Context, doc *domain.ResultsDocument,
 	}
 	if current.Comment == text {
 		r.Outcome = domain.ActionOutcome{Status: "preserved", ID: r.CommentID, PostedText: text}
+		return save()
+	}
+	if reason := s.scoringLockHold(doc.Assignment.CourseID, doc.Assignment.AssignmentID, source.student.UserID, r.Attempt.Attempt); reason != "" {
+		holdOutcome(&r.Outcome, reason)
 		return save()
 	}
 	r.Outcome = domain.ActionOutcome{Status: "pending", ID: r.CommentID, PostedText: text}
