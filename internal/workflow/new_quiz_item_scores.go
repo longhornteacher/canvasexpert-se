@@ -112,6 +112,10 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		holdOutcome(o, "the quiz was graded in Canvas since the pull; not overwritten, pull-work for this student")
 		return save()
 	}
+	if reason := s.scoringLockHold(doc.Assignment.CourseID, doc.Assignment.AssignmentID, source.student.UserID, c.Attempt.Attempt); reason != "" {
+		holdOutcome(o, reason)
+		return save()
+	}
 	writeFloor := floor != nil && floor.writable && floor.change.Sign() != 0
 	if writeFloor {
 		g.FudgePoints = json.RawMessage(floor.adjustment.String())

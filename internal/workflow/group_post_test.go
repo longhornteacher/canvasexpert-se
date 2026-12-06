@@ -700,3 +700,56 @@ func TestGroupResultsRejectsSharedRowsInIndividualMode(t *testing.T) {
 		t.Fatal("a shared grade row validated against an individual-mode assignment")
 	}
 }
+
+func saveGroupRetakeTestLock(t *testing.T, s *Service, assignment, user int64, attempt int) {
+	t.Helper()
+	if err := workspace.SaveScoringLock(s.Root, workspace.ScoringLock{
+		ScoringLockKey: workspace.ScoringLockKey{Origin: s.Client.Origin(), CourseID: 1, AssignmentID: assignment, UserID: user, Attempt: attempt},
+		Points:         domain.MustDecimal("0"), Maximum: domain.MustDecimal("100"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLockedGroupMemberHoldsSharedPostAndPrivateFeedback(t *testing.T) {
+	env := newGroupPostEnv(t, false)
+	ownTurnerCourse(env)
+	env.liveName = "Essay (CE)"
+	store, err := workspace.OpenStudents(env.s.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	student, err := store.Resolve(env.s.Client.Origin(), env.doc.Groups[0].IndividualFeedback[0].StudentRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveGroupRetakeTestLock(t, env.s, 10, student.UserID, 0)
+
+	if _, err = env.s.PostGroupResults(t.Context(), env.results); err != nil {
+		t.Fatal(err)
+	}
+	row := env.reload(t)
+	if len(env.puts) != 0 || env.policies != 0 || row.Grade.Outcomes.Grade.Message != scoringLockedReason || row.IndividualFeedback[0].Outcome.Message != scoringLockedReason {
+		t.Fatalf("locked student reached by shared or private scoring: %v policy writes, puts=%v row=%+v", env.policies, env.puts, row)
+	}
+}
+
+func TestLockedIndividualGroupMemberHoldsOnlyTheirWorkAndSharedFeedback(t *testing.T) {
+	env := newGroupEnv(t, false, true)
+	row := &env.doc.Groups[0]
+	row.SharedFeedback = &domain.GroupCommentOnly{Components: row.Students[0].Grade.Components, Feedback: "The club's discussion was thoughtful."}
+	env.save(t)
+	saveGroupRetakeTestLock(t, env.s, 10, 11, 1)
+
+	if _, err := env.s.PostGroupResults(t.Context(), env.results); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range env.puts {
+		if c, ok := commentOf(p); ok && c["group_comment"] == true {
+			t.Fatalf("shared feedback reached the locked student: %+v", p)
+		}
+	}
+	if len(env.putsTo(11)) != 0 || len(env.putsTo(10)) == 0 || len(env.putsTo(12)) == 0 || !strings.Contains(env.reload(t).SharedFeedback.Outcome.Message, scoringLockedReason) {
+		t.Fatalf("unexpected scoring scope: %+v, shared=%+v", env.puts, env.reload(t).SharedFeedback)
+	}
+}

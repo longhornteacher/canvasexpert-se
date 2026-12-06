@@ -55,3 +55,21 @@ func TestSessionReportAccountsForPartialAndKeepsRetryScope(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionListHidesLockedAssignmentsAndReportsUnknownWork(t *testing.T) {
+	var out bytes.Buffer
+	printSessionReport(&out, []workflow.PullAssignmentSummary{
+		{Course: "TEST", AssignmentID: 10, Title: "Locked quiz", Outcome: "skipped", SkipReason: workflow.NoUnlockedScoringWork, CandidatesKnown: true, ScoringLocked: 2},
+		{Course: "TEST", AssignmentID: 11, Title: "Independent quiz", Outcome: "listed", CandidatesKnown: true, Candidates: 1, ScoringLocked: 1},
+		{Course: "TEST", AssignmentID: 12, Title: "Awaiting discovery", Outcome: "failed", FailurePhase: "submission discovery", FailureReason: "Canvas unavailable"},
+	}, true)
+	text := out.String()
+	for _, want := range []string{"1 listed; 1 skipped; 1 failed", "Independent quiz", "eligible: 1", "Awaiting discovery", "submission discovery"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("list lacks %q: %s", want, text)
+		}
+	}
+	if strings.Contains(text, "Locked quiz") {
+		t.Errorf("lock-only assignment surfaced in scoring queue: %s", text)
+	}
+}

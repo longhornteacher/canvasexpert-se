@@ -101,7 +101,7 @@ func unsupportedGroupPull(a Assignment) string {
 	return ""
 }
 
-func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course, listed Assignment, groupFilter *int64, active map[int64]bool, students *workspace.StudentStore, summary *PullAssignmentSummary, explicitAssignment bool, options PullWorkOptions) ([]string, int, []string, error) {
+func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course, listed Assignment, groupFilter *int64, active map[int64]bool, students *workspace.StudentStore, summary *PullAssignmentSummary, explicitAssignment bool, options PullWorkOptions, locks workspace.ScoringLocks) ([]string, int, []string, error) {
 	if listed.ID <= 0 {
 		return nil, 0, nil, fmt.Errorf("group assignment has no exact ID")
 	}
@@ -282,9 +282,62 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 		}
 	}
 	sort.Slice(groupIDs, func(i, j int) bool { return groupIDs[i] < groupIDs[j] })
+	origin := s.Client.Origin()
+	shared := a.GradeGroupStudentsIndividually == nil || !*a.GradeGroupStudentsIndividually
+	lockedGroups := map[int64]bool{}
+	lockedMembers := map[int64]bool{}
+	if locks.HasAssignment(origin, course.ID, a.ID) {
+		for _, sub := range submissions {
+			id := groupSubmissionUserID(sub)
+			if locks.Match(origin, course.ID, a.ID, id, sub.Attempt) {
+				lockedMembers[id] = true
+				summary.ScoringLocked++
+			}
+		}
+		omitLockedRows := func(rows []Submission) []Submission {
+			kept := rows[:0]
+			for _, sub := range rows {
+				id := groupSubmissionUserID(sub)
+				if !lockedMembers[id] {
+					kept = append(kept, omitLockedScoringHistory(locks, origin, course.ID, a.ID, id, sub))
+				}
+			}
+			return kept
+		}
+		unassigned = omitLockedRows(unassigned)
+		for _, gid := range groupIDs {
+			rows := rowsByGroup[gid]
+			for ref := range membershipByGroup[gid] {
+				id := roster.ByRefID[ref]
+				if locks.Match(origin, course.ID, a.ID, id, 0) {
+					lockedMembers[id] = true
+				}
+				if shared && lockedMembers[id] {
+					lockedGroups[gid] = true
+				}
+			}
+			kept := omitLockedRows(rows)
+			if len(kept) < len(rows) {
+				hasWork := false
+				for _, sub := range kept {
+					if active[groupSubmissionUserID(sub)] && unsupportedSubmission(sub) == "" {
+						hasWork = true
+						break
+					}
+				}
+				if shared || !hasWork {
+					lockedGroups[gid] = true
+				}
+			}
+			rowsByGroup[gid] = kept
+		}
+	}
 	handledGroups := map[int64]bool{}
 	if (!explicitAssignment && selected == nil) || options.Session {
 		for _, gid := range groupIDs {
+			if lockedGroups[gid] {
+				continue
+			}
 			if handled, count := s.groupSubmissionsHandled(a, rowsByGroup[gid], roster.ByUserID, active, snapshot); handled {
 				handledGroups[gid] = true
 				summary.Handled += count
@@ -303,8 +356,11 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 			kept = append(kept, sub)
 		}
 		unassigned = kept
-		remainingGroups := len(groupIDs) - len(handledGroups)
+		remainingGroups := len(groupIDs) - len(handledGroups) - len(lockedGroups)
 		if remainingGroups == 0 && len(unassigned) == 0 {
+			if summary.ScoringLocked > 0 || len(lockedGroups) > 0 {
+				summary.SkipReason = NoUnlockedScoringWork
+			}
 			return nil, 0, nil, nil
 		}
 	}
@@ -312,7 +368,7 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 	memberCount := 0
 	skipped := []string{}
 	for _, gid := range groupIDs {
-		if handledGroups[gid] {
+		if handledGroups[gid] || lockedGroups[gid] {
 			continue
 		}
 		g := groups[gid]
@@ -366,6 +422,9 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 						complete = false
 						continue
 					}
+					if shared && (lockedMembers[id] || locks.Match(origin, course.ID, a.ID, id, 0)) {
+						lockedGroups[gid] = true
+					}
 					st, ok := roster.ByUserID[id]
 					if !ok {
 						complete = false
@@ -392,6 +451,9 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 			}
 		} else {
 			work.SharedAssessmentReasons = append(work.SharedAssessmentReasons, "no current enrolled representative was available to read the assignment-specific audience")
+		}
+		if lockedGroups[gid] {
+			continue
 		}
 		sort.Strings(work.PropagationAudience)
 		artifactIndex := map[string]int{}
@@ -480,7 +542,12 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 				memberCount++
 			}
 		}
+		lockedMemberships := 0
 		for ref, current := range members {
+			if lockedMembers[roster.ByRefID[ref]] {
+				lockedMemberships++
+				continue
+			}
 			if memberSeen[ref] {
 				continue
 			}
@@ -522,7 +589,7 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 			work.SharedAssessmentStatus = "held"
 			work.SharedAssessmentReasons = append(work.SharedAssessmentReasons, "members have different current artifacts or attempt numbers")
 		}
-		if len(memberRefs) > 0 && len(work.Members) < len(memberRefs) {
+		if len(memberRefs) > 0 && len(work.Members)+lockedMemberships < len(memberRefs) {
 			work.SharedAssessmentStatus = "held"
 			work.SharedAssessmentReasons = append(work.SharedAssessmentReasons, "one or more current group members lack a readable submission record")
 		}
@@ -610,6 +677,10 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 		packet.Unassigned = append(packet.Unassigned, entry)
 		memberCount++
 	}
+	if len(packet.Groups) == 0 && len(packet.Unassigned) == 0 && (summary.ScoringLocked > 0 || len(lockedGroups) > 0) {
+		summary.SkipReason = NoUnlockedScoringWork
+		return nil, 0, nil, nil
+	}
 	if err = students.Save(); err != nil {
 		return nil, 0, nil, err
 	}
@@ -625,6 +696,13 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 		return nil, 0, nil, err
 	}
 	return []string{packetPath}, memberCount, skipped, nil
+}
+
+func groupSubmissionUserID(sub Submission) int64 {
+	if sub.UserID > 0 {
+		return sub.UserID
+	}
+	return sub.User.ID
 }
 
 func studentByUserID(byID map[int64]workspace.Student, id int64) (workspace.Student, error) {

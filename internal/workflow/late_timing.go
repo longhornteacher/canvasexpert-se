@@ -123,6 +123,9 @@ func (s *Service) postLateTiming(ctx context.Context, assignment domain.Assignme
 		outcome.Message = "late timing completion remains uncertain; different live timing is not proof of failure"
 		return save()
 	}
+	if reason := s.scoringLockHold(assignment.CourseID, assignment.AssignmentID, userID, attempt.Attempt); reason != "" {
+		return hold(reason)
+	}
 	return s.writeLateTiming(ctx, assignment, userID, target, outcome, save)
 }
 

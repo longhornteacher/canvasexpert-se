@@ -14,7 +14,7 @@
 # left alone. Push the branch yourself when intentionally releasing.
 [CmdletBinding()]
 param(
-    [Parameter()][string]$GoExecutable = 'go',
+    [Parameter()][string]$GoExecutable,
     [Parameter()][switch]$Release,
     # Where assets and the ZIP are written. Defaults to Dev's dist/userinstall.
     [Parameter()][string]$OutputDirectory,
@@ -114,6 +114,10 @@ try {
         }
     }
     else {
+        if (-not $PSBoundParameters.ContainsKey('GoExecutable')) {
+            . (Join-Path $PSScriptRoot 'resolve-go.ps1')
+            $GoExecutable = Resolve-Go -RepoRoot $repoRoot
+        }
         & (Join-Path $PSScriptRoot 'compile.ps1') -GoExecutable $GoExecutable -Release:$Release -OutputDirectory $buildRoot
         if (-not $?) { throw 'Compile step failed.' }
     }

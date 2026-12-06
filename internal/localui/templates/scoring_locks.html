@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-appearance="{{.Appearance.Mode}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CanvasExpert-SE scoring locks</title>
+<style>{{pageCSS}}</style>
+<main class="wide">
+{{nav "Classroom" "Scoring locks" .Appearance}}
+<h1>Scoring locks</h1>
+<p>Keep a teacher-confirmed decision out of future scoring. Saving a lock records the final points here. Canvas grades can still be edited directly in Canvas.</p>
+{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}
+{{if .Notice}}<p class="ok" role="status">{{.Notice}}</p>{{end}}
+{{if .Courses}}
+<form method="get" action="/scoring-locks" class="row">
+<label>Course <select name="course" required><option value="">Choose a course</option>{{range .Courses}}<option value="{{.ID}}" {{if eq .ID $.CourseID}}selected{{end}}>{{.Nickname}}</option>{{end}}</select></label>
+<label>Canvas assignment ID <input name="assignment" inputmode="numeric" pattern="[0-9]+" value="{{.AssignmentID}}" required></label>
+<button type="submit" class="secondary">Show assignment</button>
+</form>
+{{else}}<p>Choose courses on the <a href="/courses">Courses page</a> to add scoring locks.</p>{{end}}
+{{if .Assignment.ID}}
+<h2>{{.Assignment.Name}}</h2>
+{{if .Students}}
+<form method="post" action="/scoring-locks" class="card">
+<input type="hidden" name="request_secret" value="{{.Secret}}">
+<input type="hidden" name="action" value="lock">
+<input type="hidden" name="canvas_origin" value="{{.Origin}}">
+<input type="hidden" name="course" value="{{.CourseID}}">
+<input type="hidden" name="assignment" value="{{.Assignment.ID}}">
+<p><label>Student <select name="student" required><option value="">Choose a student</option>{{range .Students}}<option value="{{.ID}}:{{.Attempt}}">{{.Name}}{{if .Attempt}} (attempt {{.Attempt}}){{end}}</option>{{end}}</select></label></p>
+<p><label>Scoring decision <select name="scope" required><option value="">Choose a decision</option><option value="assignment">Make assignment grade final</option><option value="attempt">Close this attempt</option></select></label></p>
+<p><label>Final points <input name="points" type="number" min="0" step="any" required></label> out of {{.Assignment.Points}}</p>
+<button type="submit">Save scoring lock</button>
+</form>
+{{else}}<p>Canvas did not return any identified students for this assignment.</p>{{end}}
+{{end}}
+<h2>Recorded locks</h2>
+{{if .Rows}}
+<div class="table-scroll"><table>
+<thead><tr><th scope="col">Course and assignment</th><th scope="col">Student</th><th scope="col">Scoring decision</th><th scope="col">Final points</th><th scope="col">Current Canvas entered grade</th><th scope="col">Action</th></tr></thead>
+<tbody>{{range .Rows}}<tr>
+<td>{{.Course}}<br>{{.Assignment}}<br><small>{{.Origin}}</small></td>
+<td>{{.Student}}</td>
+<td>{{if .Attempt}}Attempt {{.Attempt}} closed{{else}}Assignment grade final{{end}}</td>
+<td>{{.Points}} / {{.Maximum}}</td>
+<td>{{if .CanvasGrade}}{{.CanvasGrade}}{{else}}<a href="/scoring-locks?course={{.CourseID}}&amp;assignment={{.AssignmentID}}">View Canvas grade</a>{{end}}</td>
+<td><form method="post" action="/scoring-locks">
+<input type="hidden" name="request_secret" value="{{$.Secret}}">
+<input type="hidden" name="action" value="reopen">
+<input type="hidden" name="canvas_origin" value="{{.Origin}}">
+<input type="hidden" name="course" value="{{.CourseID}}">
+<input type="hidden" name="assignment" value="{{.AssignmentID}}">
+<input type="hidden" name="student" value="{{.UserID}}">
+<input type="hidden" name="attempt" value="{{.Attempt}}">
+<button type="submit" class="secondary small" aria-label="Reopen {{.Assignment}} for {{.Student}}">Reopen</button>
+</form></td>
+</tr>{{end}}</tbody>
+</table></div>
+{{else}}<p>No scoring locks recorded.</p>{{end}}
+</main>
+{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}
+</html>

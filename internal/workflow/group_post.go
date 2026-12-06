@@ -294,17 +294,25 @@ func (s *Service) PostGroupResults(ctx context.Context, path string) (report Gro
 	save := func() error { return workspace.WriteDocument(path, &doc, body) }
 	if owned {
 		// See Post: tagged (CE) right now, and Canvas confirmed to hide the grades.
+		locks, err := workspace.ReadScoringLocks(s.Root)
+		if err != nil {
+			return report, err
+		}
 		hold := ""
 		if !domain.HasConsentTag(liveAssignment.Name) {
 			hold = notTaggedHold
-		} else if e := s.hideGrades(ctx, doc.Assignment.AssignmentID); e != nil {
-			hold = cantHideHold
+		} else if s.hasUnlockedGroupAction(doc, sources, locks) {
+			if e := s.hideGrades(ctx, doc.Assignment.AssignmentID); e != nil {
+				hold = cantHideHold
+			}
+			report.Hidden = hold == ""
+		} else {
+			hold = scoringLockedReason
 		}
 		if hold != "" {
 			s.holdAllGroups(&doc, hold)
 			return report, save()
 		}
-		report.Hidden = true
 	}
 	for i := range doc.Groups {
 		row := &doc.Groups[i]
@@ -368,6 +376,48 @@ func (s *Service) PostGroupResults(ctx context.Context, path string) (report Gro
 		}
 	}
 	return report, nil
+}
+
+// hasUnlockedGroupAction avoids changing Canvas's posting policy when every
+// outstanding group action was skipped or would reach a locked student.
+func (s *Service) hasUnlockedGroupAction(doc domain.GroupResultsDocument, sources map[int64]groupSource, locks workspace.ScoringLocks) bool {
+	a := doc.Assignment
+	for _, row := range doc.Groups {
+		if groupComplete(row) {
+			continue
+		}
+		src := sources[row.GroupID]
+		locked := func(ref string) bool {
+			return locks.Match(a.Instance, a.CourseID, a.AssignmentID, src.students[ref].UserID, src.members[ref].Attempt)
+		}
+		if row.Operation == "individual" {
+			for _, r := range row.Students {
+				if !resultComplete(r) && !s.Skip[GroupStudentRef(row.GroupID, r.StudentRef)] && !locked(r.StudentRef) {
+					return true
+				}
+			}
+		} else {
+			for _, f := range row.IndividualFeedback {
+				if !definite(f.Outcome) && !s.Skip[GroupPrivateRef(row.GroupID, f.StudentRef)] && !locked(f.StudentRef) {
+					return true
+				}
+			}
+		}
+		if s.Skip[GroupCardRef(row.GroupID)] || groupSharedComplete(row) {
+			continue
+		}
+		anyLocked := false
+		for _, ref := range row.MemberRefs {
+			if locked(ref) {
+				anyLocked = true
+				break
+			}
+		}
+		if !anyLocked {
+			return true
+		}
+	}
+	return false
 }
 
 // groupPostSources reads the exact packet and group-work files a results file
@@ -659,6 +709,15 @@ func (s *Service) groupPreflight(ctx context.Context, doc domain.GroupResultsDoc
 				hold = fmt.Sprintf(groupVisibleMsg, s.scoring.Name)
 			}
 			return live, hold, nil
+		}
+	}
+	locks, err := workspace.ReadScoringLocks(s.Root)
+	if err != nil {
+		return live, "", err
+	}
+	for _, ref := range row.MemberRefs {
+		if locks.Match(s.Client.Origin(), a.CourseID, a.AssignmentID, src.students[ref].UserID, live.subs[ref].Attempt) {
+			return live, scoringLockedReason + " for a group member", nil
 		}
 	}
 	return live, "", nil
@@ -1199,6 +1258,14 @@ func (s *Service) postGroupPrivate(ctx context.Context, doc domain.GroupResultsD
 		f.Outcome.Message = "private comment completion remains uncertain; not repeated"
 		return save()
 	}
+	locked, err := s.scoringLock(doc.Assignment.CourseID, doc.Assignment.AssignmentID, student.UserID, member.Attempt)
+	if err != nil {
+		return err
+	}
+	if locked {
+		holdOutcome(&f.Outcome, scoringLockedReason)
+		return save()
+	}
 	f.Outcome = domain.ActionOutcome{Status: "pending", PostedText: text}
 	if err := save(); err != nil {
 		return err
@@ -1442,6 +1509,15 @@ func (s *Service) postGroupIndividual(ctx context.Context, doc *domain.GroupResu
 		}
 		if hold == "" && attempt != m.Attempt {
 			hold = "target attempt differs from the pulled work; pull-work for this group"
+		}
+		if hold == "" {
+			locked, err := s.scoringLock(a.CourseID, a.AssignmentID, student.UserID, attempt)
+			if err != nil {
+				return err
+			}
+			if locked {
+				hold = scoringLockedReason
+			}
 		}
 		var probe groupLive
 		if hold == "" {

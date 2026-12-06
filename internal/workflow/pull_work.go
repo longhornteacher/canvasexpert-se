@@ -37,9 +37,12 @@ type PullReport struct {
 type PullWorkOptions struct {
 	Session bool
 	// List, with Session, reports which assignments have work to score and
-	// fetches no submissions, quiz reports or files, and writes no packet.
+	// checks submission metadata only for assignments with scoring locks.
+	// It fetches no quiz reports or files, and writes no packet.
 	List bool
 }
+
+const NoUnlockedScoringWork = "no unlocked work to score"
 
 // PullAssignmentSummary reports observed discovery states and the resulting
 // packet workload. Late/missing can overlap other states;
@@ -64,6 +67,7 @@ type PullAssignmentSummary struct {
 	Inactive                 int
 	Unsupported              int
 	Handled                  int
+	ScoringLocked            int
 	UnavailableAttachments   int
 	Packets                  []string
 	SkipReason               string
@@ -229,6 +233,13 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 	if len(courses) == 0 {
 		return report, fmt.Errorf("no current courses configured")
 	}
+	var locks workspace.ScoringLocks
+	if builtin == nil {
+		locks, err = workspace.ReadScoringLocks(s.Root)
+		if err != nil {
+			return report, err
+		}
+	}
 	students, err := workspace.OpenStudents(s.Root)
 	if err != nil {
 		return report, err
@@ -357,6 +368,17 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					row.SkipReason = "closed grading period, not pulled"
 				case options.List:
 					row.Outcome = "listed"
+					if locks.HasAssignment(s.Client.Origin(), course.ID, a.ID) {
+						e := s.listUnlockedScoringWork(ctx, course, a, active, students, locks, &row)
+						if ctx.Err() != nil {
+							return report, ctx.Err()
+						}
+						if e != nil {
+							row.Outcome = "failed"
+							row.FailurePhase = "submission discovery"
+							row.FailureReason = pullFailureReason(e)
+						}
+					}
 				default:
 					sessionAssignments = append(sessionAssignments, a)
 				}
@@ -388,7 +410,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				}
 				if builtin == nil && a.GroupCategoryID != nil && *a.GroupCategoryID > 0 {
 					assignmentPhase = "group evidence"
-					paths, count, skipped, e := s.pullGroupAssignment(ctx, course, a, groupFilter, active, students, summary, query != "", options)
+					paths, count, skipped, e := s.pullGroupAssignment(ctx, course, a, groupFilter, active, students, summary, query != "", options, locks)
 					if e != nil {
 						return e
 					}
@@ -433,6 +455,10 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						report.Skipped = append(report.Skipped, fmt.Sprintf("assignment %d: inactive/nonstudent enrollment skipped", a.ID))
 						continue
 					}
+					if locks.Match(s.Client.Origin(), course.ID, a.ID, sub.UserID, sub.Attempt) {
+						summary.ScoringLocked++
+						continue
+					}
 					if options.Session {
 						if due, known := submissionEffectiveDue(sub, a); !known {
 							summary.DueUnavailable++
@@ -465,13 +491,11 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						continue
 					}
 					if options.Session || query == "" {
-						ref := studentRefByCanvasID(students, s.Client.Origin(), sub.UserID)
-						identity := domain.AssignmentSnapshot{Instance: s.Client.Origin(), CourseID: course.ID, AssignmentID: a.ID}
-						if options.Session && a.NewQuiz && !liveHandled(sub) && s.indexedResults().completedCommentOnlyHint(a.ID, ref, sub, identity) {
+						switch s.scoringCompletion(course, a, students, sub, options.Session) {
+						case "comment-only":
 							summary.CommentOnlyCompleted++
 							continue
-						}
-						if liveHandled(sub) || options.Session && s.completedHint(a.ID, ref, sub, identity) {
+						case "handled":
 							summary.Handled++
 							continue
 						}
@@ -481,6 +505,9 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				summary.CandidatesKnown = true
 				summary.Candidates = len(candidates)
 				if len(candidates) == 0 {
+					if summary.ScoringLocked > 0 {
+						summary.SkipReason = NoUnlockedScoringWork
+					}
 					return nil
 				}
 				// Fetch authoritative rubric and expectations after discovering work.
@@ -524,16 +551,11 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				if e != nil {
 					return e
 				}
-				var newQuizRows map[int64]newQuizRow
-				var nqSessions quizSessions
-				if a.NewQuiz {
-					assignmentPhase = "New Quiz report"
-					newQuizRows, packet.WrittenItems, e = newQuizResponses(ctx, s.Client, course.ID, a.ID)
-					if e != nil {
-						return fmt.Errorf("read New Quiz written responses: %w", e)
-					}
-				}
 				for _, d := range fetched {
+					if locks.Match(s.Client.Origin(), course.ID, a.ID, d.UserID, d.Attempt) {
+						summary.ScoringLocked++
+						continue
+					}
 					why := unsupportedSubmission(d)
 					if a.NewQuiz {
 						why = unsupportedNewQuizSubmission(d)
@@ -548,7 +570,21 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						return e
 					}
 					roster = append(roster, st)
+					d = omitLockedScoringHistory(locks, s.Client.Origin(), course.ID, a.ID, d.UserID, d)
 					detailed = append(detailed, d)
+				}
+				if len(detailed) == 0 && summary.ScoringLocked > 0 {
+					summary.SkipReason = NoUnlockedScoringWork
+					return nil
+				}
+				var newQuizRows map[int64]newQuizRow
+				var nqSessions quizSessions
+				if a.NewQuiz {
+					assignmentPhase = "New Quiz report"
+					newQuizRows, packet.WrittenItems, e = newQuizResponses(ctx, s.Client, course.ID, a.ID)
+					if e != nil {
+						return fmt.Errorf("read New Quiz written responses: %w", e)
+					}
 				}
 				assignmentPhase = "save student references"
 				// Persist new stable references before writing any outward projection.
@@ -719,6 +755,103 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 		}
 	}
 	return report, nil
+}
+
+// The assignment counter cannot identify locked students. Check only the
+// assignments with locks, using the same eligibility as a scoring pull.
+func (s *Service) listUnlockedScoringWork(ctx context.Context, course domain.Course, a Assignment, active map[int64]bool, students *workspace.StudentStore, locks workspace.ScoringLocks, summary *PullAssignmentSummary) error {
+	origin := s.Client.Origin()
+	grouped := a.GroupCategoryID != nil && *a.GroupCategoryID > 0
+	shared := grouped && (a.GradeGroupStudentsIndividually == nil || !*a.GradeGroupStudentsIndividually)
+	var rows []Submission
+	var err error
+	if grouped {
+		rows, err = listGroupSubmissions(ctx, s.Client, course.ID, a.ID, false)
+	} else {
+		rows, err = Submissions(ctx, s.Client, course.ID, a.ID, false)
+	}
+	if err != nil {
+		return err
+	}
+	if err = checkSubmissionIdentity(a.ID, rows); err != nil {
+		return err
+	}
+	lockedGroups := map[int64]bool{}
+	if shared {
+		for _, sub := range rows {
+			if groupID := submissionGroupID(sub); groupID > 0 && locks.Match(origin, course.ID, a.ID, sub.UserID, sub.Attempt) {
+				lockedGroups[groupID] = true
+			}
+		}
+	}
+	summary.CandidatesKnown = true
+	snapshot := domain.AssignmentSnapshot{Instance: origin, CourseID: course.ID, AssignmentID: a.ID}
+	for _, sub := range rows {
+		if !active[sub.UserID] || unsupportedSubmission(sub) != "" {
+			continue
+		}
+		if locks.Match(origin, course.ID, a.ID, sub.UserID, sub.Attempt) {
+			summary.ScoringLocked++
+			continue
+		}
+		if lockedGroups[submissionGroupID(sub)] {
+			continue
+		}
+		if grouped {
+			ref := studentRefByCanvasID(students, origin, sub.UserID)
+			if s.groupSubmissionHandled(a, ref, sub, snapshot) {
+				continue
+			}
+		} else if s.scoringCompletion(course, a, students, sub, true) != "" {
+			continue
+		}
+		summary.Candidates++
+	}
+	if (summary.ScoringLocked > 0 || len(lockedGroups) > 0) && summary.Candidates == 0 {
+		summary.Outcome = "skipped"
+		summary.SkipReason = NoUnlockedScoringWork
+	}
+	return nil
+}
+
+func (s *Service) scoringCompletion(course domain.Course, a Assignment, students *workspace.StudentStore, sub Submission, session bool) string {
+	if liveHandled(sub) {
+		return "handled"
+	}
+	if !session {
+		return ""
+	}
+	ref := studentRefByCanvasID(students, s.Client.Origin(), sub.UserID)
+	identity := domain.AssignmentSnapshot{Instance: s.Client.Origin(), CourseID: course.ID, AssignmentID: a.ID}
+	if a.NewQuiz && s.indexedResults().completedCommentOnlyHint(a.ID, ref, sub, identity) {
+		return "comment-only"
+	}
+	if s.completedHint(a.ID, ref, sub, identity) {
+		return "handled"
+	}
+	return ""
+}
+
+// A newer attempt can go back into the queue. Omit the older locked work and
+// its attempt-specific comments when the newer submission is materialized.
+func omitLockedScoringHistory(locks workspace.ScoringLocks, origin string, courseID, assignmentID, userID int64, sub Submission) Submission {
+	if !locks.HasAssignment(origin, courseID, assignmentID) {
+		return sub
+	}
+	history := sub.History[:0]
+	for _, prior := range sub.History {
+		if !locks.Match(origin, courseID, assignmentID, userID, prior.Attempt) {
+			history = append(history, prior)
+		}
+	}
+	comments := sub.Comments[:0]
+	for _, comment := range sub.Comments {
+		if comment.Attempt == nil || !locks.Match(origin, courseID, assignmentID, userID, *comment.Attempt) {
+			comments = append(comments, comment)
+		}
+	}
+	sub.History, sub.Comments = history, comments
+	return sub
 }
 
 func unsupportedSubmission(s Submission) string {

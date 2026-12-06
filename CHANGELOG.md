@@ -4,6 +4,13 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.6.3 (2026-12-06)
+
+- Teacher-final scoring locks: in the private WebUI, **Classroom → Scoring locks** closes one attempt or makes a student's assignment grade final. The Engine skips locked work in scoring discovery even when Canvas still lists it as needing grading, and holds every write that would change it: saved results, rubric assessments, feedback, New Quiz item points and floor adjustments, late adjustments, grade transfers and tutorial-retake credit. The page shows the teacher-confirmed points beside the live Canvas grade. Local tests only.
+- `clear-work COURSE ASSIGNMENT_ID [--grades] [--comments] [--preview]` (MCP `clear_work`) removes an assignment's entered grades and the teacher's own submission comments; a student's own comments and work are never touched. A write reads each student back and holds anything still present. Excused and locked students, anonymous, moderated, group-graded, closed-period and team-taught work are held or refused. A quiz's item points and fudge points are not changed. Local tests only.
+- New Quiz fudge points can be set, changed or removed for named students: `fudge-points COURSE ASSIGNMENT_ID REF=POINTS ... [--preview]` (MCP `set_fudge_points`). Each value is the exact amount the result should hold, in the quiz's own points; a negative value deducts and 0 removes them. Every item score and item comment is sent back as Canvas has it. The preview shows each student's current and new fudge points and the quiz total before and after; a rerun with the same value writes nothing. Unknown or duplicate students, students with no quiz attempt, excused students, teacher-final scoring locks and unreadable results are held; anonymous, moderated, closed-period and team-taught assignments are refused. Checked in Canvas Live on the CS8 test account (+2, -1 and 0 each landed and the gradebook followed); each save sets the gradebook's graded date to the time of the save. Item comments viewed in SpeedGrader afterward and quizzes whose points differ from the assignment's are unobserved.
+- UserInstall packaging finds or installs the pinned Go version when no Go executable is given, as the other build scripts do.
+
 ## 2.6.2 (2026-11-29)
 
 - Scoring sessions now pull turned-in work whose grade was cleared in the gradebook. Canvas leaves such work marked "graded" with no score, and the session had counted it as already scored. A grade the Engine posted and the teacher later cleared also reopens the work. Read-only Canvas Live evidence for the cleared case; the fix has local tests only.
