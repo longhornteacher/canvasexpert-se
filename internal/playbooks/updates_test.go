@@ -109,3 +109,29 @@ func TestReplaceProtectsContextAndUnavailableSync(t *testing.T) {
 		t.Fatal("status did not report unavailable active authority")
 	}
 }
+
+// A ZIP install stores shipped files with LF endings while the Engine's seed
+// has CRLF (or the reverse); status treats that like update does, as the same.
+func TestStatusIgnoresLineEndings(t *testing.T) {
+	root := t.TempDir()
+	seed, err := seedBytes("CLAUDE.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flipped := strings.ReplaceAll(string(lf(seed)), "\n", "\r\n")
+	if string(seed) == flipped {
+		flipped = string(lf(seed))
+	}
+	if err := os.WriteFile(filepath.Join(root, "CLAUDE.md"), []byte(flipped), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range Status(root) {
+		if row.Path == "CLAUDE.md" {
+			if row.State != "same" || row.SHA256 != fmt.Sprintf("%x", sha256.Sum256([]byte(flipped))) {
+				t.Fatalf("line endings alone reported as %q (hash %s)", row.State, row.SHA256)
+			}
+			return
+		}
+	}
+	t.Fatal("CLAUDE.md not in status")
+}
