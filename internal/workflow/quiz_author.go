@@ -770,24 +770,20 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 	if set.ModuleID > 0 {
 		moduleDone := stages != nil && definite(stages.Module)
 		if !moduleDone {
-			var mods []struct {
-				ContentID int64  `json:"content_id"`
-				Type      string `json:"type"`
-			}
-			path := fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", courseID, set.ModuleID)
-			if e := s.Client.List(ctx, path+"?per_page=100", &mods); e != nil {
+			mods, e := s.listModuleItems(ctx, courseID, set.ModuleID)
+			if e != nil {
 				report.Message = "items are in, but module placement could not be checked; rerun the same file"
 				return false, e
 			}
 			placed := false
 			for _, m := range mods {
-				if m.Type == "Assignment" && m.ContentID == id {
+				if m.Type == "Assignment" && contentString(m.ContentID) == strconv.FormatInt(id, 10) {
 					placed = true
 					break
 				}
 			}
 			if !placed {
-				if e := s.Client.Write(ctx, "POST", path, map[string]any{"module_item": map[string]any{"type": "Assignment", "content_id": id}}, nil); e != nil {
+				if e := s.Client.Write(ctx, "POST", fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", courseID, set.ModuleID), map[string]any{"module_item": map[string]any{"type": "Assignment", "content_id": id}}, nil); e != nil {
 					report.Message = "items are in, but module placement failed; rerun the same file"
 					return false, e
 				}

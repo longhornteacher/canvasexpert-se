@@ -305,8 +305,7 @@ func (s *Service) PushModule(ctx context.Context, path string) (report ModulePus
 		}
 		if saved.Outcome.Status == "pending" || saved.Outcome.Status == "uncertain" {
 			// An unclear placement is resolved by looking for the item in the module.
-			var existing []canvasModuleItem
-			if e := s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/modules/%d/items?per_page=100", course.ID, moduleID), &existing); e == nil {
+			if existing, e := s.listModuleItems(ctx, course.ID, moduleID); e == nil {
 				for _, candidate := range existing {
 					if moduleItemMatches(candidate, item, resolvedRefs[i]) {
 						saved.ModuleItemID = candidate.ID
@@ -343,12 +342,9 @@ func (s *Service) PushModule(ctx context.Context, path string) (report ModulePus
 		if item.Position > 0 {
 			payload["position"] = item.Position
 		}
-		var created canvasModuleItem
-		err = s.Client.Write(ctx, "POST", fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", course.ID, moduleID), map[string]any{"module_item": payload}, &created)
-		if err != nil {
-			saved.Outcome = failedOutcome(err)
-		} else if created.ID <= 0 {
-			saved.Outcome = domain.ActionOutcome{Status: "uncertain", Message: "Canvas response lacks the created module item ID"}
+		created, outcome := s.createModuleItem(ctx, course.ID, moduleID, payload)
+		if outcome.Status != "succeeded" {
+			saved.Outcome = outcome
 		} else {
 			saved.ModuleItemID = created.ID
 			if !moduleItemMatches(created, item, resolvedRefs[i]) {

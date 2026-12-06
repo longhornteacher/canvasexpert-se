@@ -390,18 +390,13 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 	}
 	if doc.ModuleID > 0 && !definite(c.Module) {
 		if c.Module.Status == "uncertain" || c.Module.Status == "pending" {
-			var items []struct {
-				ID        int64  `json:"id"`
-				Type      string `json:"type"`
-				ContentID int64  `json:"content_id"`
-			}
-			err = s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/modules/%d/items?per_page=100", course.ID, doc.ModuleID), &items)
-			if err != nil {
-				return report, err
+			items, listErr := s.listModuleItems(ctx, course.ID, doc.ModuleID)
+			if listErr != nil {
+				return report, listErr
 			}
 			matches := []int64{}
 			for _, item := range items {
-				if item.Type == "Assignment" && item.ContentID == c.AssignmentID {
+				if item.Type == "Assignment" && contentString(item.ContentID) == strconv.FormatInt(c.AssignmentID, 10) {
 					matches = append(matches, item.ID)
 				}
 			}
@@ -418,17 +413,10 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 			if err = save(); err != nil {
 				return report, err
 			}
-			var item struct {
-				ID int64 `json:"id"`
-			}
-			err = s.Client.Write(ctx, "POST", fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", course.ID, doc.ModuleID), map[string]any{"module_item": map[string]any{"type": "Assignment", "content_id": c.AssignmentID}}, &item)
-			if err != nil {
-				c.Module = failedOutcome(err)
-			} else if item.ID <= 0 {
-				c.Module = domain.ActionOutcome{Status: "uncertain", Message: "module response lacks item ID"}
-			} else {
+			item, outcome := s.createModuleItem(ctx, course.ID, doc.ModuleID, map[string]any{"type": "Assignment", "content_id": c.AssignmentID})
+			c.Module = outcome
+			if outcome.Status == "succeeded" {
 				c.ModuleItemID = item.ID
-				c.Module = domain.ActionOutcome{Status: "succeeded", ID: item.ID}
 			}
 		}
 		if err = save(); err != nil {
