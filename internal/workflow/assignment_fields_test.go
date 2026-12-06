@@ -282,3 +282,20 @@ func TestPostToSISCreateEditAndQuiz(t *testing.T) {
 		t.Fatalf("quiz patch: %+v %v", p, err)
 	}
 }
+
+func TestAssignmentLevelFieldsOmitUnsetAndQuizGroupIDIsChecked(t *testing.T) {
+	due, empty, group, sis := "2026-12-10T23:59:00-06:00", "", int64(7), false
+	got := assignmentLevelFields(&due, nil, &empty, &group, &sis)
+	if len(got) != 3 || got["due_at"] != due || got["assignment_group_id"] != group || got["post_to_sis"] != false {
+		t.Fatalf("fields: %+v", got)
+	}
+	if len(assignmentLevelFields(nil, nil, nil, nil, nil)) != 0 {
+		t.Fatal("unset values must be left to Canvas")
+	}
+	for id, ok := range map[string]bool{"12": true, "": true, "abc": false, "-3": false, "0": false} {
+		q := QuizForge{Metadata: map[string]json.RawMessage{"canvas": json.RawMessage(`{"assignment_group_id":"` + id + `"}`)}}
+		if _, err := q.settings(); (err == nil) != ok {
+			t.Fatalf("assignment_group_id %q: err=%v", id, err)
+		}
+	}
+}

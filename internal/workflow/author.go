@@ -537,14 +537,28 @@ func (s *Service) movePushed(path, course, title string, id int64) (string, erro
 	return dest, nil
 }
 
+// assignmentLevelFields collects the assignment settings an assignment document
+// and a New Quiz file both carry. Anything unset is left out, so Canvas keeps
+// its own default.
+func assignmentLevelFields(due, unlock, lock *string, groupID *int64, postToSIS *bool) map[string]any {
+	fields := map[string]any{}
+	for key, v := range map[string]*string{"due_at": due, "unlock_at": unlock, "lock_at": lock} {
+		if v != nil && *v != "" {
+			fields[key] = *v
+		}
+	}
+	if groupID != nil {
+		fields["assignment_group_id"] = *groupID
+	}
+	if postToSIS != nil {
+		fields["post_to_sis"] = *postToSIS
+	}
+	return fields
+}
+
 func createFields(d domain.AssignmentDocument, html string) map[string]any {
-	fields := map[string]any{"name": d.Title, "description": html, "points_possible": d.Points, "grading_type": "points", "submission_types": d.SubmissionTypes, "due_at": d.DueAt, "unlock_at": d.UnlockAt, "lock_at": d.LockAt, "published": false}
-	if d.AssignmentGroupID != nil {
-		fields["assignment_group_id"] = *d.AssignmentGroupID
-	}
-	if d.PostToSIS != nil {
-		fields["post_to_sis"] = *d.PostToSIS
-	}
+	fields := assignmentLevelFields(d.DueAt, d.UnlockAt, d.LockAt, d.AssignmentGroupID, d.PostToSIS)
+	fields["name"], fields["description"], fields["points_possible"], fields["grading_type"], fields["submission_types"], fields["published"] = d.Title, html, d.Points, "points", d.SubmissionTypes, false
 	// Canvas defaults to unlimited submissions; CE-SE's default is one.
 	if slices.Contains(d.SubmissionTypes, "online_text_entry") || slices.Contains(d.SubmissionTypes, "online_upload") {
 		fields["allowed_attempts"] = 1
