@@ -4,6 +4,10 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.6.4 (2026-12-06)
+
+- `playbooks status` no longer reports a shipped file as changed when only its line endings differ. A ZIP install stores some shipped files with Unix line endings, so `CLAUDE.md` showed as "differs" there while the playbook update already called it current.
+
 ## 2.6.3 (2026-12-06)
 
 - Teacher-final scoring locks: in the private WebUI, **Classroom → Scoring locks** closes one attempt or makes a student's assignment grade final. The Engine skips locked work in scoring discovery even when Canvas still lists it as needing grading, and holds every write that would change it: saved results, rubric assessments, feedback, New Quiz item points and floor adjustments, late adjustments, grade transfers and tutorial-retake credit. The page shows the teacher-confirmed points beside the live Canvas grade. Local tests only.
