@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+- New Quiz fudge points can be set, changed or removed for named students: `fudge-points COURSE ASSIGNMENT_ID REF=POINTS ... [--preview]` (MCP `set_fudge_points`). Each value is the exact amount the result should hold, in the quiz's own points; a negative value deducts and 0 removes them. Every item score and item comment is sent back as Canvas has it. The preview shows each student's current and new fudge points and the quiz total before and after; a rerun with the same value writes nothing. Unknown or duplicate students, students with no quiz attempt, excused students, teacher-final scoring locks and unreadable results are held; anonymous, moderated, closed-period and team-taught assignments are refused. Checked in Canvas Live on the CS8 test account (+2, -1 and 0 each landed and the gradebook followed); each save sets the gradebook's graded date to the time of the save. Item comments viewed in SpeedGrader afterward and quizzes whose points differ from the assignment's are unobserved.
+
 ## 2.6.2 (2026-11-29)
 
 - Scoring sessions now pull turned-in work whose grade was cleared in the gradebook. Canvas leaves such work marked "graded" with no score, and the session had counted it as already scored. A grade the Engine posted and the teacher later cleared also reopens the work. Read-only Canvas Live evidence for the cleared case; the fix has local tests only.
