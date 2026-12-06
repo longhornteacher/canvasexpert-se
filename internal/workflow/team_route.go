@@ -66,9 +66,6 @@ func (s *Service) Owned(course domain.Course) (workspace.Teammate, bool, error) 
 	return owner, true, nil
 }
 
-// teammate is the teammate whose key this Service copy uses, or nil for yours.
-func (s *Service) teammate() *workspace.Teammate { return s.team }
-
 // requestCount is the HTTP request count for progress reports: a teammate-scoped
 // Service counts its own client; otherwise your client plus teammate clients.
 func (s *Service) requestCount() int64 {

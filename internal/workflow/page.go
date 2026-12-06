@@ -167,10 +167,6 @@ func (s *Service) PullPageScoped(ctx context.Context, nickname, query string, gr
 	return s.writePulledPageScoped(course, p, groupID)
 }
 
-func (s *Service) writePulledPage(course domain.Course, p NativePage) (string, error) {
-	return s.writePulledPageScoped(course, p, 0)
-}
-
 func (s *Service) writePulledPageScoped(course domain.Course, p NativePage, groupID int64) (string, error) {
 	pageURL := s.pageURL(course.ID, p)
 	if groupID > 0 {

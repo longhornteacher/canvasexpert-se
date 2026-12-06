@@ -3,7 +3,6 @@ package workflow
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -1098,19 +1097,6 @@ func (s *Service) postRevision(ctx context.Context, doc *domain.ResultsDocument,
 		r.Outcome = domain.ActionOutcome{Status: "uncertain", ID: r.CommentID, PostedText: text, Message: "comment edit response did not confirm selected ID/text"}
 	}
 	return save()
-}
-
-// ResultPaths assists callers without requiring stdout parsing.
-func ResultPaths(root string, packet domain.PacketDocument) ([]string, error) {
-	var paths []string
-	for _, p := range packet.Students {
-		path, e := workspace.ConstrainPath(root, filepath.FromSlash(strings.TrimSpace(p)))
-		if e != nil {
-			return nil, e
-		}
-		paths = append(paths, path)
-	}
-	return paths, nil
 }
 
 // isLate reports whether the agent's late timing marks the attempt late.
