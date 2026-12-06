@@ -287,23 +287,6 @@ func (f *pageAudienceFixture) seedStudents(t *testing.T, users ...int64) {
 	}
 }
 
-func (f *pageAudienceFixture) ref(t *testing.T, user int64) string {
-	t.Helper()
-	store, err := workspace.OpenStudents(f.Service.Root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	student, err := store.Resolve(f.Service.Client.Origin(), "")
-	_ = student
-	for _, row := range store.Rows {
-		if row.UserID == user {
-			return row.Ref
-		}
-	}
-	t.Fatalf("no ref for %d (%v)", user, err)
-	return ""
-}
-
 func pageAudienceDraft() domain.PageDocument {
 	return domain.PageDocument{Schema: 1, Kind: "page", Operation: "create", Course: "TEST", Title: "Ghost calendar", BodyFormat: "html", Audience: &domain.Audience{Mode: "individual", Policy: "snapshot", Source: domain.AudienceSource{GroupCategoryID: 50, GroupIDs: []int64{60}}}}
 }

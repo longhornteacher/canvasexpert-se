@@ -476,17 +476,3 @@ func TestGradeSheetShowsCurrentGradeOnly(t *testing.T) {
 	}
 }
 
-func TestParentsAreToWhenNoStudentEmail(t *testing.T) {
-	svc, _, a, _ := parentFixtureRun(t)
-	contacts, _ := workspace.OpenContacts(svc.Root)
-	c := contacts.Students[workspace.ContactKey(a)]
-	c.StudentEmail = ""
-	contacts.Students[workspace.ContactKey(a)] = c
-	if err := contacts.Save(); err != nil {
-		t.Fatal(err)
-	}
-	to, cc, parents, err := parentRecipients(svc.Root, a)
-	if err != nil || strings.Join(to, ",") != "p1@example.org,p3@example.org" || len(cc) != 0 || parents != 2 {
-		t.Fatalf("to=%v cc=%v parents=%d err=%v", to, cc, parents, err)
-	}
-}

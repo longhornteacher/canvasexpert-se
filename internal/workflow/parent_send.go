@@ -70,15 +70,6 @@ func saveParentOutcomes(dir string, o ParentOutcomes) error {
 	return workspace.WriteFile(outcomesPath(dir), append(b, '\n'), 0600)
 }
 
-// parentRecipients addresses one email per student: the student's email in To
-// and every enabled parent email in Cc, matched on Canvas instance and user ID.
-// With no student email on file the parents are the To line. parents counts the
-// enabled parent addresses; an update with none is held. Addresses never leave
-// this process except through Outlook and the teacher's own review page.
-func parentRecipients(root string, st workspace.Student) (to, cc []string, parents int, err error) {
-	return familyRecipients(root, st, false)
-}
-
 // noParentEmailHold explains a held email. On a PC not yet using the teacher's
 // shared folder the contacts exist but aren't here, so it says that instead.
 func noParentEmailHold(root, retry string) string {

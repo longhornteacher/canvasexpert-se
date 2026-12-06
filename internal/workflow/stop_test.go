@@ -146,3 +146,6 @@ func TestHeldErrorIsRecognizedThroughWrapping(t *testing.T) {
 		t.Fatal("IsHeld must follow the type, not the message")
 	}
 }
+
+// ResetStop clears the stop flag between tests.
+func ResetStop() { stopRequested.Store(false) }

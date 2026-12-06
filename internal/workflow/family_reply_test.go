@@ -62,7 +62,7 @@ func TestFamilyRenderNoteBeforeSignOffAndOwnRowUnchanged(t *testing.T) {
 	dir := familyRenderAssets(t)
 	s := replyService(turnerCourse)
 	msg := FamilyMessage{Body: "Hello there"}
-	before, err := RenderFamilyMessage(dir, msg, "Ada", "", "Ms. Teacher")
+	before, err := RenderFamilyMessageNote(dir, msg, "Ada", "", "Ms. Teacher", "")
 	if err != nil {
 		t.Fatal(err)
 	}

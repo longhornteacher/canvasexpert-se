@@ -182,7 +182,6 @@ var ordinaryTags = regexp.MustCompile(`(?s)<[^>]*>`)
 var quotedAttribute = regexp.MustCompile(`([[:alnum:]_:-]+)\s*=\s*'([^']*)'`)
 var whitespaceRun = regexp.MustCompile(`\s+`)
 var tagGap = regexp.MustCompile(`\s*(/?>)$`)
-var attrEquals = regexp.MustCompile(`\s*=\s*`)
 
 // Canvas stores a course link as an absolute URL and adds data-api-* attributes
 // to it; neither is a teacher edit.

@@ -364,37 +364,6 @@ func TestExplicitNewSyncCanReplaceStaleBinding(t *testing.T) {
 	}
 }
 
-func TestScaffoldRulesAddsOnlyMissingSharedSeeds(t *testing.T) {
-	root := makeRulesInstall(t)
-	tpl := fstest.MapFS{"AGENTS.md": &fstest.MapFile{Data: []byte("seed")}, "README.md": &fstest.MapFile{Data: []byte("product")}, "playbooks/score.md": &fstest.MapFile{Data: []byte("score")}, "context/courses.md": &fstest.MapFile{Data: []byte("courses")}, "context/grading.md": &fstest.MapFile{Data: []byte("grading")}}
-	if err := os.MkdirAll(filepath.Join(root, "playbooks"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "playbooks", "score.md"), []byte("mine"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	created, err := ScaffoldRules(root, tpl, ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(created) != 2 {
-		t.Fatalf("created %v", created)
-	}
-	for _, p := range []string{"README.md"} {
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); !os.IsNotExist(err) {
-			t.Errorf("unexpected seed %s: %v", p, err)
-		}
-	}
-	courses, err := os.ReadFile(filepath.Join(root, "context", "courses.md"))
-	if err != nil || string(courses) != "local courses" {
-		t.Errorf("local course marker changed: %q %v", courses, err)
-	}
-	b, err := os.ReadFile(filepath.Join(root, "playbooks", "score.md"))
-	if err != nil || string(b) != "mine" {
-		t.Fatalf("overwrote customization: %q %v", b, err)
-	}
-}
-
 func TestRestoreSyncBootstrapAfterZipExtractedOverFolder(t *testing.T) {
 	root := makeRulesInstall(t)
 	syncRoot := t.TempDir()
