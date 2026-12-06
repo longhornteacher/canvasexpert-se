@@ -14,6 +14,8 @@ Follow `teacher-context.md`: read the target course's notes and that class's ope
 
 Apply `TEACHER.md` for the 100-point default, grade-level rigor in plain wording, a one-line Learning Target and three-step directions at the top, a grade-representative exemplar for writing assignments, and accessible images and links. A writing assignment includes its rubric in the create draft (`rubric`, totaling the assignment's points, STAAR-shaped as `TEACHER.md` describes). Once the content is shaped, check the course's Green tag with `list_tags` and add a Green tier when it has students, then offer Silver/Red/Blue once unless saved choices settle it (Hub section below).
 
+**Sync to SIS.** Grades must reach the student information system, so every graded assignment you create sets `post_to_sis: true` (a New Quiz: `metadata.canvas.post_to_sis: true`) unless `Teacher_Override.md` or the course notes say otherwise. Leave it out only for work that carries no grade (`submission_types: [none]` with 0 points); the Engine already turns it off for tutorial retakes. On an existing assignment or quiz, change it only when the teacher asks, with `post_to_sis` in the pulled document. Mention the setting in the check-in (the review card shows it) so the teacher can correct it.
+
 An online assignment gets one submission: the Engine sends that when `allowed_attempts` is left out, so leave it out unless the teacher asked for more (then set the number, or `-1` for unlimited). Directions and feedback offer nothing beyond what the teacher authorized (`TEACHER.md`, Corrections).
 
 ## Grading timetable
