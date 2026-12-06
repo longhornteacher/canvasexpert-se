@@ -12,6 +12,12 @@ import (
 	"canvasexpertse/internal/domain"
 )
 
+// quizEditable lists the assignment fields an existing New Quiz may change
+// here; its questions and settings are edited elsewhere or in Canvas.
+var quizEditable = map[string]bool{"assignment_group_id": true, "post_to_sis": true, "due_at": true, "unlock_at": true, "lock_at": true}
+
+const quizEditScope = "a New Quiz update supports only assignment group, sync to SIS and base dates; edit the quiz itself in Canvas"
+
 // PlanEdit produces the smallest explicit patch against a pulled baseline.
 // It performs no network calls. A caller must compare the live baseline again
 // immediately before sending it; no atomic read/write guarantee is implied.
@@ -31,7 +37,7 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 	}
 	if !sameRubric(doc.Rubric, base.Rubric) {
 		if quiz {
-			return nil, fmt.Errorf("a New Quiz update supports only assignment group and base dates; edit the quiz itself in Canvas")
+			return nil, fmt.Errorf(quizEditScope)
 		}
 		return nil, fmt.Errorf("editing an existing rubric's criteria isn't supported yet; keep the pulled rubric")
 	}
@@ -77,8 +83,8 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 	}
 	if quiz {
 		for key := range patch {
-			if key != "assignment_group_id" && key != "post_to_sis" && key != "due_at" && key != "unlock_at" && key != "lock_at" {
-				return nil, fmt.Errorf("a New Quiz update supports only assignment group, sync to SIS and base dates; edit the quiz itself in Canvas")
+			if !quizEditable[key] {
+				return nil, fmt.Errorf(quizEditScope)
 			}
 		}
 	}
