@@ -98,7 +98,13 @@ for /f "tokens=1,*" %%A in ("!REST!") do (
 )
 if not defined CUR goto asidedone
 if exist "%ENGINE%\!CUR!" (
+  rem Older numbered copies go when nothing runs them any more; exact names only, so a
+  rem hand-made backup such as cse.exe.previous.inbox-baseline is never matched.
+  for /l %%N in (1,1,9) do if exist "%ENGINE%\!CUR!.previous.%%N" del /f /q "%ENGINE%\!CUR!.previous.%%N" >nul 2>&1
   if exist "%ENGINE%\!CUR!.previous" del /f /q "%ENGINE%\!CUR!.previous" >nul 2>&1
+  rem An app still running the previous Engine keeps it from being deleted, but Windows
+  rem lets it be renamed: move it to the first free .previous.N so the update can go on.
+  if exist "%ENGINE%\!CUR!.previous" call :setaside "!CUR!"
   ren "%ENGINE%\!CUR!" "!CUR!.previous" >nul 2>&1
   if exist "%ENGINE%\!CUR!" (
     echo The current Engine could not be replaced. Close CanvasExpert and any app using it, then run this again. 1>&2
@@ -148,6 +154,10 @@ if exist "%ENGINE%\!RBCUR!.previous" (
   ren "%ENGINE%\!RBCUR!.previous" "!RBCUR!" >nul 2>&1
 )
 goto nextrollback
+
+:setaside
+for /l %%N in (1,1,9) do if exist "%ENGINE%\%~1.previous" if not exist "%ENGINE%\%~1.previous.%%N" ren "%ENGINE%\%~1.previous" "%~1.previous.%%N" >nul 2>&1
+exit /b 0
 
 :fetch
 set "NAME=%~1"
