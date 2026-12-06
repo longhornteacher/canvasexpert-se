@@ -108,6 +108,13 @@ func TestRulesBrowseDoesNotHoldHubMutex(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("folder chooser did not start")
 	}
+	// The chooser is still open: the hub mutex must be free right now.
+	if !h.mu.TryLock() {
+		t.Fatal("hub mutex is held while the native chooser is open")
+	}
+	h.mu.Unlock()
+	// Settings must render before the chooser returns. A held lock would block
+	// forever, so the timeout only bounds slow rendering, not the check.
 	navDone := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		navDone <- hubGet(h, "/settings")
@@ -117,7 +124,7 @@ func TestRulesBrowseDoesNotHoldHubMutex(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("settings navigation returned %d", response.Code)
 		}
-	case <-time.After(500 * time.Millisecond):
+	case <-time.After(10 * time.Second):
 		t.Fatal("settings navigation waited for the native chooser")
 	}
 	close(release)
