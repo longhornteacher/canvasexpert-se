@@ -554,6 +554,9 @@ func createFields(d domain.AssignmentDocument, html string) map[string]any {
 	if d.AssignmentGroupID != nil {
 		fields["assignment_group_id"] = *d.AssignmentGroupID
 	}
+	if d.PostToSIS != nil {
+		fields["post_to_sis"] = *d.PostToSIS
+	}
 	// Canvas defaults to unlimited submissions; CE-SE's default is one.
 	if slices.Contains(d.SubmissionTypes, "online_text_entry") || slices.Contains(d.SubmissionTypes, "online_upload") {
 		fields["allowed_attempts"] = 1
@@ -581,6 +584,9 @@ func sameCreateCore(a Assignment, d domain.AssignmentDocument, html string) bool
 		modeMatches = sameOptionalBool(a.GradeGroupStudentsIndividually, d.GradeGroupStudentsIndividually)
 	}
 	if d.AssignmentGroupID != nil && !sameOptionalInt64(a.AssignmentGroupID, d.AssignmentGroupID) {
+		return false
+	}
+	if d.PostToSIS != nil && !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
 		return false
 	}
 	return e == nil && p.Cmp(d.Points) == 0 && a.Name == d.Title && academicHTML(a.Description) == academicHTML(html) && a.GradingType == "points" && !a.Anonymous && !a.Moderated && groupID == d.GroupCategoryID && modeMatches && reflect.DeepEqual(a.SubmissionTypes, d.SubmissionTypes) && sameDate(a.DueAt, d.DueAt) && sameDate(a.UnlockAt, d.UnlockAt) && sameDate(a.LockAt, d.LockAt)
@@ -900,6 +906,10 @@ func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, pa
 			}
 		case "grade_group_students_individually":
 			if !sameOptionalBool(a.GradeGroupStudentsIndividually, d.GradeGroupStudentsIndividually) {
+				return false
+			}
+		case "post_to_sis":
+			if !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
 				return false
 			}
 		default:
