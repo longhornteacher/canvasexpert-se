@@ -399,7 +399,7 @@ func lateTimingAssignmentHold(a Assignment, allowGroup bool) string {
 	if !allowGroup && a.GroupCategoryID != nil && *a.GroupCategoryID != 0 {
 		return "group assignments require the group timing workflow"
 	}
-	if a.NewQuiz || a.QuizID != nil {
+	if isQuiz(a) {
 		return "quizzes are unsupported for timing-only actions"
 	}
 	if (a.HasSubAssignments != nil && *a.HasSubAssignments) || (a.Checkpoints != nil && len(*a.Checkpoints) > 0) {

@@ -81,7 +81,7 @@ func unsupportedGroupPull(a Assignment) string {
 	if a.Moderated {
 		return "moderated grading isn't supported for group work pulls"
 	}
-	if a.NewQuiz || a.QuizID != nil {
+	if isQuiz(a) {
 		return "New Quiz group submissions are not supported by this pull"
 	}
 	if a.GroupCategoryID == nil || *a.GroupCategoryID <= 0 {

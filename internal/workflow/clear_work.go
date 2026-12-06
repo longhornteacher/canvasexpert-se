@@ -68,7 +68,7 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 	case assignment.InClosedGradingPeriod:
 		return report, fmt.Errorf("%q is in a closed grading period", assignment.Name)
 	}
-	if assignment.NewQuiz || assignment.QuizID != nil {
+	if isQuiz(assignment) {
 		report.Notes = append(report.Notes, "This is a quiz. Canvas holds quiz item points and fudge points in the quiz result, which this command does not change; the grade and comments are cleared from the gradebook only. Check the quiz in SpeedGrader.")
 	}
 

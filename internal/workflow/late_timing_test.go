@@ -123,8 +123,7 @@ func TestLateTimingNoneMatchesCanvasRawElapsedSeconds(t *testing.T) {
 }
 
 func TestLateTimingRejectsClassicQuizAndCheckpointAssignments(t *testing.T) {
-	quizID := int64(9)
-	if got := lateTimingAssignmentHold(Assignment{QuizID: &quizID}, false); !strings.Contains(got, "quizzes") {
+	if got := lateTimingAssignmentHold(Assignment{SubmissionTypes: []string{"online_quiz"}}, false); !strings.Contains(got, "quizzes") {
 		t.Fatalf("classic quiz should be held explicitly, got %q", got)
 	}
 	hasSubAssignments := true

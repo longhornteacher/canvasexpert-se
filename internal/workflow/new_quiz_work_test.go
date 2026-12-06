@@ -141,8 +141,6 @@ func TestNewQuizResponsesMapsLatestStudentAttemptAndWrittenItems(t *testing.T) {
 func TestPostNewQuizCommentOnlyUsesNormalReviewResultsContract(t *testing.T) {
 	assignment := fixtureAssignment()
 	assignment.NewQuiz = true
-	quizID := int64(10)
-	assignment.QuizID = &quizID
 	assignmentJSON, _ := json.Marshal(assignment)
 	live := fixtureSubmission(5)
 	gets, writes := 0, 0

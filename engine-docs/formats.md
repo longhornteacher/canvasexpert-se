@@ -265,7 +265,7 @@ targets:
     cascade: none                       # module only: none (default, reports items with their own audience), apply_to_items, clear_item_overrides
   - page: "Ghost: Quiz 1 Study Guide"   # title, slug or page ID
     tags: ["Book Club/Ghost"]
-  - quiz: "Ghost: Quiz 1"               # New Quiz or classic quiz; resolves to its assignment
+  - quiz: "Ghost: Quiz 1"               # New Quiz; resolves to its assignment
     tags: ["Book Club/Ghost"]
     dates: {due_at: 2026-10-30T15:00:00-05:00}   # assignment and quiz targets only
   - assignment: 3706953
