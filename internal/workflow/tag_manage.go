@@ -173,16 +173,12 @@ func (s *Service) tagAccess(ctx context.Context, courseID int64) (access tagAcce
 		access.unknown = true
 		return access
 	}
-	quizAssignments := map[int64]int64{}
 	for _, a := range assignments {
 		if a.ID <= 0 {
 			access.unknown = true
 			continue
 		}
 		access.assignments[a.ID] = a
-		if a.QuizID != nil {
-			quizAssignments[*a.QuizID] = a.ID
-		}
 		var rows []AssignmentOverrideLive
 		if e = s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments/%d/overrides?per_page=100", courseID, a.ID), &rows); e != nil {
 			access.unknown = true
@@ -256,14 +252,9 @@ func (s *Service) tagAccess(ctx context.Context, courseID int64) (access tagAcce
 			switch it.Type {
 			case "Assignment":
 				assignmentID = it.ContentID
-			case "Quiz":
-				assignmentID = quizAssignments[it.ContentID]
-				if assignmentID == 0 {
-					unknownModuleWork()
-				}
 			case "Discussion":
 				assignmentID = topicAssignments[it.ContentID]
-			case "ExternalTool":
+			case "ExternalTool", "Quiz": // Classic quizzes are not tracked
 				unknownModuleWork()
 			}
 			if assignmentID > 0 {

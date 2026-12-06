@@ -259,12 +259,6 @@ func sessionURL(kind, line string) string {
 	return u.String()
 }
 
-func (t *reviewTask) output() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return strings.TrimSpace(t.stdout.String() + "\n" + t.stderr.String())
-}
-
 func (t *reviewTask) status() (TextOutput, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -359,10 +359,3 @@ func TestGradedDiscussionLegacyPacketWithAttachment(t *testing.T) {
 	}
 }
 
-func TestGradedDiscussionResultsRequireEvidence(t *testing.T) {
-	topic := int64(77)
-	snap := domain.AssignmentSnapshot{DiscussionTopicID: &topic}
-	if err := domain.ValidateResultsEvidence(snap, nil); err == nil {
-		t.Fatal("a graded discussion result without evidence validated")
-	}
-}

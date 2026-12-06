@@ -4,6 +4,12 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.0 (2026-12-06)
+
+- Classic quiz handling is removed: assigning to tags no longer has a Classic-quiz route, and the Engine refuses a Classic quiz (submission type `online_quiz`) wherever it refuses quizzes. The repeated "is this a quiz" tests share one `isQuiz` check. Local tests only.
+
+- Sync to SIS is now handled for assignments: assignment documents accept `post_to_sis` on create and update (and on an existing New Quiz alongside its group and dates), pulls record it, and the review card shows it. The seed authoring playbook turns it on for graded work unless `Teacher_Override.md` or the course notes say otherwise; retakes stay off. Local tests only; no Canvas Live check yet.
+
 ## 2.6.4 (2026-12-06)
 
 - `playbooks status` no longer reports a shipped file as changed when only its line endings differ. A ZIP install stores some shipped files with Unix line endings, so `CLAUDE.md` showed as "differs" there while the playbook update already called it current.

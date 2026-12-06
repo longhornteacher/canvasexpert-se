@@ -38,21 +38,11 @@ func (r *Report) add(name, status, explanation, action string) {
 	}
 }
 
-// Run executes every local check independently. exe and build identify the
-// running Engine, not a client registration or a remote service.
-func Run(root, exe, build string) Report {
-	return RunMode(root, exe, build, false)
-}
-
 // RunMode adds bounded live checks unless offline is requested. Offline mode
 // still reports those checks, marked not_verified, without calling Canvas or
 // probing the hub.
 func RunMode(root, exe, build string, offline bool) Report {
 	return runMode(root, exe, build, offline, platform.LoadCredential, platform.CredentialSelfTest, authenticatedCheck, findHub)
-}
-
-func run(root, exe, build string, loadCredential func() (platform.Credential, error), credentialSelfTest func() error) Report {
-	return runMode(root, exe, build, true, loadCredential, credentialSelfTest, authenticatedCheck, findHub)
 }
 
 type liveCheckFunc func(string, string) error

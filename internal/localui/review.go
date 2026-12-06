@@ -303,14 +303,6 @@ func (h *reviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	close(h.done)
 }
 
-// Review serves a temporary loopback review page for a results file and returns
-// when the teacher clicks Post approved or Send revisions only.
-// The optional root is the caller's resolved UserInstall. Omitting it uses
-// system appearance without offering a persistent appearance control.
-func Review(ctx context.Context, path string, build func() (workflow.ReviewModel, error), post ReviewPoster, output io.Writer, roots ...string) (ReviewOutcome, error) {
-	return ReviewWithTest(ctx, path, build, post, nil, output, roots...)
-}
-
 // ReviewWithTest is Review plus an optional test action for the page.
 func ReviewWithTest(ctx context.Context, path string, build func() (workflow.ReviewModel, error), post ReviewPoster, test ReviewTester, output io.Writer, roots ...string) (ReviewOutcome, error) {
 	if output == nil {

@@ -12,6 +12,12 @@ import (
 	"canvasexpertse/internal/domain"
 )
 
+// quizEditable lists the assignment fields an existing New Quiz may change
+// here; its questions and settings are edited elsewhere or in Canvas.
+var quizEditable = map[string]bool{"assignment_group_id": true, "post_to_sis": true, "due_at": true, "unlock_at": true, "lock_at": true}
+
+const quizEditScope = "a New Quiz update supports only assignment group, sync to SIS and base dates; edit the quiz itself in Canvas"
+
 // PlanEdit produces the smallest explicit patch against a pulled baseline.
 // It performs no network calls. A caller must compare the live baseline again
 // immediately before sending it; no atomic read/write guarantee is implied.
@@ -31,7 +37,7 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 	}
 	if !sameRubric(doc.Rubric, base.Rubric) {
 		if quiz {
-			return nil, fmt.Errorf("a New Quiz update supports only assignment group and base dates; edit the quiz itself in Canvas")
+			return nil, fmt.Errorf(quizEditScope)
 		}
 		return nil, fmt.Errorf("editing an existing rubric's criteria isn't supported yet; keep the pulled rubric")
 	}
@@ -72,10 +78,13 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 	if doc.GradeGroupStudentsIndividually != nil && !sameOptionalBool(doc.GradeGroupStudentsIndividually, base.GradeGroupStudentsIndividually) {
 		patch["grade_group_students_individually"] = *doc.GradeGroupStudentsIndividually
 	}
+	if doc.PostToSIS != nil && !sameOptionalBool(doc.PostToSIS, base.PostToSIS) {
+		patch["post_to_sis"] = *doc.PostToSIS
+	}
 	if quiz {
 		for key := range patch {
-			if key != "assignment_group_id" && key != "due_at" && key != "unlock_at" && key != "lock_at" {
-				return nil, fmt.Errorf("a New Quiz update supports only assignment group and base dates; edit the quiz itself in Canvas")
+			if !quizEditable[key] {
+				return nil, fmt.Errorf(quizEditScope)
 			}
 		}
 	}
@@ -106,6 +115,7 @@ func SameGradingBasis(a, b domain.AssignmentSnapshot) bool {
 	// Assignment-group weights affect the course total, not this assessment's
 	// points, rubric or submission identity.
 	a.AssignmentGroupID, b.AssignmentGroupID = nil, nil
+	a.PostToSIS, b.PostToSIS = nil, nil
 	// Old individual snapshots predate this field. Canvas commonly returns false
 	// for an individual assignment, so absence is equivalent only off-group.
 	if a.GroupCategoryID == 0 && b.GroupCategoryID == 0 {
@@ -165,6 +175,10 @@ func sameEditFields(a, b domain.AssignmentSnapshot, patch map[string]any) bool {
 			if !sameOptionalBool(a.GradeGroupStudentsIndividually, b.GradeGroupStudentsIndividually) {
 				return false
 			}
+		case "post_to_sis":
+			if !sameOptionalBool(a.PostToSIS, b.PostToSIS) {
+				return false
+			}
 		}
 	}
 	return true
@@ -174,7 +188,6 @@ var ordinaryTags = regexp.MustCompile(`(?s)<[^>]*>`)
 var quotedAttribute = regexp.MustCompile(`([[:alnum:]_:-]+)\s*=\s*'([^']*)'`)
 var whitespaceRun = regexp.MustCompile(`\s+`)
 var tagGap = regexp.MustCompile(`\s*(/?>)$`)
-var attrEquals = regexp.MustCompile(`\s*=\s*`)
 
 // Canvas stores a course link as an absolute URL and adds data-api-* attributes
 // to it; neither is a teacher edit.
@@ -283,6 +296,9 @@ func SameSnapshot(a, b domain.AssignmentSnapshot) bool {
 	}
 	if a.AssignmentGroupID == nil || b.AssignmentGroupID == nil {
 		a.AssignmentGroupID, b.AssignmentGroupID = nil, nil
+	}
+	if a.PostToSIS == nil || b.PostToSIS == nil {
+		a.PostToSIS, b.PostToSIS = nil, nil
 	}
 	return reflect.DeepEqual(a, b)
 }

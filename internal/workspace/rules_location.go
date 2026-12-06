@@ -561,12 +561,6 @@ func writeRulesBinding(root, syncRoot string) error {
 	return os.Rename(tmp, p)
 }
 
-// ScaffoldRules applies only starter files that belong to the shared rules
-// authority; local context and product files are left in UserInstall.
-func ScaffoldRules(root string, template fs.FS, base string) ([]string, error) {
-	return scaffoldRules(root, template, base, IsSharedRulePath)
-}
-
 func scaffoldRules(root string, template fs.FS, base string, isShared func(string) bool) ([]string, error) {
 	sub, err := fs.Sub(template, base)
 	if err != nil {

@@ -98,3 +98,39 @@ func TestGetEngineRollsBackWhenAFileCannotBeReplaced(t *testing.T) {
 		t.Fatal("a .previous copy was left behind after the rollback")
 	}
 }
+
+// An app still running the previous Engine (after two updates without a restart) keeps
+// cse.exe.previous from being deleted; the script renames it aside and installs anyway.
+func TestGetEngineMovesARunningPreviousAside(t *testing.T) {
+	root := scriptFolder(t)
+	engine := filepath.Join(root, "engine")
+	ping, err := os.ReadFile(filepath.Join(os.Getenv("SystemRoot"), "System32", "PING.EXE"))
+	if err != nil {
+		t.Skip("PING.EXE not available")
+	}
+	running := filepath.Join(engine, "cse.exe.previous")
+	if err := os.WriteFile(running, ping, 0755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(engine, "cse.exe.previous.inbox-baseline"), "hand-made backup")
+	cmd := exec.Command(running, "-n", "60", "127.0.0.1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	if err := os.Remove(running); err == nil {
+		t.Fatal("a running program was deletable, so this test proves nothing")
+	}
+	if code, out := runScript(root); code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if readText(t, filepath.Join(engine, "cse.exe")) != "new-engine" || readText(t, running) != "old-engine" {
+		t.Fatal("the update did not install, or the replaced Engine was not kept as .previous")
+	}
+	if _, err := os.Stat(filepath.Join(engine, "cse.exe.previous.1")); err != nil {
+		t.Fatal("the running previous Engine was not moved to .previous.1")
+	}
+	if readText(t, filepath.Join(engine, "cse.exe.previous.inbox-baseline")) != "hand-made backup" {
+		t.Fatal("a hand-made backup was touched")
+	}
+}

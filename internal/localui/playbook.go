@@ -24,9 +24,6 @@ func seedBytes(rel string) ([]byte, error) { return updates.SeedBytes(rel) }
 func replacePlaybookFile(root, rel string, now time.Time) error {
 	return updates.Replace(root, rel, "", now)
 }
-func ReplacePlaybook(root, rel, expectedSHA256 string, now time.Time) error {
-	return updates.Replace(root, rel, expectedSHA256, now)
-}
 func init() {
 	register(
 		page{Path: "/how", Template: "how", Scripts: []string{"appearance.js"},

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
 )
 
@@ -15,59 +14,6 @@ func studentRefByCanvasID(students *workspace.StudentStore, instance string, use
 		}
 	}
 	return ""
-}
-
-func timingSourcePresent(timing domain.LateTiming, sub Submission) bool {
-	if timing.SchoolTime == nil {
-		return false
-	}
-	if sameAttempt(timing.SchoolTime.Attempt, attemptRef(sub)) {
-		return true
-	}
-	for _, history := range sub.History {
-		if sameAttempt(timing.SchoolTime.Attempt, attemptRef(history)) {
-			return true
-		}
-	}
-	return false
-}
-
-func timingStillMatches(timing domain.LateTiming, due string, sub Submission, calendar *workspace.SchoolCalendar) bool {
-	if timing.DueAt != due || timing.SchoolTime == nil || sub.LatePolicyStatusKnown && sub.LatePolicyStatus != nil && *sub.LatePolicyStatus != "" && *sub.LatePolicyStatus != timing.Status || hasCustomGradeStatus(sub) {
-		return false
-	}
-	deadline, err := time.Parse(time.RFC3339Nano, timing.SchoolTime.Deadline)
-	if err != nil {
-		return false
-	}
-	submitted, err := time.Parse(time.RFC3339Nano, timing.SchoolTime.SubmittedAt)
-	if err != nil {
-		return false
-	}
-	var active workspace.SchoolCalendar
-	if calendar != nil {
-		active = *calendar
-	}
-	counted, err := active.WithAbsences(timing.SchoolTime.AbsentDates).CountSchoolTime(deadline, submitted)
-	if err != nil || counted.Status != timing.Status || counted.SecondsLate != timing.SecondsLate || !sameStrings(counted.SkippedDates, timing.SchoolTime.SkippedDates) {
-		return false
-	}
-	if timing.Status == "none" {
-		return !sub.Late && (sub.LatePolicyStatus == nil || *sub.LatePolicyStatus == "none")
-	}
-	return timing.Status == "late" && sub.Late && sub.SecondsLate == timing.SecondsLate && (sub.LatePolicyStatus == nil || *sub.LatePolicyStatus == "late")
-}
-
-func sameStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func containsString(values []string, target string) bool {

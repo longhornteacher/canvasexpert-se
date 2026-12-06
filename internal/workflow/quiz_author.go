@@ -74,6 +74,11 @@ func (q QuizForge) settings() (s QuizSettings, err error) {
 			return s, fmt.Errorf("metadata.canvas.score_to_keep must be highest, latest, average or first")
 		}
 	}
+	if s.AssignmentGroupID != "" {
+		if n, e := strconv.ParseInt(s.AssignmentGroupID, 10, 64); e != nil || n <= 0 {
+			return s, fmt.Errorf("metadata.canvas.assignment_group_id must be the assignment group's positive Canvas ID")
+		}
+	}
 	if s.RetakeFor != 0 {
 		switch {
 		case s.RetakeFor < 0:
@@ -738,15 +743,17 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 		}
 		return writeSidecar(path, rec)
 	}
-	fields := map[string]any{}
-	for k, v := range map[string]string{"due_at": set.DueAt, "unlock_at": set.UnlockAt, "lock_at": set.LockAt, "assignment_group_id": set.AssignmentGroupID} {
-		if v != "" {
-			fields[k] = v
+	text := func(v string) *string {
+		if v == "" {
+			return nil
 		}
+		return &v
 	}
-	if set.PostToSIS != nil {
-		fields["post_to_sis"] = *set.PostToSIS
+	var groupID *int64
+	if n, e := strconv.ParseInt(set.AssignmentGroupID, 10, 64); e == nil { // settings() validated it
+		groupID = &n
 	}
+	fields := assignmentLevelFields(text(set.DueAt), text(set.UnlockAt), text(set.LockAt), groupID, set.PostToSIS)
 	if set.RetakeFor > 0 {
 		// The retake must be invisible to everyone, and must not count, from the
 		// first moment it exists. Idempotent, so a rerun repeats it harmlessly.
@@ -770,24 +777,20 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 	if set.ModuleID > 0 {
 		moduleDone := stages != nil && definite(stages.Module)
 		if !moduleDone {
-			var mods []struct {
-				ContentID int64  `json:"content_id"`
-				Type      string `json:"type"`
-			}
-			path := fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", courseID, set.ModuleID)
-			if e := s.Client.List(ctx, path+"?per_page=100", &mods); e != nil {
+			mods, e := s.listModuleItems(ctx, courseID, set.ModuleID)
+			if e != nil {
 				report.Message = "items are in, but module placement could not be checked; rerun the same file"
 				return false, e
 			}
 			placed := false
 			for _, m := range mods {
-				if m.Type == "Assignment" && m.ContentID == id {
+				if m.Type == "Assignment" && contentString(m.ContentID) == strconv.FormatInt(id, 10) {
 					placed = true
 					break
 				}
 			}
 			if !placed {
-				if e := s.Client.Write(ctx, "POST", path, map[string]any{"module_item": map[string]any{"type": "Assignment", "content_id": id}}, nil); e != nil {
+				if e := s.Client.Write(ctx, "POST", fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", courseID, set.ModuleID), map[string]any{"module_item": map[string]any{"type": "Assignment", "content_id": id}}, nil); e != nil {
 					report.Message = "items are in, but module placement failed; rerun the same file"
 					return false, e
 				}

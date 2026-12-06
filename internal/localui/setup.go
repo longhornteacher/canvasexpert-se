@@ -261,17 +261,6 @@ func (h *setupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	close(h.done)
 }
 
-// Setup verifies the native credential encoding, opens a private ephemeral form,
-// validates credentials, and returns after saving or command cancellation.
-func Setup(ctx context.Context, output io.Writer) error {
-	return SetupForOrigin(ctx, output, "")
-}
-
-// SetupForOrigin pre-fills only a public Canvas origin, never a stored token.
-func SetupForOrigin(ctx context.Context, output io.Writer, initialOrigin string) error {
-	return SetupForRoot(ctx, output, initialOrigin, "")
-}
-
 // SetupForRoot applies the appearance of the explicitly resolved UserInstall.
 func SetupForRoot(ctx context.Context, output io.Writer, initialOrigin, root string) error {
 	if err := platform.CredentialSelfTest(); err != nil {

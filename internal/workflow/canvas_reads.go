@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -73,7 +74,6 @@ type Assignment struct {
 	AllDates               *[]AssignmentAllDateLive       `json:"all_dates"`
 	Anonymous              bool                           `json:"anonymous_grading"`
 	Moderated              bool                           `json:"moderated_grading"`
-	QuizID                 *int64                         `json:"quiz_id"`
 	NewQuiz                bool                           `json:"is_quiz_lti_assignment"`
 	Rubric                 []Criterion                    `json:"rubric"`
 	RubricSettings         struct {
@@ -498,8 +498,8 @@ func unpullableAssignment(a Assignment) string {
 	if a.GroupCategoryID != nil && *a.GroupCategoryID != 0 {
 		return "group submissions aren't supported yet"
 	}
-	if a.QuizID != nil && !a.NewQuiz {
-		return "quizzes aren't supported yet"
+	if isClassicQuiz(a) {
+		return "Classic quizzes aren't supported"
 	}
 	if a.NewQuiz || len(a.SubmissionTypes) == 0 {
 		return ""
@@ -512,6 +512,14 @@ func unpullableAssignment(a Assignment) string {
 	return "no student submission (none or on paper)"
 }
 
+// isClassicQuiz is a retired Classic quiz, which the Engine never touches.
+func isClassicQuiz(a Assignment) bool {
+	return !a.NewQuiz && slices.Contains(a.SubmissionTypes, "online_quiz")
+}
+
+// isQuiz is any quiz-backed assignment.
+func isQuiz(a Assignment) bool { return a.NewQuiz || isClassicQuiz(a) }
+
 func UnsupportedAssignment(a Assignment) string {
 	if a.Anonymous {
 		return "anonymous grading isn't supported yet"
@@ -519,8 +527,8 @@ func UnsupportedAssignment(a Assignment) string {
 	if a.Moderated {
 		return "moderated grading isn't supported yet"
 	}
-	if a.QuizID != nil && !a.NewQuiz {
-		return "quizzes aren't supported yet"
+	if isClassicQuiz(a) {
+		return "Classic quizzes aren't supported"
 	}
 	if a.GradingType != "points" && a.GradingType != "percent" {
 		return "requires numeric points or percent grading"

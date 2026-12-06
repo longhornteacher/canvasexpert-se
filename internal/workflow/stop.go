@@ -17,9 +17,6 @@ func RequestStop() { stopRequested.Store(true) }
 // StopRequested reports whether a stop was requested.
 func StopRequested() bool { return stopRequested.Load() }
 
-// ResetStop clears the flag (tests).
-func ResetStop() { stopRequested.Store(false) }
-
 // StoppedMessage tells the teacher what a stopped batch means.
 const StoppedMessage = "stopped before starting %d item(s) because the operation was cancelled or ran out of time; nothing was lost. Run it again to continue with the items that were not started."
 

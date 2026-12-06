@@ -238,22 +238,6 @@ func (index *resultsIndex) completedCommentOnlyHint(id int64, ref string, sub Su
 	return false
 }
 
-func (index *resultsIndex) completedTimingHint(instance string, assignmentID, courseID int64, ref string, sub Submission, a Assignment, calendar *workspace.SchoolCalendar) bool {
-	if ref == "" || !sub.LateKnown || !sub.SecondsLateKnown || !sub.LatePolicyStatusKnown {
-		return false
-	}
-	due, known := submissionEffectiveDue(sub, a)
-	if !known || due == "" {
-		return false
-	}
-	for _, row := range index.assignments[resultsAssignmentKey{instance, courseID, assignmentID}] {
-		if row.student == ref && row.timingCompleted && sameAttempt(row.attempt, attemptRef(sub)) && timingSourcePresent(*row.timing, sub) && timingStillMatches(*row.timing, due, sub, calendar) {
-			return true
-		}
-	}
-	return false
-}
-
 func (index *resultsIndex) acceptedTimingRecordExists(instance string, courseID, assignmentID int64, ref string, current domain.AttemptRef) bool {
 	for _, row := range index.assignments[resultsAssignmentKey{instance, courseID, assignmentID}] {
 		if row.student == ref && row.timingRecord && sameAttempt(row.attempt, current) {

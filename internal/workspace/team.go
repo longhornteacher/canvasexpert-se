@@ -34,9 +34,6 @@ type Teammate struct {
 	KeyExpires   string `yaml:"key_expires"`
 }
 
-// ValidTeamLabel reports whether s can be a teammate label.
-func ValidTeamLabel(s string) bool { return teamLabel.MatchString(s) }
-
 func (c TeamConfig) Validate() error {
 	if c.Schema != 1 {
 		return errors.New("team schema must be 1")

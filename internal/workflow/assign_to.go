@@ -400,7 +400,7 @@ func datesDiffer(o AssignmentOverrideLive, d domain.AssignToDates) bool {
 	return false
 }
 
-// ---- date_details: pages, ungraded discussions, classic quizzes -----------
+// ---- date_details: pages and ungraded discussions -----------
 
 type dateDetailsSurface struct {
 	s     *Service
@@ -603,13 +603,8 @@ func (ss *assignSession) findPage(ctx context.Context, ref domain.Ref) (surf ass
 }
 
 func (ss *assignSession) assignmentSurfaceFor(a Assignment, kind string) assignSurface {
-	if a.QuizID != nil && *a.QuizID > 0 && !a.NewQuiz {
-		return &dateDetailsSurface{s: ss.s, path: fmt.Sprintf("/api/v1/courses/%d/quizzes/%d/date_details", ss.course.ID, *a.QuizID), name: a.Name, kind: "classic quiz"}
-	}
 	return &assignmentSurface{s: ss.s, cid: ss.course.ID, id: a.ID, name: a.Name, kind: kind}
 }
-
-func isQuizAssignment(a Assignment) bool { return a.NewQuiz || (a.QuizID != nil && *a.QuizID > 0) }
 
 func (ss *assignSession) findAssignment(ctx context.Context, ref domain.Ref, kind string) (assignSurface, error) {
 	if ref.ID > 0 {
@@ -620,7 +615,7 @@ func (ss *assignSession) findAssignment(ctx context.Context, ref domain.Ref, kin
 		if a.ID != ref.ID || a.CourseID != ss.course.ID {
 			return nil, fmt.Errorf("assignment %d is outside this course", ref.ID)
 		}
-		if kind == "quiz" && !isQuizAssignment(a) {
+		if kind == "quiz" && !isQuiz(a) {
 			return nil, fmt.Errorf("%q is not a quiz; name it as an assignment", a.Name)
 		}
 		return ss.assignmentSurfaceFor(a, kind), nil
@@ -631,7 +626,7 @@ func (ss *assignSession) findAssignment(ctx context.Context, ref domain.Ref, kin
 	}
 	var matches []Assignment
 	for _, a := range list {
-		if strings.EqualFold(strings.TrimSpace(a.Name), ref.Text) && (kind != "quiz" || isQuizAssignment(a)) {
+		if strings.EqualFold(strings.TrimSpace(a.Name), ref.Text) && (kind != "quiz" || isQuiz(a)) {
 			matches = append(matches, a)
 		}
 	}
@@ -683,8 +678,6 @@ func (ss *assignSession) itemSurface(ctx context.Context, it liveModuleItem) (as
 			return nil, false, err
 		}
 		return ss.assignmentSurfaceFor(a, "assignment"), true, nil
-	case "Quiz":
-		return &dateDetailsSurface{s: ss.s, path: fmt.Sprintf("/api/v1/courses/%d/quizzes/%d/date_details", ss.course.ID, it.ContentID), name: it.Title, kind: "classic quiz"}, true, nil
 	case "Page":
 		return &dateDetailsSurface{s: ss.s, path: fmt.Sprintf("/api/v1/courses/%d/pages/%s/date_details", ss.course.ID, url.PathEscape(it.PageURL)), name: it.Title, kind: "page"}, true, nil
 	case "Discussion":

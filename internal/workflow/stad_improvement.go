@@ -152,7 +152,7 @@ func (s *Service) stadScoredItems(ctx context.Context, courseID int64, zone stri
 			if !ok || !a.Published || a.GradingType == "not_graded" || sub.Excused || (sub.AssignmentVisible != nil && !*sub.AssignmentVisible) || seen[a.ID] {
 				continue
 			}
-			if im.Evidence == "quizzes" && !(a.NewQuiz || a.QuizID != nil) {
+			if im.Evidence == "quizzes" && !isQuiz(a) {
 				continue
 			}
 			due := effectiveDueForStudent(sub, a, userID)

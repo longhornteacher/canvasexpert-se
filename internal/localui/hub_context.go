@@ -334,24 +334,6 @@ func (h *Hub) saveGrading(w http.ResponseWriter, r *http.Request) {
 	h.redirect(w, r, "/settings?section=preferences&clear=grading", "Feedback voice saved. The agent uses it next time it writes feedback.", "")
 }
 
-// whoami asks Canvas which account the saved token belongs to.
-func (h *Hub) whoami(r *http.Request) (string, error) {
-	if h.whoamiFn != nil {
-		return h.whoamiFn(r.Context())
-	}
-	c, err := h.canvasClient()
-	if err != nil {
-		return "", err
-	}
-	ctx, cancel := h.reqCtx()
-	defer cancel()
-	var user workflow.CanvasUser
-	if err = c.Get(ctx, "/api/v1/users/self", &user); err != nil {
-		return "", err
-	}
-	return user.Name, nil
-}
-
 func (h *Hub) testCanvas(w http.ResponseWriter, r *http.Request) {
 	if !h.checkPost(w, r) {
 		return

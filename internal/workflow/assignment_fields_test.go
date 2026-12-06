@@ -234,3 +234,68 @@ func TestPaperSubmissionValidationAndWrongCourseGroup(t *testing.T) {
 		t.Fatalf("wrong-course target: writes=%d err=%v", writes, err)
 	}
 }
+
+func TestPostToSISCreateEditAndQuiz(t *testing.T) {
+	on, off := true, false
+	live := fixtureAssignment()
+	live.PostToSIS = &off
+	snapshot, err := Snapshot(live, "https://canvas.example.edu")
+	if err != nil || snapshot.PostToSIS == nil || *snapshot.PostToSIS {
+		t.Fatalf("snapshot: %+v %v", snapshot, err)
+	}
+	doc := domain.AssignmentDocument{Schema: 1, Kind: "assignment", Operation: "update", Course: "TEST", Instance: snapshot.Instance, CourseID: 1, AssignmentID: live.ID, Title: live.Name, Points: snapshot.Points, SubmissionTypes: live.SubmissionTypes, Rubric: snapshot.Rubric, Observed: &snapshot}
+	if patch, err := PlanEdit(doc, live.Description); err != nil || len(patch) != 0 {
+		t.Fatalf("omitted post_to_sis must change nothing: %+v %v", patch, err)
+	}
+	doc.PostToSIS = &on
+	patch, err := PlanEdit(doc, live.Description)
+	if err != nil || len(patch) != 1 || patch["post_to_sis"] != true {
+		t.Fatalf("patch: %+v %v", patch, err)
+	}
+	changed := snapshot
+	changed.PostToSIS = &on
+	if sameEditFields(snapshot, changed, patch) {
+		t.Fatal("concurrent SIS change ignored")
+	}
+	if !SameGradingBasis(snapshot, changed) {
+		t.Fatal("SIS change must not invalidate scoring basis")
+	}
+	if editPatchMatches(live, doc, live.Description, patch) {
+		t.Fatal("unchanged readback accepted")
+	}
+	live.PostToSIS = &on
+	if !editPatchMatches(live, doc, live.Description, patch) {
+		t.Fatal("requested readback refused")
+	}
+	if createFields(doc, live.Description)["post_to_sis"] != true {
+		t.Fatal("create must send post_to_sis")
+	}
+	doc.PostToSIS = nil
+	if _, ok := createFields(doc, live.Description)["post_to_sis"]; ok {
+		t.Fatal("omission must keep Canvas default")
+	}
+	// A pulled New Quiz may change SIS sync alongside group/dates.
+	quiz := snapshot
+	quiz.NewQuiz, quiz.SubmissionTypes = true, []string{"external_tool"}
+	qdoc := domain.AssignmentDocument{Schema: 1, Kind: "assignment", Operation: "update", Course: "TEST", Instance: quiz.Instance, CourseID: 1, AssignmentID: live.ID, Title: quiz.Title, Points: quiz.Points, SubmissionTypes: quiz.SubmissionTypes, Rubric: quiz.Rubric, PostToSIS: &on, Observed: &quiz}
+	if p, err := PlanEdit(qdoc, live.Description); err != nil || p["post_to_sis"] != true {
+		t.Fatalf("quiz patch: %+v %v", p, err)
+	}
+}
+
+func TestAssignmentLevelFieldsOmitUnsetAndQuizGroupIDIsChecked(t *testing.T) {
+	due, empty, group, sis := "2026-12-10T23:59:00-06:00", "", int64(7), false
+	got := assignmentLevelFields(&due, nil, &empty, &group, &sis)
+	if len(got) != 3 || got["due_at"] != due || got["assignment_group_id"] != group || got["post_to_sis"] != false {
+		t.Fatalf("fields: %+v", got)
+	}
+	if len(assignmentLevelFields(nil, nil, nil, nil, nil)) != 0 {
+		t.Fatal("unset values must be left to Canvas")
+	}
+	for id, ok := range map[string]bool{"12": true, "": true, "abc": false, "-3": false, "0": false} {
+		q := QuizForge{Metadata: map[string]json.RawMessage{"canvas": json.RawMessage(`{"assignment_group_id":"` + id + `"}`)}}
+		if _, err := q.settings(); (err == nil) != ok {
+			t.Fatalf("assignment_group_id %q: err=%v", id, err)
+		}
+	}
+}

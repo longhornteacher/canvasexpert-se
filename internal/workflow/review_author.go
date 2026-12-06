@@ -69,6 +69,9 @@ func buildAssignmentReview(path string) (ReviewModel, error) {
 	if doc.AssignmentGroupID != nil {
 		card.Facts = append(card.Facts, fact("Assignment group", optionalAssignmentGroup(doc.AssignmentGroupID)))
 	}
+	if doc.PostToSIS != nil {
+		card.Facts = append(card.Facts, fact("Sync to SIS", fmt.Sprint(*doc.PostToSIS)))
+	}
 	if doc.GroupCategoryID > 0 {
 		mode := "unknown"
 		if doc.GradeGroupStudentsIndividually != nil {

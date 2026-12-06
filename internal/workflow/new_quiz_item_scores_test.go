@@ -42,8 +42,6 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 	posts, comments, body, commentText = new(int), new(int), new(map[string]any), new(string)
 	assignment := fixtureAssignment()
 	assignment.NewQuiz = true
-	quizID := int64(10)
-	assignment.QuizID = &quizID
 	assignmentJSON, _ := json.Marshal(assignment)
 	live := fixtureSubmission(5)
 	live.Score = (*json.Number)(&liveScore)

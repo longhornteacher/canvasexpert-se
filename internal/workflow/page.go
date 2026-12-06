@@ -167,10 +167,6 @@ func (s *Service) PullPageScoped(ctx context.Context, nickname, query string, gr
 	return s.writePulledPageScoped(course, p, groupID)
 }
 
-func (s *Service) writePulledPage(course domain.Course, p NativePage) (string, error) {
-	return s.writePulledPageScoped(course, p, 0)
-}
-
 func (s *Service) writePulledPageScoped(course domain.Course, p NativePage, groupID int64) (string, error) {
 	pageURL := s.pageURL(course.ID, p)
 	if groupID > 0 {
@@ -421,21 +417,11 @@ func (s *Service) PushPage(ctx context.Context, path string) (report PagePushRep
 		if d.ModulePosition > 0 {
 			fields["position"] = d.ModulePosition
 		}
-		var item struct {
-			ID int64 `json:"id"`
-		}
-		err = s.Client.Write(ctx, "POST", fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", course.ID, d.ModuleID), map[string]any{"module_item": fields}, &item)
+		item, outcome := s.createModuleItem(ctx, course.ID, d.ModuleID, fields)
 		if item.ID > 0 {
 			c.ModuleItemID = item.ID
 		}
-		if err != nil {
-			c.Module = failedOutcome(err)
-		} else if item.ID <= 0 {
-			c.Module = domain.ActionOutcome{Status: "uncertain", Message: "module response lacks item ID"}
-		} else {
-			c.ModuleItemID = item.ID
-			c.Module = domain.ActionOutcome{Status: "succeeded", ID: item.ID}
-		}
+		c.Module = outcome
 		if e := save(); e != nil {
 			return report, e
 		}
@@ -529,12 +515,8 @@ func (s *Service) findPageByTitle(ctx context.Context, courseID, groupID int64, 
 
 // findModulePageItem returns the module item that already places the Page.
 func (s *Service) findModulePageItem(ctx context.Context, courseID, moduleID int64, slug string) int64 {
-	var items []struct {
-		ID      int64  `json:"id"`
-		Type    string `json:"type"`
-		PageURL string `json:"page_url"`
-	}
-	if e := s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/modules/%d/items?per_page=100", courseID, moduleID), &items); e != nil {
+	items, e := s.listModuleItems(ctx, courseID, moduleID)
+	if e != nil {
 		return 0
 	}
 	for _, it := range items {
