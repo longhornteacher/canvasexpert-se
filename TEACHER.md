@@ -60,7 +60,7 @@ Students use 11-14 inch Chromebooks and laptops in landscape. Do not build narro
 
 ## Student-facing structure
 
-- Open every page and assignment with one goal line: **Learning Target:** *I can [verb] [skill] so that [purpose].*
+- On an assignment, the first thing students see is the task: the prompt (or the directions that lead straight to it). Put the goal line last, after the directions, requirements and any scaffold: **Learning Target:** *I can [verb] [skill] so that [purpose].* On a teaching Page, open with the goal line.
 - Give directions as three scannable steps rather than paragraphs: **1. Read and examine** (the text, prompt or video), **2. Plan and draft** (expectations, length, criteria), **3. Check the rubric and submit** (self-check first).
 - End a substantial teaching Page with a **Check yourself** section: two or three questions on the page's learning target, each answer hidden in a collapsible box (see `playbooks/native-content.md`). It is a self-check only. Never tell students to write answers on paper, turn something in, or complete an activity, assignment or tutorial that does not exist.
 
