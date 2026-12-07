@@ -216,12 +216,6 @@ func (h *Hub) knownOrigin() string {
 // openBrowser is a seam so tests never launch a real browser.
 var openBrowser = platform.OpenBrowser
 
-// RunHub serves every local page until ctx ends or the user quits. root may be
-// empty for a development launch; no remembered folder is restored.
-func RunHub(ctx context.Context, root, version string, output io.Writer) error {
-	return RunHubWithOptions(ctx, root, version, output, HubOptions{})
-}
-
 // HubOptions selects the first browser page without changing saved settings.
 type HubOptions struct {
 	SetupFirst    bool

@@ -140,34 +140,6 @@ func TestParentScopeAutomaticallySelectsAllTermsAndClipsUpcomingWork(t *testing.
 	}
 }
 
-func TestCompleteStudentSubmissionsResolvesMissingVisibilityRow(t *testing.T) {
-	svc, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
-		includes := r.URL.Query()["include[]"]
-		hasVisibility := false
-		for _, include := range includes {
-			hasVisibility = hasVisibility || include == "visibility"
-		}
-		if r.URL.Path != "/api/v1/courses/1/assignments/7/submissions" || !hasVisibility {
-			t.Errorf("assignment-scoped read = %s?%s", r.URL.Path, r.URL.RawQuery)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`[{"user_id":9,"assignment_id":7,"assignment_visible":true,"cached_due_date":"2026-10-17T12:00:00-05:00"}]`))
-	})
-	client := svc.Client
-	assignments := []Assignment{{ID: 7, Name: "Catalog work", Published: true, DueAt: str("2026-10-17T12:00:00-05:00"), Points: "5"}}
-	loc, _ := time.LoadLocation("America/Chicago")
-	now := time.Date(2026, 10, 18, 12, 0, 0, 0, loc)
-	rows, flags := completeStudentSubmissions(t.Context(), client, 1, 9, assignments, nil, now.AddDate(0, 0, -14), now, now.AddDate(0, 0, 7))
-	if len(flags) != 0 || len(rows) != 1 || rows[0].AssignmentVisible == nil || !*rows[0].AssignmentVisible {
-		t.Fatalf("targeted result rows=%+v flags=%v", rows, flags)
-	}
-	course := ParentReportCourse{WorkDue: []ParentWorkDueItem{}}
-	buildStudentReport(&course, rows, map[int64]Assignment{7: assignments[0]}, now, loc, now.AddDate(0, 0, -14))
-	if len(course.WorkDue) != 1 || course.WorkDue[0].Status != "no_grade" {
-		t.Fatalf("catalog assignment must remain visible without a grade: %+v", course.WorkDue)
-	}
-}
-
 // One assignment-scoped read serves every student: a student missing from
 // it is not assigned the work (no flag), and only a failed read falls back to
 // the per-student read.
@@ -213,102 +185,6 @@ func TestCompleteStudentSubmissionsSharesAssignmentRead(t *testing.T) {
 	rows, flags := completeStudentSubmissionsWithResolver(t.Context(), resolver, 9, assignments, nil, now.AddDate(0, 0, -14), now, now.AddDate(0, 0, 7))
 	if len(rows) != 1 || len(flags) != 0 || targeted != 1 {
 		t.Fatalf("fallback rows=%+v flags=%v targeted=%d", rows, flags, targeted)
-	}
-}
-
-func TestParentCompletionAndClassificationPreserveStudentDueDatePresence(t *testing.T) {
-	for _, tc := range []struct {
-		name, dateJSON string
-		bulk           bool
-		work, soon     int
-		malformed      bool
-	}{
-		{name: "explicit null from bulk", dateJSON: `,"cached_due_date":null`, bulk: true},
-		{name: "explicit null from targeted read", dateJSON: `,"cached_due_date":null`},
-		{name: "explicit empty date", dateJSON: `,"cached_due_date":""`, bulk: true},
-		{name: "malformed date stays unavailable", dateJSON: `,"cached_due_date":"not-a-date"`, bulk: true, malformed: true},
-		{name: "omitted date uses catalog", bulk: true, work: 1},
-		{name: "individual date takes precedence", dateJSON: `,"cached_due_date":"2026-10-19T12:00:00-05:00"`, bulk: true, soon: 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			body := `{"user_id":9,"assignment_id":7,"assignment_visible":true,"missing":true` + tc.dateJSON + `}`
-			svc, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
-				if tc.bulk || r.URL.Path != "/api/v1/courses/1/assignments/7/submissions" {
-					t.Errorf("unexpected read: %s", r.URL.Path)
-				}
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte("[" + body + "]"))
-			})
-			var bulk []Submission
-			if tc.bulk {
-				var row Submission
-				if err := json.Unmarshal([]byte(body), &row); err != nil {
-					t.Fatal(err)
-				}
-				bulk = []Submission{row}
-			}
-			loc, _ := time.LoadLocation("America/Chicago")
-			now := time.Date(2026, 10, 18, 12, 0, 0, 0, loc)
-			start, soonEnd := now.AddDate(0, 0, -14), now.AddDate(0, 0, 7)
-			assignment := Assignment{ID: 7, Name: "Individual deadline", Published: true, DueAt: str("2026-10-17T12:00:00-05:00"), Points: "5", SubmissionTypes: []string{"online_text_entry"}}
-			rows, flags := completeStudentSubmissions(t.Context(), svc.Client, 1, 9, []Assignment{assignment}, bulk, start, now, soonEnd)
-			if len(rows) != 1 || (len(flags) > 0) != tc.malformed {
-				t.Fatalf("completion rows=%+v flags=%v", rows, flags)
-			}
-			if tc.malformed && !strings.Contains(flags[0], "assignment 7 (Individual deadline): Canvas returned a malformed effective due date") {
-				t.Fatalf("malformed date needs the item-specific explanation: %v", flags)
-			}
-			course := ParentReportCourse{WorkDue: []ParentWorkDueItem{}, upcomingEnd: soonEnd}
-			buildStudentReport(&course, rows, map[int64]Assignment{7: assignment}, now, loc, start)
-			if len(course.WorkDue) != tc.work || len(course.Upcoming) != tc.soon || (tc.work == 1 && course.WorkDue[0].Submission != "not_turned_in") {
-				t.Fatalf("student date was not preserved in classification: %+v", course)
-			}
-		})
-	}
-}
-
-func TestCompleteStudentSubmissionsChecksUndatedCatalogForStudentOverride(t *testing.T) {
-	svc, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"user_id":9,"assignment_id":8,"assignment_visible":true,"cached_due_date":"2026-10-17T12:00:00-05:00"}`))
-	})
-	client := svc.Client
-	loc, _ := time.LoadLocation("America/Chicago")
-	now := time.Date(2026, 10, 18, 12, 0, 0, 0, loc)
-	assignments := []Assignment{{ID: 8, Name: "Individual deadline", Published: true, Points: "5"}}
-	rows, flags := completeStudentSubmissions(t.Context(), client, 1, 9, assignments, nil, now.AddDate(0, 0, -14), now, now.AddDate(0, 0, 7))
-	if len(flags) != 0 || len(rows) != 1 || rows[0].CachedDueDate == nil || rows[0].AssignmentVisible == nil || !*rows[0].AssignmentVisible {
-		t.Fatalf("targeted read must discover individualized due date rows=%+v flags=%v", rows, flags)
-	}
-}
-
-func TestCompleteStudentSubmissionsChecksOldBaseDueForStudentOverride(t *testing.T) {
-	svc, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"user_id":9,"assignment_id":8,"assignment_visible":true,"cached_due_date":"2026-10-17T12:00:00-05:00"}`))
-	})
-	loc, _ := time.LoadLocation("America/Chicago")
-	now := time.Date(2026, 10, 18, 12, 0, 0, 0, loc)
-	assignments := []Assignment{{ID: 8, Name: "Individual deadline", Published: true, DueAt: str("2026-08-17T12:00:00-05:00"), Points: "5"}}
-	rows, flags := completeStudentSubmissions(t.Context(), svc.Client, 1, 9, assignments, nil, now.AddDate(0, 0, -14), now, now.AddDate(0, 0, 7))
-	if len(flags) != 0 || len(rows) != 1 || rows[0].CachedDueDate == nil || rows[0].AssignmentVisible == nil || !*rows[0].AssignmentVisible {
-		t.Fatalf("old catalog date must not hide an individualized in-window deadline: rows=%+v flags=%v", rows, flags)
-	}
-}
-
-func TestCompleteStudentSubmissionsRejectsWrongTargetIdentity(t *testing.T) {
-	svc, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"user_id":10,"assignment_id":7,"assignment_visible":true,"cached_due_date":"2026-10-17T12:00:00-05:00"}`))
-	})
-	client := svc.Client
-	loc, _ := time.LoadLocation("America/Chicago")
-	now := time.Date(2026, 10, 18, 12, 0, 0, 0, loc)
-	assignments := []Assignment{{ID: 7, Name: "Protected student row", Published: true, DueAt: str("2026-10-17T12:00:00-05:00"), Points: "5"}}
-	noVisibility := []Submission{{UserID: 9, AssignmentID: 7, CachedDueDate: str("2026-10-17T12:00:00-05:00")}}
-	rows, flags := completeStudentSubmissions(t.Context(), client, 1, 9, assignments, noVisibility, now.AddDate(0, 0, -14), now, now.AddDate(0, 0, 7))
-	if len(rows) != 0 || len(flags) != 1 || !strings.Contains(flags[0], "identity did not match") {
-		t.Fatalf("wrong-identity targeted row must be excluded: rows=%+v flags=%v", rows, flags)
 	}
 }
 

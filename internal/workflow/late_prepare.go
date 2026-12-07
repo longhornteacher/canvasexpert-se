@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -569,38 +568,6 @@ func acceptedTimingMatches(timing domain.LateTiming, source domain.AttemptRef, o
 	return timing.Status == "late" && observed.Late && observed.SecondsLateKnown && observed.SecondsLate == timing.SecondsLate && (observed.LatePolicyStatus == nil || *observed.LatePolicyStatus == "late")
 }
 
-func groupResultCurrentAttempt(root, packetPath string, groupID int64, studentRef string, current domain.AttemptRef) bool {
-	if !workspacePathUnderCourses(packetPath) {
-		return false
-	}
-	path, err := workspace.ConstrainPath(root, filepath.FromSlash(packetPath))
-	if err != nil {
-		return false
-	}
-	var packet domain.GroupPacketDocument
-	if _, err := workspace.ReadDocument(path, &packet); err != nil {
-		return false
-	}
-	entry := findGroupPacketEntry(packet, groupID)
-	if entry == nil || !workspacePathUnderCourses(entry.Path) {
-		return false
-	}
-	workPath, err := workspace.ConstrainPath(root, filepath.FromSlash(entry.Path))
-	if err != nil {
-		return false
-	}
-	var work domain.GroupWorkDocument
-	if _, err := workspace.ReadDocument(workPath, &work); err != nil {
-		return false
-	}
-	for _, member := range work.Members {
-		if member.StudentRef == studentRef {
-			return sameAttempt(domain.AttemptRef{Attempt: member.Attempt, SubmittedAt: member.SubmittedAt}, current)
-		}
-	}
-	return false
-}
-
 func groupMemberAsStudentWork(group domain.GroupWorkDocument, member domain.GroupWorkMember) domain.StudentWorkDocument {
 	current := domain.AttemptWork{Ref: domain.AttemptRef{Attempt: member.Attempt, SubmittedAt: member.SubmittedAt}, Late: member.Late, ObservedTiming: member.ObservedTiming, EffectiveDueAt: member.EffectiveDueAt}
 	prior := make([]domain.AttemptWork, 0, len(member.Prior))
@@ -622,11 +589,3 @@ func allGroupTimingUnchanged(observed map[string]domain.ObservedTiming, timing d
 	return true
 }
 
-func sortedMemberRefs(values map[string]domain.ObservedTiming) []string {
-	refs := make([]string, 0, len(values))
-	for ref := range values {
-		refs = append(refs, ref)
-	}
-	sort.Strings(refs)
-	return refs
-}

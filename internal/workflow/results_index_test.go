@@ -56,7 +56,7 @@ func TestResultsIndexKeepsOneOperationSnapshotAndExactCompletionIdentity(t *test
 	if index.completedCommentOnlyHint(10, "feedback", sub, snapshot) {
 		t.Fatal("feedback without scores must not suppress unscored quiz work")
 	}
-	if !index.completedTimingHint(snapshot.Instance, 10, 2, "timed", sub, Assignment{}, nil) || !operation.acceptedTimingRecordExists(2, 10, "timed", current) || !operation.acceptedTimingOrigin(2, 10, "timed", current, source, domain.ObservedTiming{}) {
+	if !operation.acceptedTimingRecordExists(2, 10, "timed", current) || !operation.acceptedTimingOrigin(2, 10, "timed", current, source, domain.ObservedTiming{}) {
 		t.Fatal("timing completion/provenance must use the indexed operation snapshot")
 	}
 	for _, changed := range []domain.AssignmentSnapshot{
@@ -130,9 +130,6 @@ func TestResultsIndexSharedTimingUsesPacketMemberAttempt(t *testing.T) {
 			if got := index.acceptedTimingRecordExists(snapshot.Instance, 2, 10, ref, attemptRef(sub)); got != want {
 				t.Fatalf("shared timing record must follow the packet member attempt: %s attempt %d", ref, attempt)
 			}
-			if got := index.completedTimingHint(snapshot.Instance, 10, 2, ref, sub, Assignment{}, nil); got != want {
-				t.Fatalf("shared completed timing must follow the packet member attempt: %s attempt %d", ref, attempt)
-			}
 			if got := index.acceptedTimingOrigin(snapshot.Instance, 2, 10, ref, attemptRef(sub), source, domain.ObservedTiming{}); got != want {
 				t.Fatalf("shared timing origin must follow the packet member attempt: %s attempt %d", ref, attempt)
 			}
@@ -175,6 +172,40 @@ func groupResultsContainCompletedGrade(root, path string, snapshot domain.Assign
 			if yaml.Unmarshal(encoded, &grade) == nil && academicGradeComplete(&grade) && sameAttempt(grade.Attempt, attemptRef(sub)) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// groupResultCurrentAttempt is the test oracle for shared group results: whether the
+// packet's group work holds this student at this attempt.
+func groupResultCurrentAttempt(root, packetPath string, groupID int64, studentRef string, current domain.AttemptRef) bool {
+	if !workspacePathUnderCourses(packetPath) {
+		return false
+	}
+	path, err := workspace.ConstrainPath(root, filepath.FromSlash(packetPath))
+	if err != nil {
+		return false
+	}
+	var packet domain.GroupPacketDocument
+	if _, err := workspace.ReadDocument(path, &packet); err != nil {
+		return false
+	}
+	entry := findGroupPacketEntry(packet, groupID)
+	if entry == nil || !workspacePathUnderCourses(entry.Path) {
+		return false
+	}
+	workPath, err := workspace.ConstrainPath(root, filepath.FromSlash(entry.Path))
+	if err != nil {
+		return false
+	}
+	var work domain.GroupWorkDocument
+	if _, err := workspace.ReadDocument(workPath, &work); err != nil {
+		return false
+	}
+	for _, member := range work.Members {
+		if member.StudentRef == studentRef {
+			return sameAttempt(domain.AttemptRef{Attempt: member.Attempt, SubmittedAt: member.SubmittedAt}, current)
 		}
 	}
 	return false

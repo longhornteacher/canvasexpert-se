@@ -56,10 +56,6 @@ func ValidateFamilyContent(dir string, doc FamilyContact) ([]string, error) {
 	return warnings, nil
 }
 
-func RenderFamilyMessage(dir string, msg FamilyMessage, studentName, groupName, signOff string) (FamilyRendered, error) {
-	return RenderFamilyMessageNote(dir, msg, studentName, groupName, signOff, "")
-}
-
 // RenderFamilyMessageNote also places a reply-to note (HTML, may be empty)
 // just before the sign-off.
 func RenderFamilyMessageNote(dir string, msg FamilyMessage, studentName, groupName, signOff, noteHTML string) (FamilyRendered, error) {

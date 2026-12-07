@@ -102,7 +102,7 @@ func (s *Service) CarryGrades(ctx context.Context, nickname string, targetID int
 	}
 	report.TargetName = target.Name
 	switch {
-	case target.NewQuiz || target.QuizID != nil:
+	case isQuiz(target):
 		return report, fmt.Errorf("%q is a quiz; Canvas computes its grade from the quiz, so carry grades into an ordinary column (an on-paper or no-submission assignment)", target.Name)
 	case target.Anonymous || target.Moderated:
 		return report, fmt.Errorf("%q uses anonymous or moderated grading, which isn't supported", target.Name)

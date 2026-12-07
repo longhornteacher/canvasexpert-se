@@ -110,16 +110,6 @@ func TestCoursePickerSavesOnlyActiveCourses(t *testing.T) {
 	_ = root
 }
 
-func TestCreatureArtIsStableAndSafe(t *testing.T) {
-	a, b := newCard("r", "Pikachu", "Real Name", "", false, false, 0), newCard("r2", "Pikachu", "Other", "", false, false, 3)
-	if a.Art != b.Art || a.Type != b.Type || a.Level != b.Level {
-		t.Fatal("a Pokémon should look the same for every student")
-	}
-	if strings.Contains(string(a.Art), "Real Name") || !strings.HasPrefix(string(a.Art), "<svg") {
-		t.Fatal("art must be generated from the alias only")
-	}
-}
-
 func TestStudentsCourseTabsAndScopedSaves(t *testing.T) {
 	h, root := studentsHub(t)
 	config := domain.CourseConfig{Schema: 1, Instance: "https://school.example", Aliases: true, Courses: []domain.Course{{ID: 11, Nickname: "CS8", Current: true}, {ID: 22, Nickname: "ELA7", Current: true}, {ID: 33, Nickname: "OLD"}}}

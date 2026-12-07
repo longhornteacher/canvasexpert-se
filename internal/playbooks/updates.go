@@ -86,7 +86,7 @@ func Status(root string) []StatusRow {
 			row.State, row.Replaceable = "missing", !contextPath(rel)
 		case readErr != nil:
 			row.State = "unavailable"
-		case bytes.Equal(have, seed):
+		case bytes.Equal(lf(have), lf(seed)): // line endings alone are not a difference, as in update
 			row.State, row.SHA256 = "same", fmt.Sprintf("%x", sha256.Sum256(have))
 		default:
 			row.State, row.Replaceable, row.SHA256 = "differs", !contextPath(rel), fmt.Sprintf("%x", sha256.Sum256(have))

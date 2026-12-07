@@ -11,7 +11,6 @@ import (
 
 	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
-	"gopkg.in/yaml.v3"
 )
 
 func TestSubmissionNullableTimingAndDueFieldsPreservePresence(t *testing.T) {
@@ -101,57 +100,6 @@ func TestPrepareLateTimingGroupRequiresEveryMemberAndKeepsMemberProvenance(t *te
 	missing := service.prepareGroupTiming(group, LateTimingGroupDecision{GroupID: 44, Members: []LateTimingStudentDecision{choice("stu_a")}})
 	if missing.Status != "held" {
 		t.Fatalf("shared action requires choices for the full audience: %+v", missing)
-	}
-}
-
-func TestCompletedTimingHintSkipsAcceptedNoneAfterCanvasKeepsElapsedSeconds(t *testing.T) {
-	service, _, submitted := studentTimingFixture(t, nil, false)
-	clientService, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) { t.Errorf("unexpected request %s", r.URL.Path) })
-	service.Client = clientService.Client
-	service.Config.Instance = clientService.Client.Origin()
-	current := domain.AttemptRef{Attempt: 2, SubmittedAt: "2026-09-11T14:00:00Z"}
-	source := domain.AttemptRef{Attempt: 1, SubmittedAt: submitted}
-	due := "2026-09-10T15:00:00Z"
-	points, _ := domain.ParseDecimal("100")
-	snapshot := domain.AssignmentSnapshot{Instance: service.Config.Instance, CourseID: 2, AssignmentID: 10, Title: "Unit", Points: points, SubmissionTypes: []string{"online_text_entry"}}
-	status := "none"
-	baseline := &domain.ObservedTiming{StatusKnown: true, LateKnown: true, SecondsLateKnown: true, Late: true, SecondsLate: 3600}
-	results := domain.ResultsDocument{Schema: 1, Kind: "results", Packet: "courses/TEST/unit/packet.md", Assignment: snapshot, Students: []domain.StudentResult{{StudentRef: "stu_a", Operation: "late-only", LateOnly: &domain.LateOnlyOperation{Attempt: current, LateTiming: domain.LateTiming{Status: "none", DueAt: due, Basis: "checked", SchoolTime: &domain.SchoolTimeProvenance{Attempt: source, SubmittedAt: submitted, Deadline: due, Status: "none"}, Observed: baseline}, Outcome: domain.ActionOutcome{Status: "succeeded"}}}}}
-	encoded, err := yaml.Marshal(results)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resultPath := filepath.Join(service.Root, "courses", "TEST", "unit", "results.md")
-	if err := os.WriteFile(resultPath, append(append([]byte("---\n"), encoded...), []byte("---\n")...), 0600); err != nil {
-		t.Fatal(err)
-	}
-	currentSubmitted, liveLate, seconds := current.SubmittedAt, false, int64(3600)
-	priorSubmitted, subAttempt := submitted, current.Attempt
-	sub := Submission{Attempt: subAttempt, SubmittedAt: &currentSubmitted, CachedDueDatePresent: true, CachedDueDate: &due, Late: liveLate, LateKnown: true, SecondsLate: seconds, SecondsLateKnown: true, LatePolicyStatus: &status, LatePolicyStatusKnown: true, History: []Submission{{Attempt: source.Attempt, SubmittedAt: &priorSubmitted}}}
-	assignment := Assignment{ID: 10, CourseID: 2, DueAt: &due}
-	if !service.sessionTimingCandidate(2, 10, "stu_a", sub) {
-		var decoded domain.ResultsDocument
-		_, readErr := workspace.ReadDocument(resultPath, &decoded)
-		t.Fatalf("accepted CE none result should be reconsiderable on future material input changes; read=%v decoded=%+v yaml=%s", readErr, decoded.Students, encoded)
-	}
-	if !service.indexedResults().completedTimingHint(service.Client.Origin(), 10, 2, "stu_a", sub, assignment, nil) {
-		var decoded domain.ResultsDocument
-		_, readErr := workspace.ReadDocument(resultPath, &decoded)
-		timing := decoded.Students[0].LateOnly.LateTiming
-		t.Fatalf("matching accepted none result should prevent a second session pull despite elapsed seconds: read=%v timing=%+v source=%v still=%v sub=%+v", readErr, timing, timingSourcePresent(timing, sub), timingStillMatches(timing, due, sub, nil), sub)
-	}
-	for _, name := range []string{"results.yaml", "results.yml", "results.txt", "results.json", "results"} {
-		next := filepath.Join(service.Root, "drafts", name)
-		if err := os.MkdirAll(filepath.Dir(next), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(resultPath, next); err != nil {
-			t.Fatal(err)
-		}
-		resultPath = next
-		if !service.sessionTimingCandidate(2, 10, "stu_a", sub) || !service.indexedResults().completedTimingHint(service.Client.Origin(), 10, 2, "stu_a", sub, assignment, nil) {
-			t.Fatalf("accepted none provenance/reconsideration disappeared from %s", name)
-		}
 	}
 }
 

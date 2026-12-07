@@ -390,18 +390,13 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 	}
 	if doc.ModuleID > 0 && !definite(c.Module) {
 		if c.Module.Status == "uncertain" || c.Module.Status == "pending" {
-			var items []struct {
-				ID        int64  `json:"id"`
-				Type      string `json:"type"`
-				ContentID int64  `json:"content_id"`
-			}
-			err = s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/modules/%d/items?per_page=100", course.ID, doc.ModuleID), &items)
-			if err != nil {
-				return report, err
+			items, listErr := s.listModuleItems(ctx, course.ID, doc.ModuleID)
+			if listErr != nil {
+				return report, listErr
 			}
 			matches := []int64{}
 			for _, item := range items {
-				if item.Type == "Assignment" && item.ContentID == c.AssignmentID {
+				if item.Type == "Assignment" && contentString(item.ContentID) == strconv.FormatInt(c.AssignmentID, 10) {
 					matches = append(matches, item.ID)
 				}
 			}
@@ -418,17 +413,10 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 			if err = save(); err != nil {
 				return report, err
 			}
-			var item struct {
-				ID int64 `json:"id"`
-			}
-			err = s.Client.Write(ctx, "POST", fmt.Sprintf("/api/v1/courses/%d/modules/%d/items", course.ID, doc.ModuleID), map[string]any{"module_item": map[string]any{"type": "Assignment", "content_id": c.AssignmentID}}, &item)
-			if err != nil {
-				c.Module = failedOutcome(err)
-			} else if item.ID <= 0 {
-				c.Module = domain.ActionOutcome{Status: "uncertain", Message: "module response lacks item ID"}
-			} else {
+			item, outcome := s.createModuleItem(ctx, course.ID, doc.ModuleID, map[string]any{"type": "Assignment", "content_id": c.AssignmentID})
+			c.Module = outcome
+			if outcome.Status == "succeeded" {
 				c.ModuleItemID = item.ID
-				c.Module = domain.ActionOutcome{Status: "succeeded", ID: item.ID}
 			}
 		}
 		if err = save(); err != nil {
@@ -549,11 +537,28 @@ func (s *Service) movePushed(path, course, title string, id int64) (string, erro
 	return dest, nil
 }
 
-func createFields(d domain.AssignmentDocument, html string) map[string]any {
-	fields := map[string]any{"name": d.Title, "description": html, "points_possible": d.Points, "grading_type": "points", "submission_types": d.SubmissionTypes, "due_at": d.DueAt, "unlock_at": d.UnlockAt, "lock_at": d.LockAt, "published": false}
-	if d.AssignmentGroupID != nil {
-		fields["assignment_group_id"] = *d.AssignmentGroupID
+// assignmentLevelFields collects the assignment settings an assignment document
+// and a New Quiz file both carry. Anything unset is left out, so Canvas keeps
+// its own default.
+func assignmentLevelFields(due, unlock, lock *string, groupID *int64, postToSIS *bool) map[string]any {
+	fields := map[string]any{}
+	for key, v := range map[string]*string{"due_at": due, "unlock_at": unlock, "lock_at": lock} {
+		if v != nil && *v != "" {
+			fields[key] = *v
+		}
 	}
+	if groupID != nil {
+		fields["assignment_group_id"] = *groupID
+	}
+	if postToSIS != nil {
+		fields["post_to_sis"] = *postToSIS
+	}
+	return fields
+}
+
+func createFields(d domain.AssignmentDocument, html string) map[string]any {
+	fields := assignmentLevelFields(d.DueAt, d.UnlockAt, d.LockAt, d.AssignmentGroupID, d.PostToSIS)
+	fields["name"], fields["description"], fields["points_possible"], fields["grading_type"], fields["submission_types"], fields["published"] = d.Title, html, d.Points, "points", d.SubmissionTypes, false
 	// Canvas defaults to unlimited submissions; CE-SE's default is one.
 	if slices.Contains(d.SubmissionTypes, "online_text_entry") || slices.Contains(d.SubmissionTypes, "online_upload") {
 		fields["allowed_attempts"] = 1
@@ -581,6 +586,9 @@ func sameCreateCore(a Assignment, d domain.AssignmentDocument, html string) bool
 		modeMatches = sameOptionalBool(a.GradeGroupStudentsIndividually, d.GradeGroupStudentsIndividually)
 	}
 	if d.AssignmentGroupID != nil && !sameOptionalInt64(a.AssignmentGroupID, d.AssignmentGroupID) {
+		return false
+	}
+	if d.PostToSIS != nil && !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
 		return false
 	}
 	return e == nil && p.Cmp(d.Points) == 0 && a.Name == d.Title && academicHTML(a.Description) == academicHTML(html) && a.GradingType == "points" && !a.Anonymous && !a.Moderated && groupID == d.GroupCategoryID && modeMatches && reflect.DeepEqual(a.SubmissionTypes, d.SubmissionTypes) && sameDate(a.DueAt, d.DueAt) && sameDate(a.UnlockAt, d.UnlockAt) && sameDate(a.LockAt, d.LockAt)
@@ -900,6 +908,10 @@ func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, pa
 			}
 		case "grade_group_students_individually":
 			if !sameOptionalBool(a.GradeGroupStudentsIndividually, d.GradeGroupStudentsIndividually) {
+				return false
+			}
+		case "post_to_sis":
+			if !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
 				return false
 			}
 		default:

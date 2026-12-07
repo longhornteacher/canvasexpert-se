@@ -141,6 +141,26 @@ type CarryGradesInput struct {
 	Preview   bool    `json:"preview,omitempty" jsonschema:"Report the plan and save it for review without writing to Canvas"`
 }
 
+type ClearWorkInput struct {
+	Course       string `json:"course" jsonschema:"Configured course nickname"`
+	AssignmentID int64  `json:"assignment_id" jsonschema:"Canvas assignment ID whose grades or the teacher's comments are cleared"`
+	Grades       bool   `json:"grades,omitempty" jsonschema:"Remove each student's entered grade"`
+	Comments     bool   `json:"comments,omitempty" jsonschema:"Delete the teacher's own submission comments; a student's own comments are kept"`
+	Preview      bool   `json:"preview,omitempty" jsonschema:"Report the plan without writing to Canvas"`
+}
+
+type FudgePointsInput struct {
+	Course       string             `json:"course" jsonschema:"Configured course nickname"`
+	AssignmentID int64              `json:"assignment_id" jsonschema:"Canvas assignment ID of the New Quiz"`
+	Students     []FudgePointsEntry `json:"students" jsonschema:"Each student and the fudge points their quiz result should hold"`
+	Preview      bool               `json:"preview,omitempty" jsonschema:"Report current and new fudge points and the quiz total without writing to Canvas"`
+}
+
+type FudgePointsEntry struct {
+	Student string `json:"student" jsonschema:"student_ref or saved alias"`
+	Points  string `json:"points" jsonschema:"Exact fudge points the result should hold, in the quiz's own points, as a decimal; negative deducts, 0 removes them"`
+}
+
 type RetakeInput struct {
 	Action     string   `json:"action" jsonschema:"assign: give the original's tutorial retake to every student who failed it; apply: raise each original by its scored retake (capped, never lowering)"`
 	Course     string   `json:"course" jsonschema:"Configured course nickname"`
@@ -386,6 +406,29 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
+	addActionTool(server, "clear_work", "Remove the entered grades and/or the teacher's own comments from one assignment's submissions, so the gradebook and comments are empty again. Students' own comments, submitted work and files are never touched. Held, with the reason and nothing removed: an excused student, a student locked by a teacher-final scoring lock, an anonymous, moderated or group-graded assignment, a team-taught course, and a closed grading period. Preview first to see each student's grade and number of comments to delete; then write after the teacher's go-ahead. After writing it reads the submissions back and holds any student whose grade or comment is still present. A quiz's item points and fudge points are not changed, so check quizzes in SpeedGrader.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
+		args := []string{"clear-work", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
+		if in.Grades {
+			args = append(args, "--grades")
+		}
+		if in.Comments {
+			args = append(args, "--comments")
+		}
+		if in.Preview {
+			args = append(args, "--preview")
+		}
+		return s.longCommand(ctx, args...)
+	})
+	addActionTool(server, "set_fudge_points", "Set, change or remove the fudge points on named students' New Quiz results, as the teacher would in SpeedGrader. Each value is the exact amount the result should hold (not an amount to add), in the quiz's own points; 0 removes them. Every item score and item comment stays as Canvas has it. Preview first to show each student's current and new fudge points and quiz total; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, no quiz attempt, an excused student, a teacher-final scoring lock, or a result that could not be read. Not for anonymous, moderated, closed-period or team-taught assignments. The honest-effort floor sets its own fudge points through post_results; use this only for an adjustment the teacher asked for.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in FudgePointsInput) (TextOutput, error) {
+		args := []string{"fudge-points", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
+		for _, st := range in.Students {
+			args = append(args, st.Student+"="+st.Points)
+		}
+		if in.Preview {
+			args = append(args, "--preview")
+		}
+		return s.longCommand(ctx, args...)
+	})
 	addActionTool(server, "pull_parent_report", "Read Canvas assignment facts for parent updates into a pseudonymized report. Defaults to the current grading period; choose an inclusive date range or named period for another scope. Released scores and submission evidence are current as of the pull; future work is listed separately. No contacts are included.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReportInput) (TextOutput, error) {
 		args := append(append([]string{"parent-report"}, in.Courses...), in.Students...)
 		if in.FullPeriod {
@@ -623,7 +666,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "stad_teams", "stad_standings", "stad_publish", "stad_push_teams", "stad_print_teams", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_fudge_points", "stad_teams", "stad_standings", "stad_publish", "stad_push_teams", "stad_print_teams", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
 		return true
 	default:
 		return false

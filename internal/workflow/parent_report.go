@@ -413,10 +413,6 @@ type parentSubmissionResolver struct {
 	batches  map[int64]map[int64]Submission
 }
 
-func completeStudentSubmissions(ctx context.Context, c *canvas.Client, courseID, studentID int64, assignments []Assignment, bulk []Submission, recentStart, asOf, dueSoonEnd time.Time) ([]Submission, []string) {
-	return completeStudentSubmissionsWithResolver(ctx, &parentSubmissionResolver{client: c, courseID: courseID, batches: map[int64]map[int64]Submission{}}, studentID, assignments, bulk, recentStart, asOf, dueSoonEnd)
-}
-
 func completeStudentSubmissionsWithResolver(ctx context.Context, resolver *parentSubmissionResolver, studentID int64, assignments []Assignment, bulk []Submission, recentStart, asOf, dueSoonEnd time.Time) ([]Submission, []string) {
 	c, courseID := resolver.client, resolver.courseID
 	byAssignment := make(map[int64]Submission, len(bulk))

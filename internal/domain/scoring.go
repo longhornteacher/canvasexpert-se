@@ -634,7 +634,3 @@ func validateEvidence(a AssignmentSnapshot, ev *EvidenceSelection) error {
 	return nil
 }
 
-// ValidateResultsEvidence exposes the graded-discussion evidence rule to callers.
-func ValidateResultsEvidence(a AssignmentSnapshot, ev *EvidenceSelection) error {
-	return validateEvidence(a, ev)
-}

@@ -92,6 +92,7 @@ func Snapshot(a Assignment, origin string) (domain.AssignmentSnapshot, error) {
 		id := a.DiscussionTopic.ID
 		v.DiscussionTopicID = &id
 	}
+	v.PostToSIS = a.PostToSIS
 	v.HasSubAssignments = a.HasSubAssignments
 	v.Checkpoints = a.Checkpoints
 	if len(a.Rubric) > 0 {
@@ -162,6 +163,7 @@ func (s *Service) PullItem(ctx context.Context, nickname, query string) (string,
 		doc.GradeGroupStudentsIndividually = nil
 	}
 	doc.AssignmentGroupID = snapshot.AssignmentGroupID
+	doc.PostToSIS = snapshot.PostToSIS
 	name := fmt.Sprintf("%d-%s-%s.md", a.ID, Slug(a.Name), time.Now().UTC().Format("20060102T150405.000000000"))
 	path, err := workspace.ConstrainPath(s.Root, filepath.Join("courses", nickname, "pulled", name))
 	if err != nil {

@@ -189,3 +189,8 @@ func TestDoctorOriginMismatchNeverIncludesToken(t *testing.T) {
 		t.Fatalf("origin result leaked or was not flagged: %s", encoded)
 	}
 }
+
+// run is the doctor entry point the tests use: offline, with stubbed credential checks.
+func run(root, exe, build string, loadCredential func() (platform.Credential, error), credentialSelfTest func() error) Report {
+	return runMode(root, exe, build, true, loadCredential, credentialSelfTest, authenticatedCheck, findHub)
+}
