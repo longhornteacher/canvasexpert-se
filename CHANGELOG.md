@@ -4,6 +4,11 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.1 (2026-12-07)
+
+- New Quiz late marks can be cleared: timing-only actions (late-only posts and the late sweep) now accept New Quiz assignments through the same lateness write as ordinary assignments, so a late mark no longer needs SpeedGrader. Classic quizzes stay refused. Local tests only; not yet checked in Canvas Live on a New Quiz.
+- Inbox send for fresh student messages, and rubric comment-mode edits. Local tests only.
+
 ## 2.7.0 (2026-12-06)
 
 - Classic quiz handling is removed: assigning to tags no longer has a Classic-quiz route, and the Engine refuses a Classic quiz (submission type `online_quiz`) wherever it refuses quizzes. The repeated "is this a quiz" tests share one `isQuiz` check. Local tests only.
