@@ -399,7 +399,9 @@ func lateTimingAssignmentHold(a Assignment, allowGroup bool) string {
 	if !allowGroup && a.GroupCategoryID != nil && *a.GroupCategoryID != 0 {
 		return "group assignments require the group timing workflow"
 	}
-	if isQuiz(a) {
+	// New Quizzes keep ordinary Canvas submissions, so the lateness write
+	// (late_policy_status) reaches them; Classic quizzes stay refused.
+	if isClassicQuiz(a) {
 		return "quizzes are unsupported for timing-only actions"
 	}
 	if (a.HasSubAssignments != nil && *a.HasSubAssignments) || (a.Checkpoints != nil && len(*a.Checkpoints) > 0) {
