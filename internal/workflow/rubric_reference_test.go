@@ -62,7 +62,7 @@ func (f *referenceFixture) handler(t *testing.T) http.HandlerFunc {
 			var payload struct {
 				Rubric struct {
 					Title    string `json:"title"`
-					FreeForm bool   `json:"free_form_criterion_comments"`
+					FreeForm string `json:"free_form_criterion_comments"`
 					Criteria map[string]struct {
 						Points          json.Number       `json:"points"`
 						Description     string            `json:"description"`
@@ -96,7 +96,7 @@ func (f *referenceFixture) handler(t *testing.T) http.HandlerFunc {
 				criteria = append(criteria, criterion)
 			}
 			id := int64(100 + f.creates)
-			f.rubrics[id] = rubricRead{ID: id, Title: payload.Rubric.Title, FreeForm: payload.Rubric.FreeForm, Data: &criteria}
+			f.rubrics[id] = rubricRead{ID: id, Title: payload.Rubric.Title, FreeForm: payload.Rubric.FreeForm == "1", Data: &criteria}
 			if f.uncertainCreate {
 				http.Error(w, "uncertain", 502)
 				return

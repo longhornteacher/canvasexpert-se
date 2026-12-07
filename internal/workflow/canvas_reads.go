@@ -77,10 +77,11 @@ type Assignment struct {
 	NewQuiz                bool                           `json:"is_quiz_lti_assignment"`
 	Rubric                 []Criterion                    `json:"rubric"`
 	RubricSettings         struct {
-		ID       int64       `json:"id"`
-		Title    string      `json:"title"`
-		Points   json.Number `json:"points_possible"`
-		FreeForm bool        `json:"free_form_criterion_comments"`
+		ID         int64       `json:"id"`
+		Title      string      `json:"title"`
+		Points     json.Number `json:"points_possible"`
+		FreeForm   bool        `json:"free_form_criterion_comments"`
+		HidePoints *bool       `json:"hide_points"`
 	} `json:"rubric_settings"`
 	RubricAssociation *RubricAssociation `json:"rubric_association"`
 }

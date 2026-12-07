@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -382,9 +383,9 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 		if e != nil {
 			return report, e
 		}
-		if snap.Rubric == nil || !sameRubricDefinition(*snap.Rubric, *doc.Rubric) || !snap.Rubric.UseForGradingKnown || snap.Rubric.UseForGrading {
+		if snap.Rubric == nil || !sameCreatedRubricDefinition(*snap.Rubric, *doc.Rubric, c.RubricID) || !snap.Rubric.UseForGradingKnown || snap.Rubric.UseForGrading {
 			report.Status = "held"
-			report.Message = "live attached rubric differs from requested independent definition; construction held before publication"
+			report.Message = "live attached rubric differs from the requested independent definition; pull the assignment to check its rubric settings before publishing"
 			return report, nil
 		}
 	}
@@ -604,6 +605,19 @@ func sameDate(a, b *string) bool {
 	tb, e2 := time.Parse(time.RFC3339Nano, *b)
 	return e1 == nil && e2 == nil && ta.Truncate(time.Second).Equal(tb.Truncate(time.Second))
 }
+
+var rubricTitleNumberSuffix = regexp.MustCompile(`^ \([1-9][0-9]*\)$`)
+
+func sameCreatedRubricDefinition(actual, requested domain.Rubric, savedID int64) bool {
+	if savedID <= 0 || actual.ID != savedID {
+		return false
+	}
+	if suffix, ok := strings.CutPrefix(actual.Title, requested.Title); ok && rubricTitleNumberSuffix.MatchString(suffix) {
+		actual.Title = requested.Title
+	}
+	return sameRubricDefinition(actual, requested)
+}
+
 func sameRubricDefinition(a, b domain.Rubric) bool {
 	a.ID = 0
 	b.ID = 0
@@ -667,7 +681,7 @@ func rubricCreateFields(r domain.Rubric, assignmentID int64) map[string]any {
 		}
 		criteria[strconv.Itoa(i)] = map[string]any{"points": c.Points, "description": c.Description, "long_description": c.LongDescription, "ratings": ratings, "criterion_use_range": c.UseRange}
 	}
-	return map[string]any{"rubric": map[string]any{"title": r.Title, "free_form_criterion_comments": r.FreeFormCriterionComments, "skip_updating_points_possible": true, "criteria": criteria}, "rubric_association": map[string]any{"association_id": assignmentID, "association_type": "Assignment", "use_for_grading": false, "purpose": "grading"}}
+	return map[string]any{"rubric": map[string]any{"title": r.Title, "free_form_criterion_comments": canvasRubricComments(r.FreeFormCriterionComments), "criteria": criteria}, "skip_updating_points_possible": "true", "rubric_association": map[string]any{"association_id": assignmentID, "association_type": "Assignment", "use_for_grading": false, "purpose": "grading"}}
 }
 
 var errNoCreateFound = fmt.Errorf("no matching recent assignment exists")
@@ -721,15 +735,22 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 		report.Message = "update already completed; pull-item before another edit"
 		return report, nil
 	}
-	if d.UpdateOutcome.Status == "" {
-		var note string
-		if body, note = s.refreshTimetable(ctx, d, body); note != "" {
-			report.Timetable = note
-		}
-	}
 	patch, err := PlanEdit(*d, body)
 	if err != nil {
 		return report, err
+	}
+	if editsRubricComments(*d) {
+		return s.pushRubricComments(ctx, path, d, body, report)
+	}
+	if d.UpdateOutcome.Status == "" && (len(patch) != 1 || patch["post_to_sis"] == nil) {
+		var note string
+		if body, note = s.refreshTimetable(ctx, d, body); note != "" {
+			report.Timetable = note
+			patch, err = PlanEdit(*d, body)
+			if err != nil {
+				return report, err
+			}
+		}
 	}
 	if _, changed := patch["assignment_group_id"]; changed {
 		if err = s.checkAssignmentGroupTarget(ctx, d.CourseID, *d.AssignmentGroupID); err != nil {
@@ -772,6 +793,7 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 		intended.UnlockAt = d.UnlockAt
 		intended.LockAt = d.LockAt
 		intended.Published = d.Published
+		intended.PostToSIS = d.PostToSIS
 		if _, ok := patch["group_category_id"]; ok {
 			intended.GroupCategoryID = d.GroupCategoryID
 		}
@@ -882,6 +904,10 @@ func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, pa
 			if !sameOptionalInt64(a.AssignmentGroupID, d.AssignmentGroupID) {
 				return false
 			}
+		case "post_to_sis":
+			if !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
+				return false
+			}
 		case "due_at":
 			if !sameDate(a.DueAt, d.DueAt) {
 				return false
@@ -908,10 +934,6 @@ func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, pa
 			}
 		case "grade_group_students_individually":
 			if !sameOptionalBool(a.GradeGroupStudentsIndividually, d.GradeGroupStudentsIndividually) {
-				return false
-			}
-		case "post_to_sis":
-			if !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
 				return false
 			}
 		default:

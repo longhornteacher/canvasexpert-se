@@ -141,6 +141,48 @@ func TestAssignmentGroupTargetConflictAndRecoveryComparisons(t *testing.T) {
 	}
 }
 
+func TestAssignmentSyncToSISEdit(t *testing.T) {
+	off, on := false, true
+	live := fixtureAssignment()
+	live.PostToSIS = &off
+	live.Published = true
+	writes := 0
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "PUT" {
+			writes++
+			var payload struct {
+				Assignment map[string]bool `json:"assignment"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Assignment) != 1 || !payload.Assignment["post_to_sis"] {
+				t.Errorf("unexpected Sync to SIS patch: %+v %v", payload, err)
+			}
+			live.PostToSIS = &on
+		}
+		_ = json.NewEncoder(w).Encode(live)
+	})
+	path, err := s.PullItem(context.Background(), "TEST", "10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc domain.AssignmentDocument
+	body, err := workspace.ReadDocument(path, &doc)
+	if err != nil || !sameOptionalBool(doc.PostToSIS, &off) || !sameOptionalBool(doc.Observed.PostToSIS, &off) {
+		t.Fatalf("pull lost Sync to SIS setting: %+v %v", doc, err)
+	}
+	doc.PostToSIS = &on
+	if err = workspace.WriteDocument(path, doc, body); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.Push(context.Background(), path)
+	if err != nil || report.Status != "succeeded" || writes != 1 {
+		t.Fatalf("Sync to SIS edit: %+v writes=%d err=%v", report, writes, err)
+	}
+	updated, err := Snapshot(live, s.Client.Origin())
+	if err != nil || !SameGradingBasis(*doc.Observed, updated) {
+		t.Fatal("Sync to SIS change invalidated the grading basis")
+	}
+}
+
 func TestNewQuizGroupAndDatesPushAndConflict(t *testing.T) {
 	for _, conflict := range []bool{false, true} {
 		t.Run(fmt.Sprintf("conflict=%t", conflict), func(t *testing.T) {

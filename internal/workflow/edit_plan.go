@@ -35,11 +35,12 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 			return nil, fmt.Errorf("a New Quiz can only gain a rubric here (operation: attach-rubric); edit the quiz itself in Canvas")
 		}
 	}
-	if !sameRubric(doc.Rubric, base.Rubric) {
+	rubricCommentsEdit := editsRubricComments(doc)
+	if !sameRubric(doc.Rubric, base.Rubric) && !rubricCommentsEdit {
 		if quiz {
 			return nil, fmt.Errorf(quizEditScope)
 		}
-		return nil, fmt.Errorf("editing an existing rubric's criteria isn't supported yet; keep the pulled rubric")
+		return nil, fmt.Errorf("the supported edit to an attached rubric is free_form_criterion_comments; keep the other rubric fields")
 	}
 	if doc.ModuleID != 0 {
 		return nil, fmt.Errorf("moving an existing assignment between modules isn't supported yet")
@@ -59,6 +60,9 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 	}
 	if doc.AssignmentGroupID != nil && !sameOptionalInt64(doc.AssignmentGroupID, base.AssignmentGroupID) {
 		patch["assignment_group_id"] = *doc.AssignmentGroupID
+	}
+	if doc.PostToSIS != nil && !sameOptionalBool(doc.PostToSIS, base.PostToSIS) {
+		patch["post_to_sis"] = *doc.PostToSIS
 	}
 	if !sameDate(doc.DueAt, base.DueAt) {
 		patch["due_at"] = doc.DueAt
@@ -88,7 +92,22 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 			}
 		}
 	}
+	if rubricCommentsEdit && (quiz || len(patch) > 0 || base.Published || base.Rubric.ID <= 0) {
+		return nil, fmt.Errorf("edit free_form_criterion_comments by itself on a pulled, unpublished assignment with an attached rubric")
+	}
 	return patch, nil
+}
+
+func editsRubricComments(doc domain.AssignmentDocument) bool {
+	if doc.Observed == nil || doc.Observed.Rubric == nil || doc.Rubric == nil {
+		return false
+	}
+	base := *doc.Observed.Rubric
+	if base.FreeFormCriterionComments == doc.Rubric.FreeFormCriterionComments {
+		return false
+	}
+	base.FreeFormCriterionComments = doc.Rubric.FreeFormCriterionComments
+	return sameRubric(&base, doc.Rubric)
 }
 
 // SameGradingBasis compares the fields posting arithmetic or writes depend on:
@@ -163,6 +182,10 @@ func sameEditFields(a, b domain.AssignmentSnapshot, patch map[string]any) bool {
 			if a.Published != b.Published {
 				return false
 			}
+		case "post_to_sis":
+			if !sameOptionalBool(a.PostToSIS, b.PostToSIS) {
+				return false
+			}
 		case "group_category_id":
 			if a.GroupCategoryID != b.GroupCategoryID {
 				return false
@@ -173,10 +196,6 @@ func sameEditFields(a, b domain.AssignmentSnapshot, patch map[string]any) bool {
 			}
 		case "grade_group_students_individually":
 			if !sameOptionalBool(a.GradeGroupStudentsIndividually, b.GradeGroupStudentsIndividually) {
-				return false
-			}
-		case "post_to_sis":
-			if !sameOptionalBool(a.PostToSIS, b.PostToSIS) {
 				return false
 			}
 		}

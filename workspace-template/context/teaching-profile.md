@@ -10,7 +10,7 @@ Grade levels and subjects:
 
 ## Instructional priorities
 
-What students should learn; preferred scaffolds, challenge and lesson structure. Defaults until the teacher says otherwise: 100-point assignments and quizzes; rigor for proficient-to-advanced students at grade level; a Learning Target line and three-step directions; a Green tier (ELPS supports) whenever the course's Green tag has students; Silver, Red and Blue readiness tiers offered; all held to the same standard.
+What students should learn; preferred scaffolds, challenge and lesson structure. Defaults until the teacher says otherwise: 100-point assignments and quizzes; rigor for proficient-to-advanced students at grade level; three-step directions that open with the prompt, then a Learning Target line at the bottom of an assignment; a Green tier (ELPS supports) whenever the course's Green tag has students; Silver, Red and Blue readiness tiers offered; all held to the same standard.
 
 Differentiation tag names (record only if this teacher's tags differ from Green, Silver, Red and Blue):
 

@@ -81,6 +81,7 @@ func Snapshot(a Assignment, origin string) (domain.AssignmentSnapshot, error) {
 	v := domain.AssignmentSnapshot{Instance: origin, CourseID: a.CourseID, AssignmentID: a.ID, Title: a.Name, Points: points, DescriptionHTML: a.Description, SubmissionTypes: a.SubmissionTypes, DueAt: a.DueAt, UnlockAt: a.UnlockAt, LockAt: a.LockAt, Published: a.Published, UpdatedAt: a.UpdatedAt, NewQuiz: a.NewQuiz}
 	v.GradingType = a.GradingType
 	v.AssignmentGroupID = a.AssignmentGroupID
+	v.PostToSIS = a.PostToSIS
 	v.AnonymousGrading = a.Anonymous
 	v.ModeratedGrading = a.Moderated
 	if a.GroupCategoryID != nil {

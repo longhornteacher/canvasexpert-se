@@ -52,11 +52,14 @@ func TestAttachRubricPreservesExistingAssignmentAndCompletedReplay(t *testing.T)
 	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/rubrics") {
 			writes++
-			var fields map[string]map[string]json.RawMessage
+			var fields struct {
+				Skip        string                     `json:"skip_updating_points_possible"`
+				Association map[string]json.RawMessage `json:"rubric_association"`
+			}
 			if e := json.NewDecoder(r.Body).Decode(&fields); e != nil {
 				t.Error(e)
 			}
-			if string(fields["rubric"]["skip_updating_points_possible"]) != "true" || string(fields["rubric_association"]["use_for_grading"]) != "false" || string(fields["rubric_association"]["association_id"]) != "10" {
+			if fields.Skip != "true" || string(fields.Association["use_for_grading"]) != "false" || string(fields.Association["association_id"]) != "10" {
 				t.Error("unsafe rubric association fields")
 			}
 			installFixtureRubric(&live)

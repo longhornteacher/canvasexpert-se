@@ -521,9 +521,12 @@ func TestCreateRequiredRubricFailureResumesSameAssignmentAndMovesRecord(t *testi
 		}
 		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/rubrics") {
 			rubricCalls++
-			var req map[string]map[string]json.RawMessage
+			var req struct {
+				Skip        string                     `json:"skip_updating_points_possible"`
+				Association map[string]json.RawMessage `json:"rubric_association"`
+			}
 			_ = json.NewDecoder(r.Body).Decode(&req)
-			if string(req["rubric_association"]["use_for_grading"]) != "false" || string(req["rubric"]["skip_updating_points_possible"]) != "true" {
+			if string(req.Association["use_for_grading"]) != "false" || req.Skip != "true" {
 				t.Error("rubric scales or coupling are unsafe")
 			}
 			if rubricCalls == 1 {

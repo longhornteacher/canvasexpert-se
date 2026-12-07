@@ -61,6 +61,8 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   inbox-read CONVERSATION [--mark-read] Read one thread; does not mark it read by default
   inbox-reply CONVERSATION BODY --after-message MESSAGE_REF
                                 Reply in an existing thread after the teacher's go-ahead
+  inbox-send COURSE SUBJECT BODY STUDENT_REF_OR_ALIAS...
+                                Start a new private conversation with each named student
   inbox-set-state CONVERSATION... --state read|unread|archived|inbox
                                 Set selected conversation state after the teacher's go-ahead
   groups COURSE [--set ID] [--members GROUP_ID] [--groups] [--group ID]
@@ -554,7 +556,7 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		return 0
 	}
-	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-set-state": true, "groups": true, "pull-group-set": true, "pull-group-memberships": true, "push": true, "pull-page": true, "pull-quiz": true, "rubrics": true, "pull-rubric": true, "pull-discussion": true, "page-history": true, "upload-file": true, "pull-item": true, "pull-assignment-dates": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "work-habits": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "fudge-points": true, "stad": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "assign-modules": true, "audience-report": true, "set-file-access": true, "replace-text": true}
+	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull-group-set": true, "pull-group-memberships": true, "push": true, "pull-page": true, "pull-quiz": true, "rubrics": true, "pull-rubric": true, "pull-discussion": true, "page-history": true, "upload-file": true, "pull-item": true, "pull-assignment-dates": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "work-habits": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "fudge-points": true, "stad": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "assign-modules": true, "audience-report": true, "set-file-access": true, "replace-text": true}
 	if !known[cmd] {
 		return fail(inputError(fmt.Errorf("unknown command %q; run cse help", cmd)), progress)
 	}

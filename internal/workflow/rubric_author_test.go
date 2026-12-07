@@ -21,7 +21,7 @@ func TestRubricCreatePreservesDeclaredMaximumThroughCanvasRatings(t *testing.T) 
 		{"complete-explicit-scale", "4.5", []domain.Rating{{ID: "full", Points: domain.MustDecimal("4.5"), Description: "Teacher's full level"}, {ID: "empty", Points: domain.MustDecimal("0"), Description: "Teacher's empty level"}}, []domain.Rating{{Points: domain.MustDecimal("4.5"), Description: "Teacher's full level"}, {Points: domain.MustDecimal("0"), Description: "Teacher's empty level"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			requested := domain.Rubric{Title: "Evidence", Criteria: []domain.Criterion{{ID: "draft", Description: "Evidence", LongDescription: "Teacher's criterion", Points: domain.MustDecimal(tc.maximum), Ratings: tc.ratings}}}
+			requested := domain.Rubric{Title: "Evidence", FreeFormCriterionComments: true, Criteria: []domain.Criterion{{ID: "draft", Description: "Evidence", LongDescription: "Teacher's criterion", Points: domain.MustDecimal(tc.maximum), Ratings: tc.ratings}}}
 			before := append([]domain.Rating(nil), requested.Criteria[0].Ratings...)
 			encoded, e := json.Marshal(rubricCreateFields(requested, 10))
 			if e != nil {
@@ -29,6 +29,7 @@ func TestRubricCreatePreservesDeclaredMaximumThroughCanvasRatings(t *testing.T) 
 			}
 			var wire struct {
 				Rubric struct {
+					FreeForm string `json:"free_form_criterion_comments"`
 					Criteria map[string]struct {
 						Points  domain.Decimal           `json:"points"`
 						Ratings map[string]domain.Rating `json:"ratings"`
@@ -37,6 +38,9 @@ func TestRubricCreatePreservesDeclaredMaximumThroughCanvasRatings(t *testing.T) 
 			}
 			if e = json.Unmarshal(encoded, &wire); e != nil {
 				t.Fatal(e)
+			}
+			if wire.Rubric.FreeForm != "1" {
+				t.Fatalf("Canvas requires a string 1 to enable free-form comments: %s", encoded)
 			}
 			criterion := wire.Rubric.Criteria["0"]
 			if criterion.Points.Cmp(requested.Criteria[0].Points) != 0 || len(criterion.Ratings) != len(tc.want) {
@@ -69,6 +73,16 @@ func TestRubricCreatePreservesDeclaredMaximumThroughCanvasRatings(t *testing.T) 
 			if !reflect.DeepEqual(before, requested.Criteria[0].Ratings) {
 				t.Fatal("authoring mutated the teacher's draft ratings")
 			}
+			actual.ID, actual.Title = 20, requested.Title+" (2)"
+			if !sameCreatedRubricDefinition(actual, requested, 20) || sameCreatedRubricDefinition(actual, requested, 21) {
+				t.Fatal("Canvas number suffix should be permitted only for the recorded rubric ID")
+			}
+			actual.Title = requested.Title
+			actual.FreeFormCriterionComments = false
+			if sameCreatedRubricDefinition(actual, requested, 20) {
+				t.Fatal("rubric verification ignored a mismatched comment setting")
+			}
+			actual.FreeFormCriterionComments = true
 			actual.Criteria[0].Ratings = actual.Criteria[0].Ratings[:len(actual.Criteria[0].Ratings)-1]
 			if sameRubricDefinition(actual, requested) {
 				t.Fatal("missing live rating was hidden by intended-definition normalization")

@@ -178,6 +178,7 @@ type AssignmentSnapshot struct {
 	DescriptionHTML                string                  `yaml:"description_html"`
 	SubmissionTypes                []string                `yaml:"submission_types"`
 	AssignmentGroupID              *int64                  `yaml:"assignment_group_id,omitempty"`
+	PostToSIS                      *bool                   `yaml:"post_to_sis,omitempty"`
 	DueAt                          *string                 `yaml:"due_at,omitempty"`
 	UnlockAt                       *string                 `yaml:"unlock_at,omitempty"`
 	LockAt                         *string                 `yaml:"lock_at,omitempty"`
@@ -193,7 +194,6 @@ type AssignmentSnapshot struct {
 	HasSubAssignments              *bool                   `yaml:"has_sub_assignments,omitempty"`
 	Checkpoints                    *[]AssignmentCheckpoint `yaml:"checkpoints,omitempty"`
 	NewQuiz                        bool                    `yaml:"new_quiz,omitempty"`
-	PostToSIS                      *bool                   `yaml:"post_to_sis,omitempty"`
 }
 
 // AssignmentCheckpoint is the assignment-linked discussion checkpoint metadata
@@ -289,6 +289,7 @@ type AssignmentDocument struct {
 	Points                         Decimal                 `yaml:"points"`
 	SubmissionTypes                []string                `yaml:"submission_types"`
 	AssignmentGroupID              *int64                  `yaml:"assignment_group_id,omitempty"`
+	PostToSIS                      *bool                   `yaml:"post_to_sis,omitempty"`
 	DueAt                          *string                 `yaml:"due_at,omitempty"`
 	UnlockAt                       *string                 `yaml:"unlock_at,omitempty"`
 	LockAt                         *string                 `yaml:"lock_at,omitempty"`
@@ -298,7 +299,6 @@ type AssignmentDocument struct {
 	GroupCategoryID                int64                   `yaml:"group_category_id,omitempty"`
 	GradeGroupStudentsIndividually *bool                   `yaml:"grade_group_students_individually,omitempty"`
 	OnlyVisibleToOverrides         *bool                   `yaml:"only_visible_to_overrides,omitempty"`
-	PostToSIS                      *bool                   `yaml:"post_to_sis,omitempty"`
 	Overrides                      []AssignmentOverrideRow `yaml:"overrides,omitempty"`
 	Rubric                         *Rubric                 `yaml:"rubric,omitempty"`
 	Tiers                          []Tier                  `yaml:"tiers,omitempty"` // create-time differentiated hub
