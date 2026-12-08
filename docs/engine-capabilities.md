@@ -137,8 +137,6 @@ Configured UserSync is the shared authority for reusable teacher setup, includin
 
 Dev adds Google Antigravity as a client (`~/.gemini/config/mcp_config.json`, JSON merge with backup, same-UserInstall no-op and explicit replacement) and makes `cse install` connect every detected app by default (`--client auto|all|work|cowork|antigravity`); the WebUI Connect page shows what was found and connects all by default. Fixture tests cover merge, backup, replacement, malformed files and detection. On 2026-12-07 the Windows Antigravity App (2.38.0) loaded a temporary registration in that format after restart and showed 71 tools enabled from a Dev Engine in a synthetic UserInstall. The original configuration was restored. In-chat tool calls, Antigravity IDE/CLI, and Canvas Live were outside this check.
 
-On 2026-12-07, the native Gemini for Windows app (1.24.1) showed an HTTPS MCP URL form in both Connectors and Developer Mode on a personal account. Google's [custom Connected Apps help](https://support.google.com/gemini/answer/17209137) still lists web and mobile. The Windows UI was inspected only. Connecting an endpoint and calling tools from Windows remain unverified. The current CE-SE server uses local stdio, so this route would require a remote Streamable HTTP MCP bridge.
-
 The shipped template adds `workspace-template/TEACHER.md` (classroom standards and teacher/developer routing); whether agents follow it reliably is unobserved.
 
 ## First-install repairs (2026-10-13, local tests only)

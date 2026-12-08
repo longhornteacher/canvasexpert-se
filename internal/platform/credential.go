@@ -12,7 +12,6 @@ import (
 
 const credentialTarget = "CanvasExpert-SE/Canvas/v1"
 const teammateTargetPrefix = credentialTarget + "/teammate/"
-const mcpHTTPTokenTarget = "CanvasExpert-SE/MCP-HTTP/v1"
 
 // ErrNoCredential reports that this machine has no saved Canvas credential.
 var ErrNoCredential = errors.New("no SE credential is saved on this machine")

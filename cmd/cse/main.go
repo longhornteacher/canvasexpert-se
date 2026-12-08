@@ -337,21 +337,8 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		return 0
 	}
 	if cmd == "mcp" {
-		fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
-		fs.SetOutput(io.Discard)
-		httpMode := fs.Bool("http", false, "serve MCP over loopback Streamable HTTP with OAuth 2.1")
-		listenAddr := fs.String("listen", "127.0.0.1:8787", "loopback listen address for --http")
-		publicURL := fs.String("public-url", "", "optional public https:// origin for --http OAuth metadata")
-		clientID := fs.String("client-id", "", "optional pre-registered OAuth client ID for --http")
-		clientSecret := fs.String("client-secret", "", "optional pre-registered OAuth client secret for --http")
-		tokenPath := fs.Bool("token-path", false, "mount MCP at /mcp/<saved-secret> without OAuth redirect")
-		rotateToken := fs.Bool("rotate-token", false, "with --token-path, generate and save a new secret path token")
-		showURL := fs.Bool("show-url", false, "with --token-path, print the secret endpoint path on startup")
-		if err := fs.Parse(args); err != nil {
-			return fail(inputError(fmt.Errorf("mcp: %w", err)), progress)
-		}
-		if fs.NArg() != 0 {
-			return fail(inputError(fmt.Errorf("mcp takes no positional arguments")), progress)
+		if len(args) != 0 {
+			return fail(inputError(fmt.Errorf("mcp takes no arguments")), progress)
 		}
 		root, e := runtimeRoot(*rootOpt)
 		if e != nil {
@@ -359,18 +346,6 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		mcpserver.Version, mcpserver.Revision, mcpserver.BuiltAt = version, revision, builtAt
 		mcpserver.BuildKind = buildKind
-		if *httpMode {
-			return fail(mcpserver.RunHTTP(ctx, root, mcpserver.HTTPOptions{
-				ListenAddr:   *listenAddr,
-				PublicURL:    *publicURL,
-				ClientID:     *clientID,
-				ClientSecret: *clientSecret,
-				TokenPath:    *tokenPath,
-				RotateToken:  *rotateToken,
-				ShowURL:      *showURL,
-				Log:          progress,
-			}), progress)
-		}
 		return fail(mcpserver.Run(ctx, root), progress)
 	}
 	if cmd == "version" {
