@@ -60,8 +60,12 @@ func TestStudentAnalysisLifecycleDiagnostics(t *testing.T) {
 			})
 			origin = server.URL
 			rows, err := readStudentAnalysis(context.Background(), s.Client, 1, 10)
+			wantPolls := 1
+			if tc.reason == "completed_without_results_url" {
+				wantPolls = 3 // looked again twice before failing
+			}
 			var diag *quizReportError
-			if !errors.As(err, &diag) || rows != nil || diag.Reason != tc.reason || diag.Phase != tc.phase || diag.Polls != 1 || diag.Elapsed < 0 || diag.HTTPStatus != tc.httpStatus || !diag.ProgressURL {
+			if !errors.As(err, &diag) || rows != nil || diag.Reason != tc.reason || diag.Phase != tc.phase || diag.Polls != wantPolls || diag.Elapsed < 0 || diag.HTTPStatus != tc.httpStatus || !diag.ProgressURL {
 				t.Fatalf("incorrect lifecycle facts: rows=%+v diagnostic=%+v error=%v", rows, diag, err)
 			}
 			if strings.Contains(err.Error(), "SECRET") || strings.Contains(err.Error(), origin) || strings.Contains(err.Error(), "/reports/7") {
@@ -103,7 +107,7 @@ func TestStudentAnalysisPollResetsFieldsAndAcceptsUnknownPendingState(t *testing
 			})
 			origin = server.URL
 			rows, err := readStudentAnalysis(context.Background(), s.Client, 1, 10)
-			if polls != 2 {
+			if polls < 2 {
 				t.Fatalf("unknown nonterminal state was not polled: %d %v", polls, err)
 			}
 			if missingURL {

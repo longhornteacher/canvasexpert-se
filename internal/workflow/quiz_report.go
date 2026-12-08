@@ -67,6 +67,7 @@ func readStudentAnalysis(ctx context.Context, c *canvas.Client, courseID, assign
 	d.Phase = "poll"
 	deadline := start.Add(quizReportTimeout)
 	var resultsURL string
+	noURL := 0
 	for {
 		// A field absent from a later response must not retain its old value.
 		var progress quizReportProgress
@@ -85,12 +86,17 @@ func readStudentAnalysis(ctx context.Context, c *canvas.Client, courseID, assign
 				return fail("malformed_progress", nil)
 			}
 		}
-		if d.State == "completed" {
-			if !d.ResultsURL {
-				return fail("completed_without_results_url", nil)
-			}
+		if d.State == "completed" && d.ResultsURL {
 			resultsURL = progress.Results.URL
 			break
+		}
+		if d.State == "completed" {
+			// Canvas sometimes reports completed a moment before the results
+			// link appears; look again a couple of times before failing.
+			noURL++
+			if noURL > 2 {
+				return fail("completed_without_results_url", nil)
+			}
 		}
 		if d.State == "failed" || d.State == "error" {
 			return fail("terminal_failure", nil)

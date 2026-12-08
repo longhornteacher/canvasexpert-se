@@ -33,7 +33,18 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	}
 	items := render.QuizItems(*doc.Basis(), v.Interpretation, c.Components, parts)
 	want, comments := map[string]string{}, map[string]string{}
+	// blank holds the items of parts the student left blank (evidence missing):
+	// a blank essay has no row in the quiz result, so it is scored 0 by
+	// Canvas and skipped here instead of holding the student.
+	blank := map[string]bool{}
+	evidence := map[string]string{}
+	for _, cs := range c.Components {
+		evidence[cs.Key] = cs.Evidence
+	}
 	for _, ic := range v.Interpretation.Components {
+		if ic.ItemID == "" && evidence[ic.Key] == "missing" {
+			continue
+		}
 		entry := ""
 		for _, item := range source.writtenItems {
 			if ic.ItemID == item.ItemID || ic.ItemID == item.EntryID {
@@ -48,11 +59,13 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 			return save()
 		}
 		want[entry] = items[ic.Key].Points.String()
+		if evidence[ic.Key] == "missing" {
+			blank[entry] = true
+		}
 		if text := workspace.ReplaceStudentName(items[ic.Key].Comment, source.student); text != "" {
 			comments[entry] = commentHTML(text)
 		}
 	}
-	summary := itemScoreSummary(want)
 
 	ps, qs := newQuizSessionIDs(live)
 	if ps == "" {
@@ -70,6 +83,20 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	if err != nil {
 		holdOutcome(o, "could not read the current quiz result: "+err.Error())
 		return save()
+	}
+	// Blank items the result does not carry are skipped; the rest are written.
+	var skipped []string
+	for entry := range want {
+		if _, ok := g.Item(entry); !ok && blank[entry] {
+			delete(want, entry)
+			delete(comments, entry)
+			skipped = append(skipped, entry)
+		}
+	}
+	sort.Strings(skipped)
+	summary := itemScoreSummary(want)
+	if len(skipped) > 0 {
+		summary += "; blank, not in the quiz result (0): item " + strings.Join(skipped, ", item ")
 	}
 	var floor *quizFloorPlan
 	if c.HonestEffort {
@@ -97,6 +124,9 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	}
 	if landed && (floor == nil || !floor.writable || floor.change.Sign() == 0) {
 		*o = domain.ActionOutcome{Status: "preserved", PostedText: summary, Message: "the quiz result already shows these item points and comments" + floor.note()}
+		if len(want) == 0 {
+			o.Message = "no item points to write" + floor.note()
+		}
 		c.QuizScore = quizTotal(g)
 		return save()
 	}

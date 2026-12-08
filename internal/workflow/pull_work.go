@@ -69,6 +69,11 @@ type PullAssignmentSummary struct {
 	Handled                  int
 	ScoringLocked            int
 	UnavailableAttachments   int
+	// BlankWritten lists written quiz items left blank, e.g. "Q12 (id 5): 9 of
+	// 11 blank", so the teacher can decide before scoring or posting.
+	BlankWritten []string `json:",omitempty"`
+	blankCounts  map[string]int
+	blankTotal   int
 	Packets                  []string
 	SkipReason               string
 	AssignmentGroupName      string
@@ -662,6 +667,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 							continue
 						}
 						doc.Current.WrittenResponses = row.Responses
+						summary.noteBlankWritten(packet.WrittenItems, row.Responses)
 						doc.Current.AutoScored, doc.Current.AutoScoredNote = row.AutoScored, row.AutoScoredNote
 						doc.Current.WrittenFiles, doc.ObservedQuizResult = nqReads[i].files, nqReads[i].version
 					}
@@ -1244,4 +1250,36 @@ func fetchSubmissions(ctx context.Context, client *canvas.Client, courseID, assi
 	}
 	wg.Wait()
 	return out, first
+}
+
+// noteBlankWritten counts, per written item, the students whose response is
+// absent or empty, and refreshes the BlankWritten lines.
+func (sum *PullAssignmentSummary) noteBlankWritten(items []domain.WrittenItem, responses []domain.WrittenResponse) {
+	if len(items) == 0 {
+		return
+	}
+	if sum.blankCounts == nil {
+		sum.blankCounts = map[string]int{}
+	}
+	sum.blankTotal++
+	for _, item := range items {
+		if strings.Contains(strings.ToLower(item.Type), "file") {
+			continue
+		}
+		blank := true
+		for _, r := range responses {
+			if (r.ItemID == item.ItemID || r.ItemID == item.EntryID) && (strings.TrimSpace(r.Text) != "" || strings.TrimSpace(render.HTMLText(r.HTML)) != "") {
+				blank = false
+			}
+		}
+		if blank {
+			sum.blankCounts[item.ItemID]++
+		}
+	}
+	sum.BlankWritten = nil
+	for i, item := range items {
+		if n := sum.blankCounts[item.ItemID]; n > 0 {
+			sum.BlankWritten = append(sum.BlankWritten, fmt.Sprintf("written item %d (id %s): %d of %d blank", i+1, item.ItemID, n, sum.blankTotal))
+		}
+	}
 }

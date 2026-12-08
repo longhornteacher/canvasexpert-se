@@ -474,7 +474,7 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 				}
 				for _, ic := range v.Interpretation.Components {
 					if ic.ItemID == "" {
-						return fail(fmt.Errorf("item_scores needs an item_id on every part; part %q has none", ic.Key))
+						return fail(fmt.Errorf("item_scores needs an item_id on every part unless its evidence is missing; part %q has none", ic.Key))
 					}
 				}
 				if e := validateOutcome(c.ItemScoresOutcome); e != nil {

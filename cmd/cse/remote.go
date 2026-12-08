@@ -24,7 +24,7 @@ import (
 )
 
 func runRemote(ctx context.Context, root, cmd string, args []string, out, progress io.Writer) int {
-	arities := map[string][2]int{"courses": {0, 2}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "pull-group-set": {2, 2}, "pull-group-memberships": {2, 2}, "push": {1, 1}, "pull-page": {2, 4}, "pull-quiz": {2, 2}, "rubrics": {1, 2}, "pull-rubric": {2, 2}, "page-history": {2, 6}, "pull-discussion": {2, 4}, "upload-file": {3, 12}, "pull-item": {2, 2}, "pull-assignment-dates": {2, 2}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "fudge-points": {3, 200}, "parent-report": {1, 200}, "work-habits": {1, 200}, "stad": {2, 8}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "assign-modules": {1, 24}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	arities := map[string][2]int{"courses": {0, 2}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "pull-group-set": {2, 2}, "pull-group-memberships": {2, 2}, "push": {1, 1}, "pull-page": {2, 4}, "pull-quiz": {2, 2}, "rubrics": {1, 2}, "pull-rubric": {2, 2}, "page-history": {2, 6}, "pull-discussion": {2, 4}, "upload-file": {3, 12}, "pull-item": {2, 2}, "pull-assignment-dates": {2, 2}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "fudge-points": {3, 200}, "item-score": {3, 200}, "parent-report": {1, 200}, "work-habits": {1, 200}, "stad": {2, 8}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "assign-modules": {1, 24}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -1117,6 +1117,44 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			targets = append(targets, workflow.FudgeTarget{Student: ref, Points: points})
 		}
 		report, e := service.SetFudgePoints(ctx, args[0], id, targets, preview)
+		if e != nil {
+			return fail(workflowError(e), progress)
+		}
+		fmt.Fprintln(out, mustJSON(report))
+		if report.Counts["held"] > 0 || report.Counts["uncertain"] > 0 {
+			return 3
+		}
+	case "item-score":
+		id, convErr := strconv.ParseInt(args[1], 10, 64)
+		usage := fmt.Errorf("usage: item-score COURSE ASSIGNMENT_ID REF:ITEM_ID=POINTS [--comment TEXT] ... [--preview]")
+		if convErr != nil || id <= 0 {
+			return fail(inputError(usage), progress)
+		}
+		preview := false
+		var targets []workflow.ItemScoreTarget
+		for i := 2; i < len(args); i++ {
+			arg := args[i]
+			if arg == "--preview" {
+				preview = true
+				continue
+			}
+			if arg == "--comment" {
+				if i+1 >= len(args) || len(targets) == 0 {
+					return fail(inputError(usage), progress)
+				}
+				i++
+				targets[len(targets)-1].Comment = args[i]
+				continue
+			}
+			left, value, ok := strings.Cut(arg, "=")
+			ref, item, ok2 := strings.Cut(left, ":")
+			points, e := domain.ParseDecimal(strings.TrimSpace(value))
+			if !ok || !ok2 || strings.TrimSpace(ref) == "" || strings.TrimSpace(item) == "" || e != nil {
+				return fail(inputError(usage), progress)
+			}
+			targets = append(targets, workflow.ItemScoreTarget{Student: ref, ItemID: item, Points: points})
+		}
+		report, e := service.SetItemScores(ctx, args[0], id, targets, preview)
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
