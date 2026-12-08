@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.2 (2026-12-08)
+
 - New Quiz item scores no longer hold a whole student for a blank written item: a part marked `evidence: missing` may omit `item_id`, and a blank item absent from the quiz result is skipped (Canvas already counts it 0) while the other items, comments and the honest-effort floor are still written. If every part is blank the floor is still written.
 - Pull reports `BlankWritten` (e.g. "9 of 11 blank") per written item, so blanks show before scoring.
 - New `set_item_score` tool (`item-score` command): manual SpeedGrader-style points and comment for named items, with preview. Local tests only; not yet checked in Canvas Live.
