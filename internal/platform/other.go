@@ -25,6 +25,11 @@ func SaveTeammateCredential(int64, Credential) error {
 func DeleteTeammateCredential(int64) error {
 	return errors.New("SE credential storage requires Windows")
 }
+func LoadMCPHTTPToken() (string, error) {
+	return "", errors.New("SE credential storage requires Windows")
+}
+func SaveMCPHTTPToken(string) error { return errors.New("SE credential storage requires Windows") }
+func DeleteMCPHTTPToken() error     { return errors.New("SE credential storage requires Windows") }
 func CredentialSelfTest() error { return errors.New("SE credential self-test requires Windows") }
 func OpenBrowser(string) error {
 	return errors.New("SE default-browser launch requires Windows; open the displayed local URL")

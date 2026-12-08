@@ -134,6 +134,23 @@ func DeleteTeammateCredential(id int64) error {
 // DeleteCredential forgets this machine's saved Canvas token; absent is fine.
 func DeleteCredential() error { return deleteAt(credentialTarget) }
 
+// LoadMCPHTTPToken loads the per-machine secret path token for `cse mcp --http --token-path`.
+func LoadMCPHTTPToken() (string, error) {
+	c, err := loadAt(mcpHTTPTokenTarget)
+	if err != nil {
+		return "", err
+	}
+	return c.Token, nil
+}
+
+// SaveMCPHTTPToken persists the per-machine secret path token for `cse mcp --http --token-path`.
+func SaveMCPHTTPToken(token string) error {
+	return saveAt(mcpHTTPTokenTarget, Credential{Origin: "mcp-http", Token: token})
+}
+
+// DeleteMCPHTTPToken removes the saved MCP HTTP secret path token; absent is fine.
+func DeleteMCPHTTPToken() error { return deleteAt(mcpHTTPTokenTarget) }
+
 // CredentialSelfTest only touches a randomly named dummy SE credential.
 // It never reads, overwrites, or deletes the configured teacher credential.
 func CredentialSelfTest() (result error) {
