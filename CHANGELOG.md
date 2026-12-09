@@ -4,6 +4,10 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.6 (2026-12-09)
+
+- ZIP updates on a computer with shared teacher rules (UserSync) leave the local `AGENTS.md` and `CLAUDE.md` pointers in place: the update steps in `playbooks/install.md` no longer copy over them or merge them into the new guides. Playbook wording only.
+
 ## 2.7.5 (2026-12-09)
 
 - New Quiz item scores for a question edited after some students submitted now go to the item holding the student's answer even when the quiz result also carries a row for the edited question, and that unanswered row is scored 0, so the attempt can leave Needs Grading after its score is posted. A pull that cannot match a student's quiz-report attempt to the Canvas submission now names the student and both attempt numbers. Local tests only; no Canvas Live check yet.

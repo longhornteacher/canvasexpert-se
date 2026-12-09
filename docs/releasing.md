@@ -1,8 +1,10 @@
 # Versions and releases
 
-The current version is **2.7.5**, cut from `dev` on 2026-12-09: New Quiz item scores for a question edited after some students submitted go to the item holding the answer even when the result also has a row for the edited question, and that unanswered row is scored 0 so the attempt can leave Needs Grading; an unmatched quiz-report attempt is reported with the student and both attempt numbers. Local tests only; no Canvas Live check yet.
+The current version is **2.7.6**, cut from `dev` on 2026-12-09: ZIP updates with shared teacher rules (UserSync) keep the local `AGENTS.md`/`CLAUDE.md` pointers; `playbooks/install.md` no longer copies over them or merges them into the new guides. Playbook wording only.
 
-The previous version was **2.7.4**, cut from `dev` on 2026-12-09: a New Quiz written item edited after some students submitted pulls and scores correctly for those earlier attempts (their answer is paired with the current item, and item scores are written to the earlier item). Local tests, plus a live pull and item-score write on a real quiz with nine earlier attempts.
+The previous version was **2.7.5**, cut from `dev` on 2026-12-09: New Quiz item scores for a question edited after some students submitted go to the item holding the answer even when the result also has a row for the edited question, and that unanswered row is scored 0 so the attempt can leave Needs Grading; an unmatched quiz-report attempt is reported with the student and both attempt numbers. Local tests only; no Canvas Live check yet.
+
+Before it was **2.7.4**, cut from `dev` on 2026-12-09: a New Quiz written item edited after some students submitted pulls and scores correctly for those earlier attempts (their answer is paired with the current item, and item scores are written to the earlier item). Local tests, plus a live pull and item-score write on a real quiz with nine earlier attempts.
 
 Before it was **2.7.3**, cut from `dev` on 2026-12-09: the pull-work report and scoring-session report show blank written-item counts. Local tests only.
 
