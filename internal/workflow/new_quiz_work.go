@@ -128,12 +128,11 @@ func newQuizResponses(ctx context.Context, c *canvas.Client, courseID, assignmen
 					if len(response.Answer) > 0 && string(response.Answer) != "null" {
 						_ = json.Unmarshal(response.Answer, &answer)
 					}
-					orphans = append(orphans, orphan{id, answer})
+					if strings.TrimSpace(render.HTMLText(answer)) != "" {
+						orphans = append(orphans, orphan{id, answer})
+					}
 				}
 				continue
-			}
-			if strings.ToLower(item.Type) == "essay" {
-				covered[item.ID.String()] = true
 			}
 			if !ok || (strings.ToLower(item.Type) != "essay" && strings.ToLower(item.Type) != "file-upload" && strings.ToLower(item.Type) != "file_upload") {
 				continue
@@ -148,12 +147,16 @@ func newQuizResponses(ctx context.Context, c *canvas.Client, courseID, assignmen
 				}
 				continue
 			}
+			if strings.TrimSpace(render.HTMLText(answer)) != "" {
+				covered[item.ID.String()] = true
+			}
 			entry.Responses = append(entry.Responses, domain.WrittenResponse{ItemID: id, Prompt: render.HTMLText(item.Body), Type: "essay", HTML: answer, Text: render.HTMLText(answer)})
 		}
 		// A question edited after this attempt was submitted leaves the
-		// attempt's answer under the earlier item ID. When the answers under
-		// unknown IDs and the current essay items without an answer are the
-		// same in number, they pair in quiz order.
+		// attempt's answer under the earlier item ID, while the report may still
+		// carry an empty row for the current item. When the answers under unknown
+		// IDs and the current essay items without an answer are the same in
+		// number, they pair in quiz order and replace those empty rows.
 		var open []writtenQuizItem
 		for _, item := range items {
 			if strings.ToLower(item.Entry.Type) == "essay" && !covered[item.ID.String()] {
@@ -163,6 +166,13 @@ func newQuizResponses(ctx context.Context, c *canvas.Client, courseID, assignmen
 		if len(orphans) > 0 && len(orphans) == len(open) {
 			for i, o := range orphans {
 				item := open[i]
+				kept := entry.Responses[:0]
+				for _, old := range entry.Responses {
+					if old.ItemID != item.ID.String() && old.ItemID != item.Entry.ID.String() {
+						kept = append(kept, old)
+					}
+				}
+				entry.Responses = kept
 				entry.Responses = append(entry.Responses, domain.WrittenResponse{ItemID: item.ID.String(), QuizItemID: o.id, Prompt: render.HTMLText(item.Entry.Body), Type: "essay", HTML: o.answer, Text: render.HTMLText(o.answer)})
 			}
 		}
