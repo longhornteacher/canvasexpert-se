@@ -85,13 +85,14 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		return save()
 	}
 	// A question edited after this attempt was submitted keeps the attempt's
-	// earlier item ID in its result; the pull recorded it on the response.
+	// answer under its earlier item ID; the pull recorded it on the response.
+	// The points go to that item. When the result also carries an ungraded
+	// row for the current item (no answer), that row is scored 0, or New
+	// Quizzes keeps the attempt in Needs Grading.
+	var emptied []string
 	for entry := range want {
-		if _, ok := g.Item(entry); ok {
-			continue
-		}
 		actual := earlierItemID(source.writtenItems, source.work.Current.WrittenResponses, entry)
-		if _, ok := g.Item(actual); actual == "" || !ok {
+		if _, ok := g.Item(actual); actual == "" || actual == entry || !ok {
 			continue
 		}
 		if _, dup := want[actual]; dup {
@@ -101,6 +102,13 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		delete(want, entry)
 		delete(comments, entry)
 		delete(blank, entry)
+		if current, ok := g.Item(entry); ok && (current.GradeStatus != "graded" || !sameNumber(current.Score, "0")) {
+			emptied = append(emptied, entry)
+		}
+	}
+	for _, entry := range emptied {
+		current, _ := g.Item(entry)
+		want[entry], comments[entry] = "0", current.Comment
 	}
 	// Blank items the result does not carry are skipped; the rest are written.
 	var skipped []string

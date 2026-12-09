@@ -38,7 +38,7 @@ func (t anyHostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // rubric, so 12 item points.
 func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closing string, liveGradedAt ...string) (s *Service, resultsPath string, posts, comments *int, body *map[string]any, commentText *string) {
 	t.Helper()
-	t.Cleanup(func() { fixtureHonest, fixtureEarlierItem = false, false })
+	t.Cleanup(func() { fixtureHonest, fixtureEarlierItem, fixtureEmptyCurrentRow = false, false, false })
 	posts, comments, body, commentText = new(int), new(int), new(map[string]any), new(string)
 	assignment := fixtureAssignment()
 	assignment.NewQuiz = true
@@ -87,7 +87,11 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 			if landed {
 				score, status, grader = "12.0", "graded", `,"grader_feedback":{"content":"<p>12/15<br>Clear claim. Next, add a second example.</p>"}`
 			}
-			io.WriteString(w, `[{"item_id":"`+resultItem+`","attempt":2,"score":`+score+`,"points_possible":15.0,"position":1,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}`+grader+`},"scored_data":{"grade_status":"`+status+`","value":"<p>Current response.</p>"}}]`)
+			extra := ""
+			if fixtureEmptyCurrentRow {
+				extra = `,{"item_id":"8001","attempt":2,"score":null,"points_possible":15.0,"position":2,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}},"scored_data":{"grade_status":"ungraded","value":""}}`
+			}
+			io.WriteString(w, `[{"item_id":"`+resultItem+`","attempt":2,"score":`+score+`,"points_possible":15.0,"position":1,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}`+grader+`},"scored_data":{"grade_status":"`+status+`","value":"<p>Current response.</p>"}}`+extra+`]`)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/quiz_sessions/qs1/results":
 			*posts++
 			_ = json.NewDecoder(r.Body).Decode(body)
@@ -437,6 +441,10 @@ func TestPriorFloorRaiseReadsTheEnginesLatestScoreComment(t *testing.T) {
 // (7001) for the written item whose current entry is 8001.
 var fixtureEarlierItem bool
 
+// fixtureEmptyCurrentRow adds an ungraded, unanswered row for the current
+// entry 8001 next to the earlier item, as Canvas keeps for an edited question.
+var fixtureEmptyCurrentRow bool
+
 func TestItemScoresWriteToTheItemAnEditedQuestionLeftInTheAttempt(t *testing.T) {
 	fixtureEarlierItem = true
 	s, path, posts, _, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
@@ -450,5 +458,25 @@ func TestItemScoresWriteToTheItemAnEditedQuestionLeftInTheAttempt(t *testing.T) 
 	row := (*body)["results"].([]any)[0].(map[string]any)
 	if row["itemId"] != "7001" || row["score"] != float64(12) || row["scoredData"].(map[string]any)["gradeStatus"] != "graded" {
 		t.Fatalf("score should land on the attempt's earlier item: %#v", *body)
+	}
+}
+
+func TestItemScoresGradeTheEarlierItemAndZeroTheEmptyCurrentRow(t *testing.T) {
+	fixtureEarlierItem, fixtureEmptyCurrentRow = true, true
+	s, path, posts, _, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
+	report, err := s.Post(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *posts != 1 || report.Students[0].Status != "completed" {
+		t.Fatalf("posts=%d report=%#v", *posts, report.Students)
+	}
+	rows := (*body)["results"].([]any)
+	answered, empty := rows[0].(map[string]any), rows[1].(map[string]any)
+	if answered["itemId"] != "7001" || answered["score"] != float64(12) || answered["scoredData"].(map[string]any)["gradeStatus"] != "graded" {
+		t.Fatalf("points should land on the answered earlier item: %#v", answered)
+	}
+	if empty["itemId"] != "8001" || empty["score"] != float64(0) || empty["scoredData"].(map[string]any)["gradeStatus"] != "graded" {
+		t.Fatalf("the empty current row should be graded 0: %#v", empty)
 	}
 }

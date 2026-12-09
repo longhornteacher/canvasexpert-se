@@ -663,7 +663,15 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						row, ok := newQuizRows[sub.UserID]
 						if !ok || row.Attempt != sub.Attempt {
 							summary.UnmatchedAttempts++
-							report.Skipped = append(report.Skipped, fmt.Sprintf("assignment %d: New Quiz report identity/attempt did not match enrolled submission", a.ID))
+							why := "the quiz report has no submitted attempt for this student"
+							if ok {
+								why = fmt.Sprintf("the quiz report's latest attempt is %d, Canvas's submission is attempt %d", row.Attempt, sub.Attempt)
+							}
+							who := st.Alias
+							if who == "" {
+								who = st.Ref
+							}
+							report.Skipped = append(report.Skipped, fmt.Sprintf("assignment %d, %s: New Quiz written answers not matched (%s); score the written items in SpeedGrader", a.ID, who, why))
 							continue
 						}
 						doc.Current.WrittenResponses = row.Responses
