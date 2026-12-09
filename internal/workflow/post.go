@@ -558,6 +558,11 @@ func postReport(r domain.StudentResult) StudentPostReport {
 	}
 	if resultComplete(r) {
 		p.Status = "completed"
+		if c := r.CommentOnly; c != nil && c.ItemScores {
+			if i := strings.Index(c.ItemScoresOutcome.Message, pendingReviewNote); i >= 0 {
+				p.Message = strings.TrimPrefix(p.Message+c.ItemScoresOutcome.Message[i:], "; ")
+			}
+		}
 	}
 	return p
 }

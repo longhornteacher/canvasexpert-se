@@ -739,8 +739,8 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 	if err != nil {
 		return report, err
 	}
-	if editsRubricComments(*d) {
-		return s.pushRubricComments(ctx, path, d, body, report)
+	if editsRubricDefinition(*d) {
+		return s.pushRubricEdit(ctx, path, d, body, report)
 	}
 	if d.UpdateOutcome.Status == "" && (len(patch) != 1 || patch["post_to_sis"] == nil) {
 		var note string

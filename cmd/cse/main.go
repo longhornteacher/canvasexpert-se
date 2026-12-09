@@ -71,7 +71,7 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   pull-group-memberships COURSE ID  Pull an exact group set's membership baseline
   push FILE                     Create/resume assignments, date overrides, Pages, discussions/replies, modules, group sets or membership plans
   pull-page COURSE ID|LINK       Pull exact Page HTML and baseline for editing
-  pull-quiz COURSE ASSIGNMENT_ID Pull New Quiz content and exact item baselines
+  pull-quiz COURSE ASSIGNMENT_ID Pull New Quiz content, settings and exact item baselines
   rubrics COURSE [--include-account] List course rubrics and optional school rubrics
   pull-rubric COURSE RUBRIC_ID   Pull a portable rubric definition into a fresh draft
   replace-text COURSE page ID|LINK|assignment ID --find TEXT --replace TEXT [--all] ...

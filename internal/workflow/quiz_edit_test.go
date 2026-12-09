@@ -19,6 +19,7 @@ type contentEditFixture struct {
 	patches         []map[string]any
 	timeout         bool
 	readsAfterWrite int
+	ignoreSettings  bool
 }
 
 func newContentEditFixture() *contentEditFixture {
@@ -44,6 +45,15 @@ func (f *contentEditFixture) handler(t *testing.T) http.HandlerFunc {
 					t.Errorf("wrong quiz wrapper: %v", payload)
 				}
 				for k, v := range payload["quiz"].(map[string]any) {
+					// New Quizzes merges a partial quiz_settings object.
+					if settings, ok := f.quiz["quiz_settings"].(map[string]any); ok && k == "quiz_settings" && !f.ignoreSettings {
+						for sk, sv := range v.(map[string]any) {
+							settings[sk] = sv
+						}
+						continue
+					} else if k == "quiz_settings" {
+						continue
+					}
 					f.quiz[k] = v
 				}
 			} else {

@@ -35,12 +35,9 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 			return nil, fmt.Errorf("a New Quiz can only gain a rubric here (operation: attach-rubric); edit the quiz itself in Canvas")
 		}
 	}
-	rubricCommentsEdit := editsRubricComments(doc)
-	if !sameRubric(doc.Rubric, base.Rubric) && !rubricCommentsEdit {
-		if quiz {
-			return nil, fmt.Errorf(quizEditScope)
-		}
-		return nil, fmt.Errorf("the supported edit to an attached rubric is free_form_criterion_comments; keep the other rubric fields")
+	rubricEdit := editsRubricDefinition(doc)
+	if !sameRubric(doc.Rubric, base.Rubric) && !rubricEdit {
+		return nil, fmt.Errorf("an attached rubric can be edited only when the pull saw one: keep its id and association_id (or leave them out), keep use_for_grading, and give the full definition; use attach-rubric when the assignment has none")
 	}
 	if doc.ModuleID != 0 {
 		return nil, fmt.Errorf("moving an existing assignment between modules isn't supported yet")
@@ -92,22 +89,22 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 			}
 		}
 	}
-	if rubricCommentsEdit && (quiz || len(patch) > 0 || base.Published || base.Rubric.ID <= 0) {
-		return nil, fmt.Errorf("edit free_form_criterion_comments by itself on a pulled, unpublished assignment with an attached rubric")
+	if rubricEdit && (len(patch) > 0 || base.Rubric.ID <= 0 || base.Rubric.AssociationID <= 0) {
+		return nil, fmt.Errorf("edit an attached rubric by itself: change no other assignment field in the same push")
 	}
 	return patch, nil
 }
 
-func editsRubricComments(doc domain.AssignmentDocument) bool {
-	if doc.Observed == nil || doc.Observed.Rubric == nil || doc.Rubric == nil {
+// editsRubricDefinition reports an update that changes only the definition of
+// the rubric the pull saw attached (criteria, ratings, title, comment mode),
+// keeping its Canvas identity and grading coupling.
+func editsRubricDefinition(doc domain.AssignmentDocument) bool {
+	if doc.Observed == nil || doc.Observed.Rubric == nil || doc.Rubric == nil || sameRubric(doc.Rubric, doc.Observed.Rubric) {
 		return false
 	}
-	base := *doc.Observed.Rubric
-	if base.FreeFormCriterionComments == doc.Rubric.FreeFormCriterionComments {
-		return false
-	}
-	base.FreeFormCriterionComments = doc.Rubric.FreeFormCriterionComments
-	return sameRubric(&base, doc.Rubric)
+	base, want := doc.Observed.Rubric, doc.Rubric
+	return (want.ID == 0 || want.ID == base.ID) && (want.AssociationID == 0 || want.AssociationID == base.AssociationID) &&
+		want.UseForGrading == base.UseForGrading && strings.TrimSpace(want.Title) != ""
 }
 
 // SameGradingBasis compares the fields posting arithmetic or writes depend on:

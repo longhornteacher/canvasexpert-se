@@ -593,7 +593,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 	addActionTool(server, "pull_assignment", "Pull an exact Canvas assignment and its edit baseline through the CE-SE Engine. Pass the assignment title, ID, or Canvas link in query (not assignment or assignment_id).", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CourseQueryInput) (TextOutput, error) {
 		return s.command(ctx, "pull-item", in.Course, in.Query)
 	})
-	addActionTool(server, "pull_quiz", "Pull a New Quiz's exact rich HTML and paginated items into a fresh new-quiz-edit draft. Edit changes maps, validate_document, then push_document. Stimulus and bank content stays read-only; this does not pull student work.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullQuizInput) (TextOutput, error) {
+	addActionTool(server, "pull_quiz", "Pull a New Quiz's exact rich HTML, settings and paginated items into a fresh new-quiz-edit draft. Edit changes maps (text, or quiz settings such as allowed_attempts under changes.settings), validate_document, then push_document. Stimulus and bank content stays read-only; this does not pull student work.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullQuizInput) (TextOutput, error) {
 		if in.AssignmentID <= 0 {
 			return TextOutput{}, errors.New("assignment_id must be positive")
 		}

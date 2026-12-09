@@ -110,6 +110,41 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		current, _ := g.Item(entry)
 		want[entry], comments[entry] = "0", current.Comment
 	}
+	// A written item no part names keeps the whole attempt in Canvas's
+	// pending review while its row is ungraded, even at 0 points. A 0-point
+	// item (a choice or reflection outside the rubric) is scored 0 in the same
+	// save; an answered item worth points holds, since no part judged it.
+	var cleared []string
+	for _, item := range source.writtenItems {
+		entry := writtenEntry(item)
+		if _, named := want[entry]; named {
+			continue
+		}
+		row := entry
+		if earlier := earlierItemID(source.writtenItems, source.work.Current.WrittenResponses, entry); earlier != "" {
+			if _, ok := g.Item(earlier); ok {
+				row = earlier
+			}
+		}
+		if _, named := want[row]; named {
+			continue
+		}
+		current, ok := g.Item(row)
+		if !ok || current.GradeStatus == "graded" {
+			continue
+		}
+		zero := item.Points.IsSet() && item.Points.Sign() == 0 || !item.Points.IsSet() && sameNumber(current.PointsPossible, "0")
+		switch {
+		case zero:
+			want[row], comments[row] = "0", current.Comment
+			cleared = append(cleared, row)
+		case current.Answered:
+			points := trimZeros(item.Points.String())
+			holdOutcome(o, fmt.Sprintf("written item %s (%s points) has an answer but no part scores it; add a part for it, or score it in SpeedGrader", entry, points))
+			return save()
+		}
+	}
+	sort.Strings(cleared)
 	// Blank items the result does not carry are skipped; the rest are written.
 	var skipped []string
 	for entry := range want {
@@ -123,6 +158,9 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	summary := itemScoreSummary(want)
 	if len(skipped) > 0 {
 		summary += "; blank, not in the quiz result (0): item " + strings.Join(skipped, ", item ")
+	}
+	if len(cleared) > 0 {
+		summary += "; unnamed 0-point written item scored 0 to clear pending review: item " + strings.Join(cleared, ", item ")
 	}
 	var floor *quizFloorPlan
 	if c.HonestEffort {
@@ -153,6 +191,7 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		if len(want) == 0 {
 			o.Message = "no item points to write" + floor.note()
 		}
+		o.Message += pendingWrittenNote(g, source.writtenItems, source.work.Current.WrittenResponses, want)
 		c.QuizScore = quizTotal(g)
 		return save()
 	}
@@ -195,11 +234,53 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	if floor != nil && !floor.writable {
 		o.Message += floor.note()
 	}
+	o.Message += pendingWrittenNote(g, source.writtenItems, source.work.Current.WrittenResponses, want)
 	c.QuizScore = quizTotal(g)
 	if id, e := strconv.ParseInt(version, 10, 64); e == nil {
 		o.ID = id
 	}
 	return save()
+}
+
+// pendingReviewNote leads the outcome message part naming written items the
+// write left ungraded; the post report repeats it after the comment lands.
+const pendingReviewNote = "; still pending review in Canvas: "
+
+// pendingWrittenNote names each written item whose row in the result is still
+// ungraded after the write (an unanswered unnamed item worth points), since
+// Canvas keeps the attempt in Needs Grading until it is scored. g holds the
+// rows as read before the write; want is what the write graded.
+func pendingWrittenNote(g *canvas.NewQuizGrading, items []domain.WrittenItem, responses []domain.WrittenResponse, want map[string]string) string {
+	written := map[string]bool{}
+	for _, item := range items {
+		written[item.ItemID], written[item.EntryID] = true, true
+	}
+	for _, r := range responses {
+		written[r.QuizItemID] = true
+	}
+	var pending []string
+	for _, id := range g.ItemIDs() {
+		if _, graded := want[id]; graded || id == "" {
+			continue
+		}
+		current, _ := g.Item(id)
+		if written[id] && current.GradeStatus != "graded" {
+			pending = append(pending, "item "+id)
+		}
+	}
+	if len(pending) == 0 {
+		return ""
+	}
+	return pendingReviewNote + strings.Join(pending, ", ") + "; score them in SpeedGrader"
+}
+
+// writtenEntry is the result row ID of a written item: its entry ID when the
+// pull recorded one.
+func writtenEntry(item domain.WrittenItem) string {
+	if item.EntryID != "" {
+		return item.EntryID
+	}
+	return item.ItemID
 }
 
 // quizFloorWrites enables the fudge-point write. Canvas Live 2026-11-14

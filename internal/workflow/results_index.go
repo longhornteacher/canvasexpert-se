@@ -172,7 +172,11 @@ func (index *resultsIndex) addStudent(key resultsAssignmentKey, row domain.Stude
 		}
 	case row.Operation == "comment-only" && row.CommentOnly != nil:
 		item.attempt = row.CommentOnly.Attempt
-		item.comment = row.CommentOnly.Outcome.Status == "succeeded" && !row.CommentOnly.FeedbackOnly()
+		// A New Quiz whose item points landed stays pending_review in Canvas
+		// when a written item was left for the teacher; the accepted item
+		// write still means the attempt was scored, not new work.
+		c := row.CommentOnly
+		item.comment = !c.FeedbackOnly() && (c.Outcome.Status == "succeeded" || c.ItemScores && (c.ItemScoresOutcome.Status == "succeeded" || c.ItemScoresOutcome.Status == "preserved"))
 	default:
 		return
 	}

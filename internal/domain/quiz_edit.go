@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// NewQuizEditDocument changes content, never answers, points or student results.
+// NewQuizEditDocument changes content and quiz settings (changes.settings),
+// never answers, points or student results.
 // Maps preserve the distinction between absent, null and empty observed fields.
 type NewQuizEditDocument struct {
 	Schema       int                 `yaml:"schema"`
@@ -82,8 +83,92 @@ func (d *NewQuizEditDocument) Validate() error {
 	return nil
 }
 
+// QuizSettingKeys are the New Quiz settings new-quiz-edit can change, spelled
+// as in quiz authoring's metadata.canvas.
+var QuizSettingKeys = map[string]string{
+	"allow_multiple_attempts": "bool", "allowed_attempts": "attempts", "score_to_keep": "keep",
+	"attempt_cooldown": "minutes", "build_on_last_attempt": "bool", "time_limit_minutes": "minutes",
+	"shuffle_answers": "bool", "shuffle_questions": "bool", "one_at_a_time": "bool",
+	"allow_backtracking": "bool", "calculator_type": "calculator",
+}
+
+// QuizWholeNumber reads a YAML or JSON number that is a whole number.
+func QuizWholeNumber(v any) (int64, bool) {
+	switch n := v.(type) {
+	case int:
+		return int64(n), true
+	case int64:
+		return n, true
+	case uint64:
+		return int64(n), n <= 1<<62
+	case float64:
+		return int64(n), n == float64(int64(n))
+	}
+	return 0, false
+}
+
+func validateQuizSettingsChanges(value any) error {
+	settings, ok := value.(map[string]any)
+	if !ok || len(settings) == 0 {
+		return fmt.Errorf("settings must be a mapping of quiz settings to change")
+	}
+	for key, v := range settings {
+		kind, known := QuizSettingKeys[key]
+		if !known {
+			return fmt.Errorf("unsupported New Quiz setting %q; supported: allow_multiple_attempts, allowed_attempts, score_to_keep, attempt_cooldown, build_on_last_attempt, time_limit_minutes, shuffle_answers, shuffle_questions, one_at_a_time, allow_backtracking, calculator_type", key)
+		}
+		switch kind {
+		case "bool":
+			if _, ok := v.(bool); !ok {
+				return fmt.Errorf("settings.%s must be true or false", key)
+			}
+		case "attempts":
+			if text, ok := v.(string); ok && text == "unlimited" {
+				continue
+			}
+			if n, ok := QuizWholeNumber(v); !ok || n != -1 && n < 1 || n > 1000 {
+				return fmt.Errorf("settings.allowed_attempts must be a positive whole number, -1 or \"unlimited\"")
+			}
+		case "keep":
+			if v != "highest" && v != "latest" && v != "average" && v != "first" {
+				return fmt.Errorf("settings.score_to_keep must be highest, latest, average or first")
+			}
+		case "minutes":
+			if n, ok := QuizWholeNumber(v); !ok || n < 0 || n > 60*24*30 {
+				return fmt.Errorf("settings.%s must be a whole number of minutes, 0 to turn it off", key)
+			}
+		case "calculator":
+			if v != "none" && v != "basic" && v != "scientific" {
+				return fmt.Errorf("settings.calculator_type must be none, basic or scientific")
+			}
+		}
+	}
+	if settings["allow_multiple_attempts"] == false {
+		for _, key := range []string{"score_to_keep", "attempt_cooldown", "build_on_last_attempt"} {
+			if _, set := settings[key]; set {
+				return fmt.Errorf("settings.%s needs multiple attempts; leave it out when allow_multiple_attempts is false", key)
+			}
+		}
+		if n, ok := QuizWholeNumber(settings["allowed_attempts"]); ok && n != 1 || settings["allowed_attempts"] == "unlimited" {
+			return fmt.Errorf("allow_multiple_attempts: false contradicts allowed_attempts other than 1")
+		}
+	}
+	if settings["allow_multiple_attempts"] == true {
+		if n, ok := QuizWholeNumber(settings["allowed_attempts"]); ok && n == 1 {
+			return fmt.Errorf("allow_multiple_attempts: true contradicts allowed_attempts: 1")
+		}
+	}
+	return nil
+}
+
 func validateQuizTextChanges(changes map[string]any, item bool) error {
 	for key, value := range changes {
+		if !item && key == "settings" {
+			if err := validateQuizSettingsChanges(value); err != nil {
+				return err
+			}
+			continue
+		}
 		if item && key == "feedback" {
 			feedback, ok := value.(map[string]any)
 			if !ok {

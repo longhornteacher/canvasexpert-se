@@ -211,6 +211,10 @@ type NewQuizItemResult struct {
 	Score, GradeStatus, Attempt string
 	// Comment is the grader's item comment (HTML), empty when there is none.
 	Comment string
+	// PointsPossible is the item's points as the result reports them.
+	PointsPossible string
+	// Answered: the row carries a non-empty student response value.
+	Answered bool
 }
 
 // Item reads one item's current score, grade status, attempt and grader
@@ -224,9 +228,30 @@ func (g *NewQuizGrading) Item(entryID string) (NewQuizItemResult, bool) {
 		feedback, _ := it["feedback"].(map[string]any)
 		grader, _ := feedback["grader_feedback"].(map[string]any)
 		comment, _ := grader["content"].(string)
-		return NewQuizItemResult{Score: fmt.Sprint(it["score"]), GradeStatus: fmt.Sprint(scored["grade_status"]), Attempt: fmt.Sprint(it["attempt"]), Comment: comment}, true
+		answered := false
+		switch v := scored["value"].(type) {
+		case nil:
+		case string:
+			answered = strings.TrimSpace(v) != ""
+		case []any:
+			answered = len(v) > 0
+		case map[string]any:
+			answered = len(v) > 0
+		default:
+			answered = true
+		}
+		return NewQuizItemResult{Score: fmt.Sprint(it["score"]), GradeStatus: fmt.Sprint(scored["grade_status"]), Attempt: fmt.Sprint(it["attempt"]), Comment: comment, PointsPossible: fmt.Sprint(it["points_possible"]), Answered: answered}, true
 	}
 	return NewQuizItemResult{}, false
+}
+
+// ItemIDs lists the item IDs of every row in the result, in order.
+func (g *NewQuizGrading) ItemIDs() []string {
+	ids := make([]string, 0, len(g.Items))
+	for _, it := range g.Items {
+		ids = append(ids, fmt.Sprint(it["item_id"]))
+	}
+	return ids
 }
 
 // PostScores sends SpeedGrader's result write: every item of the attempt,

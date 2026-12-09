@@ -38,7 +38,10 @@ func (t anyHostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // rubric, so 12 item points.
 func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closing string, liveGradedAt ...string) (s *Service, resultsPath string, posts, comments *int, body *map[string]any, commentText *string) {
 	t.Helper()
-	t.Cleanup(func() { fixtureHonest, fixtureEarlierItem, fixtureEmptyCurrentRow = false, false, false })
+	t.Cleanup(func() {
+		fixtureHonest, fixtureEarlierItem, fixtureEmptyCurrentRow = false, false, false
+		fixtureUnnamed = nil
+	})
 	posts, comments, body, commentText = new(int), new(int), new(map[string]any), new(string)
 	assignment := fixtureAssignment()
 	assignment.NewQuiz = true
@@ -88,6 +91,15 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 				score, status, grader = "12.0", "graded", `,"grader_feedback":{"content":"<p>12/15<br>Clear claim. Next, add a second example.</p>"}`
 			}
 			extra := ""
+			if u := fixtureUnnamed; u != nil {
+				uStatus, uScore := "ungraded", "null"
+				if landed && *posts > 0 {
+					if row := unnamedPosted(*body); row != nil {
+						uStatus, uScore = "graded", fmt.Sprint(row["score"])
+					}
+				}
+				extra += `,{"item_id":"8002","attempt":2,"score":` + uScore + `,"points_possible":` + u.points + `,"position":3,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}},"scored_data":{"grade_status":"` + uStatus + `","value":"` + u.value + `"}}`
+			}
 			if fixtureEmptyCurrentRow {
 				extra = `,{"item_id":"8001","attempt":2,"score":null,"points_possible":15.0,"position":2,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}},"scored_data":{"grade_status":"ungraded","value":""}}`
 			}
@@ -148,6 +160,9 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 	}
 	packet := domain.PacketDocument{Schema: 1, Kind: "packet", Course: "TEST", Assignment: snapshot, Students: []string{workPath},
 		WrittenItems: []domain.WrittenItem{{ItemID: "21", EntryID: "8001", Type: "essay", Points: domain.MustDecimal("15")}}}
+	if u := fixtureUnnamed; u != nil {
+		packet.WrittenItems = append(packet.WrittenItems, domain.WrittenItem{ItemID: "22", EntryID: "8002", Type: "essay", Points: domain.MustDecimal(u.points)})
+	}
 	if err = workspace.WriteDocument(filepath.Join(s.Root, "courses", "TEST", "packet.md"), packet, "packet"); err != nil {
 		t.Fatal(err)
 	}
@@ -293,14 +308,13 @@ func TestTeammateItemScoreWriteIsLoggedOnceAndRedacted(t *testing.T) {
 // fixtureHonest marks the next fixture's comment-only result honest_effort.
 var fixtureHonest bool
 
-
 func withFloor(s *Service, percent string) {
 	f := domain.MustDecimal(percent)
 	s.Config.Courses[0].EffortFloor = &f
 }
 
 func TestQuizFloorRaisesTheTotalByTheShortfallOnceAndKeepsItemScores(t *testing.T) {
-		fixtureHonest = true
+	fixtureHonest = true
 	s, path, posts, comments, body, commentText := itemScoreFixture(t, "15", false, "Strong evidence overall.")
 	withFloor(s, "95") // minimum 19 of 20; items give 5+12 = 17
 	report, err := s.Post(context.Background(), path)
@@ -320,7 +334,7 @@ func TestQuizFloorRaisesTheTotalByTheShortfallOnceAndKeepsItemScores(t *testing.
 }
 
 func TestQuizFloorAddsNothingWhenTheTotalAlreadyMeetsIt(t *testing.T) {
-		fixtureHonest = true
+	fixtureHonest = true
 	s, path, _, _, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
 	withFloor(s, "50") // minimum 10; total 17
 	if _, err := s.Post(context.Background(), path); err != nil {
@@ -332,7 +346,7 @@ func TestQuizFloorAddsNothingWhenTheTotalAlreadyMeetsIt(t *testing.T) {
 }
 
 func TestQuizFloorNeedsAnExplicitJudgmentAndTheCourseFloor(t *testing.T) {
-		fixtureHonest = false
+	fixtureHonest = false
 	s, path, _, _, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
 	withFloor(s, "95") // floor configured, no honest_effort
 	if _, err := s.Post(context.Background(), path); err != nil || (*body)["fudge_points"] != nil {
@@ -478,5 +492,70 @@ func TestItemScoresGradeTheEarlierItemAndZeroTheEmptyCurrentRow(t *testing.T) {
 	}
 	if empty["itemId"] != "8001" || empty["score"] != float64(0) || empty["scoredData"].(map[string]any)["gradeStatus"] != "graded" {
 		t.Fatalf("the empty current row should be graded 0: %#v", empty)
+	}
+}
+
+// fixtureUnnamed adds written item 8002 (quiz item 22) that no part names,
+// with its points and the student's response value ("" for unanswered).
+var fixtureUnnamed *struct{ points, value string }
+
+func unnamedPosted(body map[string]any) map[string]any {
+	rows, _ := body["results"].([]any)
+	for _, r := range rows {
+		if row, _ := r.(map[string]any); row["itemId"] == "8002" {
+			if graded, _ := row["scoredData"].(map[string]any); graded["gradeStatus"] == "graded" {
+				return row
+			}
+		}
+	}
+	return nil
+}
+
+func TestItemScoresClearAnUnnamedZeroPointWrittenItemInTheSameSave(t *testing.T) {
+	fixtureUnnamed = &struct{ points, value string }{"0.0", "<p>I chose the second option.</p>"}
+	s, path, posts, comments, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
+	report, err := s.Post(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *posts != 1 || *comments != 1 || report.Students[0].Status != "completed" {
+		t.Fatalf("posts=%d comments=%d report=%#v", *posts, *comments, report.Students)
+	}
+	row := unnamedPosted(*body)
+	if row == nil || row["score"] != float64(0) {
+		t.Fatalf("the unnamed 0-point essay should be graded 0 in the same save: %#v", *body)
+	}
+	if strings.Contains(report.Students[0].Message, "pending review") {
+		t.Fatalf("nothing should remain pending: %q", report.Students[0].Message)
+	}
+	if _, err = s.Post(context.Background(), path); err != nil || *posts != 1 {
+		t.Fatalf("rerun wrote again: posts=%d err=%v", *posts, err)
+	}
+}
+
+func TestItemScoresHoldWhenAnAnsweredUnnamedWrittenItemIsWorthPoints(t *testing.T) {
+	fixtureUnnamed = &struct{ points, value string }{"5.0", "<p>My extra answer.</p>"}
+	s, path, posts, comments, _, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
+	report, err := s.Post(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *posts != 0 || *comments != 0 || report.Students[0].Status != "held" || !strings.Contains(report.Students[0].Message, "written item 8002 (5 points) has an answer but no part scores it") {
+		t.Fatalf("expected a hold with no writes: posts=%d comments=%d report=%#v", *posts, *comments, report.Students)
+	}
+}
+
+func TestItemScoresReportAnUnansweredUnnamedItemStillPendingReview(t *testing.T) {
+	fixtureUnnamed = &struct{ points, value string }{"5.0", ""}
+	s, path, posts, _, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
+	report, err := s.Post(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *posts != 1 || report.Students[0].Status != "completed" || unnamedPosted(*body) != nil {
+		t.Fatalf("posts=%d report=%#v body=%#v", *posts, report.Students, *body)
+	}
+	if !strings.Contains(report.Students[0].Message, "still pending review in Canvas: item 8002") {
+		t.Fatalf("the report should name the item left pending: %q", report.Students[0].Message)
 	}
 }

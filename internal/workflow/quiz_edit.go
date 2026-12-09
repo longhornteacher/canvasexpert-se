@@ -31,7 +31,7 @@ func (q *quizContent) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	q.Fields = quizContentFields(fields, "title", "instructions")
+	q.Fields = quizContentFields(fields, "title", "instructions", "quiz_settings")
 	return nil
 }
 
@@ -271,6 +271,8 @@ func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditRepo
 			d.Outcome = domain.ActionOutcome{Status: "failed", Message: "Could not read current quiz; retry the draft."}
 		} else if live.ID.String() != fmt.Sprint(d.AssignmentID) {
 			d.Outcome = domain.ActionOutcome{Status: "held", Message: "Canvas returned a different quiz."}
+		} else if settings, ok := d.Changes["settings"].(map[string]any); ok {
+			d.Outcome = s.applyQuizSettings(ctx, base, d, live, settings)
 		} else {
 			d.Outcome = apply(base, "quiz", d.Observed.Fields, live.Fields, d.Changes)
 		}
@@ -303,4 +305,41 @@ func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditRepo
 		return r, fmt.Errorf("%s: %w", strings.TrimSpace(r.Message), e)
 	}
 	return r, nil
+}
+
+// applyQuizSettings sends the quiz's text changes and settings changes in one
+// PATCH, then reads the quiz back to confirm the settings, since a settings
+// change decides how students take the quiz.
+func (s *Service) applyQuizSettings(ctx context.Context, base string, d domain.NewQuizEditDocument, live quizContent, settings map[string]any) domain.ActionOutcome {
+	text := map[string]any{}
+	for k, v := range d.Changes {
+		if k != "settings" {
+			text[k] = v
+		}
+	}
+	patch, held := quizTextPatch(d.Observed.Fields, live.Fields, text)
+	if held != "" {
+		return domain.ActionOutcome{Status: "held", Message: held}
+	}
+	sp, held := quizSettingsPatch(d.Observed.Fields["quiz_settings"], live.Fields["quiz_settings"], settings)
+	if held != "" {
+		return domain.ActionOutcome{Status: "held", Message: held}
+	}
+	if len(sp) > 0 {
+		patch["quiz_settings"] = sp
+	}
+	if len(patch) == 0 {
+		return domain.ActionOutcome{Status: "preserved", Message: "Requested values and settings are already present; no PATCH."}
+	}
+	if e := s.Client.WriteAccepted(ctx, "PATCH", base, map[string]any{"quiz": patch}, nil); e != nil {
+		return failedOutcome(e)
+	}
+	var after quizContent
+	if e := s.Client.Get(ctx, base, &after); e != nil {
+		return domain.ActionOutcome{Status: "uncertain", Message: "Canvas accepted the edit but the settings could not be read back; check them in Canvas before repeating it."}
+	}
+	if missing := quizSettingsLanded(after.Fields["quiz_settings"], settings); len(missing) > 0 {
+		return domain.ActionOutcome{Status: "uncertain", Message: "Canvas accepted the edit but does not show " + strings.Join(missing, ", ") + "; check the quiz settings in Canvas."}
+	}
+	return domain.ActionOutcome{Status: "succeeded", Message: "Canvas confirmed the quiz settings."}
 }
