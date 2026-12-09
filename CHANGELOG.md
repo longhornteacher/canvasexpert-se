@@ -4,6 +4,10 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.4 (2026-12-09)
+
+- A New Quiz written item edited after some students submitted no longer reads as blank for those students: the pull pairs their answer, kept under the earlier item, with the current item and records the earlier ID, and item scores are written to that earlier item so the needs-grading flag clears. Checked live on a real quiz (nine earlier attempts pulled and scored).
+
 ## 2.7.3 (2026-12-09)
 
 - The pull-work text report and scoring-session report now show the blank written-item counts ("written item 2 (id …): 9 of 16 blank").

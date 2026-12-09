@@ -1,8 +1,10 @@
 # Versions and releases
 
-The current version is **2.7.3**, cut from `dev` on 2026-12-09: the pull-work report and scoring-session report show blank written-item counts. Local tests only.
+The current version is **2.7.4**, cut from `dev` on 2026-12-09: a New Quiz written item edited after some students submitted pulls and scores correctly for those earlier attempts (their answer is paired with the current item, and item scores are written to the earlier item). Local tests, plus a live pull and item-score write on a real quiz with nine earlier attempts.
 
-The previous version was **2.7.2**, cut from `dev` on 2026-12-08: New Quiz item scores no longer hold a whole student for a blank written item (blank parts skipped, the rest and the floor still written), the pull reports blank written items, a new `set_item_score` tool writes one item's points and comment by hand, and the Student Analysis report retries a missing results link. Local tests only; no Canvas Live check.
+The previous version was **2.7.3**, cut from `dev` on 2026-12-09: the pull-work report and scoring-session report show blank written-item counts. Local tests only.
+
+Before it was **2.7.2**, cut from `dev` on 2026-12-08: New Quiz item scores no longer hold a whole student for a blank written item (blank parts skipped, the rest and the floor still written), the pull reports blank written items, a new `set_item_score` tool writes one item's points and comment by hand, and the Student Analysis report retries a missing results link. Local tests only; no Canvas Live check.
 
 Before it was **2.7.1**, cut from `dev` on 2026-12-07: New Quiz late marks can be cleared through timing-only actions, plus Inbox send for fresh student messages and rubric comment-mode edits. Local tests only; no Canvas Live check for these changes on a New Quiz.
 
