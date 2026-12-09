@@ -1314,6 +1314,11 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 					fmt.Fprintf(table, "%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\n", compact(summary.Course), summary.AssignmentID, compact(summary.Title), summary.Students, summary.Late, summary.Missing, summary.Excused, summary.Inactive, summary.Unsupported, summary.Handled, summary.UnavailableAttachments, compact(strings.Join([]string{summary.Outcome, summary.SkipReason, summary.FailurePhase, summary.FailureReason}, "; ")))
 				}
 				_ = table.Flush()
+				for _, summary := range report.Assignments {
+					for _, line := range summary.BlankWritten {
+						fmt.Fprintf(out, "Blank written answers, %s: %s\n", compact(summary.Title), line)
+					}
+				}
 			}
 			if report.Partial {
 				fmt.Fprintln(out, "Pull outcome: partial; available packets are preserved.")

@@ -57,3 +57,13 @@ func TestItemScoresValidationAllowsMissingPartWithoutItemID(t *testing.T) {
 		}
 	}
 }
+
+func TestBlankWrittenCountsPerItem(t *testing.T) {
+	items := []domain.WrittenItem{{ItemID: "1", EntryID: "11", Type: "essay"}, {ItemID: "2", EntryID: "22", Type: "essay"}, {ItemID: "3", Type: "fileupload"}}
+	var sum PullAssignmentSummary
+	sum.noteBlankWritten(items, []domain.WrittenResponse{{ItemID: "11", Text: "answer"}, {ItemID: "22", Text: "  "}})
+	sum.noteBlankWritten(items, []domain.WrittenResponse{{ItemID: "11", Text: "answer"}})
+	if len(sum.BlankWritten) != 1 || sum.BlankWritten[0] != "written item 2 (id 2): 2 of 2 blank" {
+		t.Fatalf("blank counts wrong: %v", sum.BlankWritten)
+	}
+}

@@ -90,6 +90,9 @@ func printSessionReport(out io.Writer, assignments []workflow.PullAssignmentSumm
 				details = append(details, fmt.Sprintf("%s: %d", reason.label, reason.count))
 			}
 		}
+		for _, line := range a.BlankWritten {
+			details = append(details, "blank "+line)
+		}
 		if !list && a.NeedsGradingCount != nil && *a.NeedsGradingCount != a.Students+a.CommentOnlyCompleted {
 			details = append(details, "Canvas count differs from pulled count")
 		}

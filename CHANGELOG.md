@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+- The pull-work text report and scoring-session report now show the blank written-item counts ("written item 2 (id …): 9 of 16 blank").
+
 ## 2.7.2 (2026-12-08)
 
 - New Quiz item scores no longer hold a whole student for a blank written item: a part marked `evidence: missing` may omit `item_id`, and a blank item absent from the quiz result is skipped (Canvas already counts it 0) while the other items, comments and the honest-effort floor are still written. If every part is blank the floor is still written.
