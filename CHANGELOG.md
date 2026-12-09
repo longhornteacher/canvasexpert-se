@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.3 (2026-12-09)
+
 - The pull-work text report and scoring-session report now show the blank written-item counts ("written item 2 (id …): 9 of 16 blank").
 
 ## 2.7.2 (2026-12-08)
