@@ -38,7 +38,7 @@ func (t anyHostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // rubric, so 12 item points.
 func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closing string, liveGradedAt ...string) (s *Service, resultsPath string, posts, comments *int, body *map[string]any, commentText *string) {
 	t.Helper()
-	t.Cleanup(func() { fixtureHonest = false })
+	t.Cleanup(func() { fixtureHonest, fixtureEarlierItem = false, false })
 	posts, comments, body, commentText = new(int), new(int), new(map[string]any), new(string)
 	assignment := fixtureAssignment()
 	assignment.NewQuiz = true
@@ -54,6 +54,10 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 		live.GradedAt = &liveGradedAt[0]
 	}
 	landed := false
+	resultItem, quizItem := "8001", ""
+	if fixtureEarlierItem {
+		resultItem, quizItem = "7001", "7001"
+	}
 	fudge, fudgeValue := "null", 0.0
 	live.ExternalToolURL = "https://quiz-lti.instructure.com/lti/launch?participant_session_id=ps1&quiz_session_id=qs1"
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +87,7 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 			if landed {
 				score, status, grader = "12.0", "graded", `,"grader_feedback":{"content":"<p>12/15<br>Clear claim. Next, add a second example.</p>"}`
 			}
-			io.WriteString(w, `[{"item_id":"8001","attempt":2,"score":`+score+`,"points_possible":15.0,"position":1,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}`+grader+`},"scored_data":{"grade_status":"`+status+`","value":"<p>Current response.</p>"}}]`)
+			io.WriteString(w, `[{"item_id":"`+resultItem+`","attempt":2,"score":`+score+`,"points_possible":15.0,"position":1,"graded_at":null,"grading_method":"manual_grading","feedback":{"item_feedback":{}`+grader+`},"scored_data":{"grade_status":"`+status+`","value":"<p>Current response.</p>"}}]`)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/quiz_sessions/qs1/results":
 			*posts++
 			_ = json.NewDecoder(r.Body).Decode(body)
@@ -133,7 +137,7 @@ func itemScoreFixture(t *testing.T, liveScore string, failFirstPost bool, closin
 	}
 	ref := attemptRef(live)
 	pulled := domain.MustDecimal("15")
-	work := domain.StudentWorkDocument{Schema: 1, Kind: "student-work", StudentRef: student.Ref, Alias: student.Alias, AssignmentID: 10, ObservedScore: &pulled, ObservedGradedAt: pulledGradedAt, ObservedQuizResult: pulledResult, Current: domain.AttemptWork{Ref: ref, WrittenResponses: []domain.WrittenResponse{{ItemID: "21", Type: "essay", Text: "Current response."}}}, EnteredGradeKnown: true}
+	work := domain.StudentWorkDocument{Schema: 1, Kind: "student-work", StudentRef: student.Ref, Alias: student.Alias, AssignmentID: 10, ObservedScore: &pulled, ObservedGradedAt: pulledGradedAt, ObservedQuizResult: pulledResult, Current: domain.AttemptWork{Ref: ref, WrittenResponses: []domain.WrittenResponse{{ItemID: "21", QuizItemID: quizItem, Type: "essay", Text: "Current response."}}}, EnteredGradeKnown: true}
 	workPath := "courses/TEST/" + student.Ref + ".md"
 	if err = workspace.WriteDocument(filepath.Join(s.Root, filepath.FromSlash(workPath)), work, "work"); err != nil {
 		t.Fatal(err)
@@ -426,5 +430,25 @@ func TestPriorFloorRaiseReadsTheEnginesLatestScoreComment(t *testing.T) {
 	live.Comments = append(live.Comments, mk(9, "Score: 55/100 (attempt 1)"))
 	if got := priorFloorRaise(live, domain.AttemptRef{Attempt: 1}); got.Sign() != 0 {
 		t.Fatalf("a later score comment without the line means no raise: %s", got)
+	}
+}
+
+// fixtureEarlierItem makes the fixture student's attempt carry an earlier item
+// (7001) for the written item whose current entry is 8001.
+var fixtureEarlierItem bool
+
+func TestItemScoresWriteToTheItemAnEditedQuestionLeftInTheAttempt(t *testing.T) {
+	fixtureEarlierItem = true
+	s, path, posts, _, body, _ := itemScoreFixture(t, "15", false, "Strong evidence overall.")
+	report, err := s.Post(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *posts != 1 || report.Students[0].Status != "completed" {
+		t.Fatalf("posts=%d report=%#v", *posts, report.Students)
+	}
+	row := (*body)["results"].([]any)[0].(map[string]any)
+	if row["itemId"] != "7001" || row["score"] != float64(12) || row["scoredData"].(map[string]any)["gradeStatus"] != "graded" {
+		t.Fatalf("score should land on the attempt's earlier item: %#v", *body)
 	}
 }

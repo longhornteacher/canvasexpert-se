@@ -84,6 +84,24 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		holdOutcome(o, "could not read the current quiz result: "+err.Error())
 		return save()
 	}
+	// A question edited after this attempt was submitted keeps the attempt's
+	// earlier item ID in its result; the pull recorded it on the response.
+	for entry := range want {
+		if _, ok := g.Item(entry); ok {
+			continue
+		}
+		actual := earlierItemID(source.writtenItems, source.work.Current.WrittenResponses, entry)
+		if _, ok := g.Item(actual); actual == "" || !ok {
+			continue
+		}
+		if _, dup := want[actual]; dup {
+			continue
+		}
+		want[actual], comments[actual], blank[actual] = want[entry], comments[entry], blank[entry]
+		delete(want, entry)
+		delete(comments, entry)
+		delete(blank, entry)
+	}
 	// Blank items the result does not carry are skipped; the rest are written.
 	var skipped []string
 	for entry := range want {
@@ -417,4 +435,21 @@ func trimZeros(s string) string {
 		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
 	}
 	return s
+}
+
+// earlierItemID is the item ID this student's attempt carries for the written
+// item whose current entry is entry, when the question was edited after the
+// attempt (recorded at pull); empty when none.
+func earlierItemID(items []domain.WrittenItem, responses []domain.WrittenResponse, entry string) string {
+	for _, item := range items {
+		if item.EntryID != entry && item.ItemID != entry {
+			continue
+		}
+		for _, r := range responses {
+			if r.QuizItemID != "" && (r.ItemID == item.ItemID || r.ItemID == item.EntryID) {
+				return r.QuizItemID
+			}
+		}
+	}
+	return ""
 }

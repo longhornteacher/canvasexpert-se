@@ -424,6 +424,10 @@ type AutoScored struct {
 }
 type WrittenResponse struct {
 	ItemID string `yaml:"item_id"`
+	// QuizItemID is the item ID the student's own attempt carries when it
+	// differs from ItemID: the question was edited after the attempt, so the
+	// attempt keeps the earlier item. The item-score write targets it.
+	QuizItemID string `yaml:"quiz_item_id,omitempty"`
 	Prompt string `yaml:"prompt,omitempty"`
 	Type   string `yaml:"type"`
 	HTML   string `yaml:"html,omitempty"`

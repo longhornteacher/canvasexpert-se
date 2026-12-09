@@ -114,9 +114,27 @@ func newQuizResponses(ctx context.Context, c *canvas.Client, courseID, assignmen
 		entry.Attempt, entry.SubmittedAt = row.Student.Attempt, row.Student.SubmittedAt
 		entry.FileItemIDs = append([]string(nil), fileItemIDs...)
 		entry.AutoScored, entry.AutoScoredNote = autoScoredTotal(autoItems, row)
+		covered := map[string]bool{}
+		type orphan struct {
+			id, answer string
+		}
+		var orphans []orphan
 		for _, response := range row.Responses {
 			id := response.ItemID.String()
 			item, ok := prompts[id]
+			if !ok {
+				if strings.ToLower(response.ItemType) == "essay" {
+					var answer string
+					if len(response.Answer) > 0 && string(response.Answer) != "null" {
+						_ = json.Unmarshal(response.Answer, &answer)
+					}
+					orphans = append(orphans, orphan{id, answer})
+				}
+				continue
+			}
+			if strings.ToLower(item.Type) == "essay" {
+				covered[item.ID.String()] = true
+			}
 			if !ok || (strings.ToLower(item.Type) != "essay" && strings.ToLower(item.Type) != "file-upload" && strings.ToLower(item.Type) != "file_upload") {
 				continue
 			}
@@ -131,6 +149,22 @@ func newQuizResponses(ctx context.Context, c *canvas.Client, courseID, assignmen
 				continue
 			}
 			entry.Responses = append(entry.Responses, domain.WrittenResponse{ItemID: id, Prompt: render.HTMLText(item.Body), Type: "essay", HTML: answer, Text: render.HTMLText(answer)})
+		}
+		// A question edited after this attempt was submitted leaves the
+		// attempt's answer under the earlier item ID. When the answers under
+		// unknown IDs and the current essay items without an answer are the
+		// same in number, they pair in quiz order.
+		var open []writtenQuizItem
+		for _, item := range items {
+			if strings.ToLower(item.Entry.Type) == "essay" && !covered[item.ID.String()] {
+				open = append(open, item)
+			}
+		}
+		if len(orphans) > 0 && len(orphans) == len(open) {
+			for i, o := range orphans {
+				item := open[i]
+				entry.Responses = append(entry.Responses, domain.WrittenResponse{ItemID: item.ID.String(), QuizItemID: o.id, Prompt: render.HTMLText(item.Entry.Body), Type: "essay", HTML: o.answer, Text: render.HTMLText(o.answer)})
+			}
 		}
 		out[row.Student.ID] = entry
 	}

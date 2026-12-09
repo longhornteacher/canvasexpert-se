@@ -224,3 +224,37 @@ func TestSameAttemptIgnoresMillisecondPrecision(t *testing.T) {
 		t.Fatal("the attempt number alone identifies the attempt")
 	}
 }
+
+func TestNewQuizResponsesPairAnAnswerUnderAnEditedQuestionsEarlierItem(t *testing.T) {
+	var server *httptest.Server
+	var s *Service
+	s, server = workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/reports"):
+			_, _ = w.Write([]byte(`{"progress":{"url":"/api/quiz/v1/reports/7"}}`))
+		case r.URL.Path == "/api/quiz/v1/reports/7":
+			_, _ = w.Write([]byte(`{"workflow_state":"completed","results":{"url":"` + server.URL + `/signed/report"}}`))
+		case r.URL.Path == "/signed/report":
+			_, _ = w.Write([]byte(`[
+{"student_data":{"id":5,"attempt":1,"submitted_at":"2026-10-07T12:00:00Z"},"item_responses":[{"item_id":21,"item_type":"essay","answer":"<p>Six</p>"},{"item_id":900,"item_type":"essay","answer":"<p>Old twelve</p>"}]},
+{"student_data":{"id":6,"attempt":1,"submitted_at":"2026-10-07T13:00:00Z"},"item_responses":[{"item_id":21,"item_type":"essay","answer":"<p>Six</p>"},{"item_id":22,"item_type":"essay","answer":"<p>New twelve</p>"}]}
+]`))
+		case strings.HasSuffix(r.URL.Path, "/items"):
+			_, _ = w.Write([]byte(`[{"id":"21","points_possible":10.0,"entry":{"id":"121","interaction_type_slug":"essay","item_body":"<p>Six</p>"}},{"id":"22","points_possible":20.0,"entry":{"id":"122","interaction_type_slug":"essay","item_body":"<p>Twelve</p>"}}]`))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	rows, _, err := newQuizResponses(context.Background(), s.Client, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	early := rows[5].Responses
+	if len(early) != 2 || early[1].ItemID != "22" || early[1].QuizItemID != "900" || early[1].Text != "Old twelve" {
+		t.Fatalf("the earlier attempt's answer was not paired with the edited item: %#v", early)
+	}
+	if late := rows[6].Responses; len(late) != 2 || late[1].ItemID != "22" || late[1].QuizItemID != "" {
+		t.Fatalf("a current attempt must keep its own item: %#v", late)
+	}
+}
