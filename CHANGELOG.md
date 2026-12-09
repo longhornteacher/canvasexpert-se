@@ -4,6 +4,13 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.8.0 (2026-12-09)
+
+- New Quiz item scores clear Canvas's pending review when a quiz has an extra 0-point written item outside the rubric (such as a "Replacement choice" essay): the Engine scores that item 0 in the same save. An answered unnamed written item worth points holds the student instead of leaving the attempt pending, and any written item still ungraded after the write is reported as "still pending review in Canvas". Scoring sessions no longer re-queue an attempt whose item points were accepted while Canvas still says pending review.
+- An attached rubric can be edited in place: `operation: update` changing only `rubric` adds, removes or rewords criteria and ratings, changes maxima, the title or free-form comments, on assignments and New Quizzes, published or not. Only a course rubric used by that one assignment with no rubric assessments is edited; shared, read-only or assessed rubrics and changes in Canvas since the pull hold. Existing criteria keep their Canvas IDs and outcome links, and a readback confirms the result.
+- Existing New Quiz settings can be changed with `new-quiz-edit` `changes.settings`: allowed attempts, multiple attempts, score to keep, cooldown, time limit, shuffling, one question at a time, backtracking and calculator. Only the touched settings are compared with the pull, and the quiz is read back afterwards.
+- Local tests only; none of these has been checked in Canvas Live yet.
+
 ## 2.7.6 (2026-12-09)
 
 - ZIP updates on a computer with shared teacher rules (UserSync) leave the local `AGENTS.md` and `CLAUDE.md` pointers in place: the update steps in `playbooks/install.md` no longer copy over them or merge them into the new guides. Playbook wording only.
