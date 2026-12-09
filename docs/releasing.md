@@ -1,8 +1,10 @@
 # Versions and releases
 
-The current version is **2.7.4**, cut from `dev` on 2026-12-09: a New Quiz written item edited after some students submitted pulls and scores correctly for those earlier attempts (their answer is paired with the current item, and item scores are written to the earlier item). Local tests, plus a live pull and item-score write on a real quiz with nine earlier attempts.
+The current version is **2.7.5**, cut from `dev` on 2026-12-09: New Quiz item scores for a question edited after some students submitted go to the item holding the answer even when the result also has a row for the edited question, and that unanswered row is scored 0 so the attempt can leave Needs Grading; an unmatched quiz-report attempt is reported with the student and both attempt numbers. Local tests only; no Canvas Live check yet.
 
-The previous version was **2.7.3**, cut from `dev` on 2026-12-09: the pull-work report and scoring-session report show blank written-item counts. Local tests only.
+The previous version was **2.7.4**, cut from `dev` on 2026-12-09: a New Quiz written item edited after some students submitted pulls and scores correctly for those earlier attempts (their answer is paired with the current item, and item scores are written to the earlier item). Local tests, plus a live pull and item-score write on a real quiz with nine earlier attempts.
+
+Before it was **2.7.3**, cut from `dev` on 2026-12-09: the pull-work report and scoring-session report show blank written-item counts. Local tests only.
 
 Before it was **2.7.2**, cut from `dev` on 2026-12-08: New Quiz item scores no longer hold a whole student for a blank written item (blank parts skipped, the rest and the floor still written), the pull reports blank written items, a new `set_item_score` tool writes one item's points and comment by hand, and the Student Analysis report retries a missing results link. Local tests only; no Canvas Live check.
 

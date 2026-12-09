@@ -4,6 +4,10 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.7.5 (2026-12-09)
+
+- New Quiz item scores for a question edited after some students submitted now go to the item holding the student's answer even when the quiz result also carries a row for the edited question, and that unanswered row is scored 0, so the attempt can leave Needs Grading after its score is posted. A pull that cannot match a student's quiz-report attempt to the Canvas submission now names the student and both attempt numbers. Local tests only; no Canvas Live check yet.
+
 ## 2.7.4 (2026-12-09)
 
 - A New Quiz written item edited after some students submitted no longer reads as blank for those students: the pull pairs their answer, kept under the earlier item, with the current item and records the earlier ID, and item scores are written to that earlier item so the needs-grading flag clears. Checked live on a real quiz (nine earlier attempts pulled and scored).
