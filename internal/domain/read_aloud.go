@@ -22,7 +22,19 @@ func validateReadAloud(d AssignmentDocument, body string) error {
 	if d.Operation != "create" || d.BodyFormat != "html" {
 		return fmt.Errorf("read_aloud_receipt applies only to assignment creates with body_format: html")
 	}
-	receipt := strings.ReplaceAll(d.ReadAloudReceipt, "\\", "/")
+	if err := ValidateReadAloudReceiptPath(d.ReadAloudReceipt); err != nil {
+		return err
+	}
+	if !HasStandaloneReadAloudMarker(body) {
+		return fmt.Errorf("read_aloud_receipt requires exactly one standalone %s comment immediately above the passage", ReadAloudMarker)
+	}
+	return nil
+}
+
+// ValidateReadAloudReceiptPath checks that ref is a UserInstall-relative file
+// path under courses/ without reaching the file.
+func ValidateReadAloudReceiptPath(ref string) error {
+	receipt := strings.ReplaceAll(ref, "\\", "/")
 	parts := strings.Split(receipt, "/")
 	if len(parts) < 2 || parts[0] != "courses" || parts[len(parts)-1] == "." || strings.TrimSpace(receipt) != receipt {
 		return fmt.Errorf("read_aloud_receipt must be a UserInstall-relative file path under courses/")
@@ -32,13 +44,12 @@ func validateReadAloud(d AssignmentDocument, body string) error {
 			return fmt.Errorf("read_aloud_receipt must be a UserInstall-relative file path under courses/")
 		}
 	}
-	if !hasStandaloneReadAloudMarker(body) {
-		return fmt.Errorf("read_aloud_receipt requires exactly one standalone %s comment immediately above the passage", ReadAloudMarker)
-	}
 	return nil
 }
 
-func hasStandaloneReadAloudMarker(body string) bool {
+// HasStandaloneReadAloudMarker reports whether body holds exactly one marker,
+// alone on its line as an HTML comment, with content after it.
+func HasStandaloneReadAloudMarker(body string) bool {
 	if strings.Count(body, ReadAloudMarker) != 1 {
 		return false
 	}

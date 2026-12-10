@@ -49,7 +49,7 @@ func TestQuizForgeSettingsValidationAndEffectiveReview(t *testing.T) {
 		{`{"allow_multiple_attempts":true,"allowed_attempts":"unlimited"}`, "unlimited; score to keep: highest", "none"},
 		{`{"time_limit_minutes":10}`, "1 (single attempt)", "none"},
 	} {
-		m, err := buildQuizReview(writeQF(t, quiz(tc.settings)))
+		m, err := buildQuizReview("", writeQF(t, quiz(tc.settings)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +76,7 @@ func TestEmbeddedQuizForgeExampleRationalesInPayloadAndReview(t *testing.T) {
 	if len(items) != 3 || len(entryOf(items[0])["answer_feedback"].(map[string]any)) != 2 || entryOf(items[1])["feedback"].(map[string]any)["neutral"] != `<p style="color: #2e7d32;"><strong>Why this is correct:</strong> Setting gives the time and place of events.</p>` {
 		t.Fatalf("canonical feedback payloads: %v", items)
 	}
-	m, err := buildQuizReview(path)
+	m, err := buildQuizReview("", path)
 	if err != nil {
 		t.Fatal(err)
 	}

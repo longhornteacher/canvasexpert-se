@@ -40,6 +40,27 @@ Presentation: every `<pre><code>` block in a prompt or stimulus is re-rendered a
 
 No automatic local-image import or module/group lookup by name. Authored image HTML may use uploaded Canvas file IDs; see native link examples below and verify its saved appearance and access in Canvas.
 
+### New Quiz passage read-aloud
+
+A new QuizForge quiz can add one MP3 with `metadata.canvas.read_aloud_receipt`. Use `upload-file COURSE FILE --access course --receipt PATH` (MCP `upload_file`), or reuse the completed receipt of an assignment read-aloud in the same course; the receipt rules are the same as for assignments. Keep the receipt under `courses/` and use its UserInstall-relative path. Put exactly one standalone `<!-- cse:read-aloud -->` comment, on its own line, directly above the full passage in the prompt of a `STIMULUS` that at least one question names in `stimulus_id`. A marker without a receipt, or a marker anywhere else, is rejected.
+
+```json
+{
+  "quizforge_version": "3.0-json",
+  "title": "The rising river",
+  "metadata": {"canvas": {"read_aloud_receipt": "courses/ela7/drafts/river-passage-audio.json"}},
+  "items": [
+    {"type": "STIMULUS", "id": "river", "title": "The rising river", "layout": "below",
+     "prompt": "<!-- cse:read-aloud -->\n<p>At dawn, the river was still rising. Mira tied a blue ribbon to the bridge rail.</p>"},
+    {"type": "ESSAY", "id": "ribbon", "stimulus_id": "river", "points": 1,
+     "prompt": "<p>What could Mira learn by watching the ribbon?</p>"},
+    {"type": "STIMULUS_END"}
+  ]
+}
+```
+
+`validate_quiz` and review stay offline. Review adds a "Read-aloud recording" fact (file, Canvas file ID, passage ID, receipt) and shows **Listen to this passage** with a player placeholder in place. Push checks the receipt and the live MP3 in the routed course before creating the quiz or any tier Page, replaces the marker with the label and an inline player using the full Canvas origin and the course-file download path, and keeps the full passage. The sidecar pins the Canvas file ID and stimulus ID (`read_aloud`) before the first Canvas write. A rerun with the same receipt and passage continues; if the receipt's file or the passage changes, the receipt is removed, or a receipt is added to a quiz started without one, push returns `held` and writes nothing. A read-aloud quiz needs Canvas's native stimulus builder: if that editor session does not open, the push stops `partial` before publication and a rerun of the same file continues (ordinary quizzes keep the copy-into-questions fallback). Local tests cover this workflow; an earlier Collab Quiz Preview probe played the course MP3 in a stimulus, and enrolled-student access remains unchecked.
+
 ### Differentiated hub (quizzes)
 
 Hub is the only differentiation style: one quiz, one gradebook column, the same questions for everyone, plus restricted support pages. Add `"differentiation": "hub"` and `"tiers": [{"label", "tag", "title" (optional), "supports" (HTML)}]`. `tag` is the exact name of a Canvas differentiation tag (a non-collaborative group). Each tier becomes a Canvas Page titled `<quiz title> - <tag>` (or `title`). The quiz `instructions` must contain exactly one `{{tier:LABEL}}` link destination per tier, for example `<a href="{{tier:Silver}}">Silver supports</a>`; the Engine replaces each with the verified page path. `"differentiation": "bridge"` is refused. The bound links go in the quiz `instructions` field and the sidecar keeps `tier_pages` beside `assignment_id`.

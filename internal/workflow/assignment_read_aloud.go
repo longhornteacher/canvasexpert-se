@@ -70,8 +70,11 @@ func (s *Service) verifyAssignmentReadAloud(ctx context.Context, ref string, rec
 	return fmt.Errorf("read_aloud_receipt %q refers to file %d in an unverified or locked course folder; choose a course-accessible folder and upload the MP3 there", ref, receipt.File.ID)
 }
 
-func readAloudPlayer(courseID, fileID int64) string {
-	return `<p id="read-aloud-label">` + readAloudLabel + "</p>\n" + fmt.Sprintf(`<audio controls="" aria-label="%s" src="/courses/%d/files/%d/download?download_frd=1"></audio>`, readAloudLabel, courseID, fileID)
+// readAloudPlayer is the labeled player for a verified course MP3. An
+// assignment description uses a course-relative path (origin ""); a New Quiz
+// stimulus needs the full Canvas origin, as the Collab probe used.
+func readAloudPlayer(origin string, courseID, fileID int64) string {
+	return `<p id="read-aloud-label">` + readAloudLabel + "</p>\n" + fmt.Sprintf(`<audio controls="" aria-label="%s" src="%s/courses/%d/files/%d/download?download_frd=1"></audio>`, readAloudLabel, origin, courseID, fileID)
 }
 
 // Canvas adds a file verifier to the URL on save. Accept that rewrite only on

@@ -837,7 +837,9 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if report.Accommodations != "" {
 			fmt.Fprintln(out, report.Accommodations)
 		}
-		if report.Message != "" {
+		if report.Message != "" && report.AssignmentID == 0 && report.Status != "" {
+			fmt.Fprintf(out, "%s: %s\n", report.Status, report.Message)
+		} else if report.Message != "" {
 			fmt.Fprintln(out, report.Message)
 		}
 		if e != nil {

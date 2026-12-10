@@ -160,7 +160,7 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 			return report, e
 		}
 		readAloudFileID = receipt.File.ID
-		player = readAloudPlayer(course.ID, readAloudFileID)
+		player = readAloudPlayer("", course.ID, readAloudFileID)
 	}
 	if doc.AssignmentGroupID != nil && (doc.Created == nil || !definite(doc.Created.Assignment)) {
 		if err = s.checkAssignmentGroupTarget(ctx, course.ID, *doc.AssignmentGroupID); err != nil {
@@ -617,7 +617,7 @@ func sameCreateCore(a Assignment, d domain.AssignmentDocument, html string) bool
 		html = d.Created.SavedHTML // Canvas's confirmed normalization, persisted on create.
 	}
 	if d.Created != nil && d.Created.ReadAloudFileID > 0 {
-		a.Description = removeReadAloudVerifier(a.Description, readAloudPlayer(d.CourseID, d.Created.ReadAloudFileID))
+		a.Description = removeReadAloudVerifier(a.Description, readAloudPlayer("", d.CourseID, d.Created.ReadAloudFileID))
 	}
 	p, e := domain.ParseDecimal(a.Points.String())
 	groupID := int64(0)

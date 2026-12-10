@@ -47,6 +47,9 @@ type QuizSettings struct {
 	// members who work individually. Source IDs never become native group
 	// settings. Engine-managed state lives in the sidecar, not this file.
 	Audience *domain.Audience `json:"audience,omitempty"`
+	// ReadAloudReceipt names a completed course MP3 upload receipt; its player
+	// replaces the read-aloud marker in one linked STIMULUS.
+	ReadAloudReceipt string `json:"read_aloud_receipt,omitempty"`
 }
 
 func (q QuizForge) settings() (s QuizSettings, err error) {
@@ -97,6 +100,9 @@ func (q QuizForge) settings() (s QuizSettings, err error) {
 	}
 	if e := domain.ValidateAudience(s.Audience); e != nil {
 		return s, fmt.Errorf("metadata.canvas.audience: %w", e)
+	}
+	if e := q.validateReadAloud(s.ReadAloudReceipt); e != nil {
+		return s, e
 	}
 	return s, nil
 }
@@ -178,7 +184,7 @@ func (s QuizSettings) quizSettings() map[string]any {
 }
 
 type QuizPushReport struct {
-	Status         string // completed or partial
+	Status         string // completed, partial, or held (nothing written by this run)
 	AssignmentID   int64
 	URL            string
 	ItemsAdded     int
@@ -215,6 +221,9 @@ type quizSidecar struct {
 	// process stops before the ID is saved, a rerun adopts the one quiz with this title
 	// instead of holding on "already exists".
 	Creating string `json:"creating,omitempty"`
+	// ReadAloud pins the verified recording and its passage before the first
+	// Canvas write.
+	ReadAloud *quizReadAloud `json:"read_aloud,omitempty"`
 }
 
 // quizMedia holds an unsigned image URL and the hash of the uploaded bytes; an
@@ -335,6 +344,12 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 	}
 	if rec.Audience == nil {
 		rec.Audience = set.Audience
+	}
+	if held, e := s.prepareQuizReadAloud(ctx, &q, set.ReadAloudReceipt, course.ID, &rec); e != nil {
+		return report, e
+	} else if held != "" {
+		report.Status, report.Message, report.AssignmentID = "held", held, rec.AssignmentID
+		return report, nil
 	}
 	if err := writeSidecar(path, rec); err != nil {
 		return report, err
@@ -477,6 +492,13 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 	var build *canvas.NewQuizBuild
 	if native {
 		if build, e = s.Client.OpenNewQuizBuild(ctx, course.ID, id); e != nil {
+			if rec.ReadAloud != nil {
+				// The player belongs in the passage's own stimulus; copying it
+				// into each question is not the checked workflow.
+				report.Status = "partial"
+				report.Message = "the quiz editor session for the read-aloud passage did not open; the quiz is saved and unpublished. Rerun the same file to continue"
+				return report, e
+			}
 			if hasStimulusEntry(have) {
 				report.Status = "partial"
 				report.Message = "the quiz editor session for the passages did not open; rerun the same file to continue this quiz"

@@ -125,7 +125,7 @@ func buildAssignmentReview(root, path string) (ReviewModel, error) {
 
 // buildQuizReview previews a QuizForge quiz: each item's content as the Engine
 // writes it, with the answer key kept apart and marked teacher-only.
-func buildQuizReview(path string) (ReviewModel, error) {
+func buildQuizReview(root, path string) (ReviewModel, error) {
 	q, e := ReadQuizForge(path)
 	if e != nil {
 		return ReviewModel{}, e
@@ -133,6 +133,14 @@ func buildQuizReview(path string) (ReviewModel, error) {
 	set, e := q.settings()
 	if e != nil {
 		return ReviewModel{}, e
+	}
+	var recording *ReviewFact
+	if set.ReadAloudReceipt != "" {
+		f, e := reviewQuizReadAloud(root, &q, set.ReadAloudReceipt)
+		if e != nil {
+			return ReviewModel{}, e
+		}
+		recording = &f
 	}
 	engine := "New Quiz"
 	effective := set.quizSettings()
@@ -163,6 +171,9 @@ func buildQuizReview(path string) (ReviewModel, error) {
 	}
 	for _, t := range q.Tiers {
 		head.Facts = append(head.Facts, fact("Hub tier "+t.Label, "page for Canvas tag "+t.Tag))
+	}
+	if recording != nil {
+		head.Facts = append(head.Facts, *recording)
 	}
 	if set.Audience != nil {
 		head.Facts = append(head.Facts, fact("Audience", "Selected book clubs, individual attempts"))

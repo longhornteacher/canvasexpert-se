@@ -1,6 +1,6 @@
 # Assignment passage read-aloud
 
-**Status** Implemented in Dev and checked in Collab Student View · December 10, 2026
+**Status** Assignment workflow implemented in Dev and checked in Collab Student View; New Quiz receipt workflow implemented in Dev with local tests · December 10, 2026
 
 ## Student experience
 
@@ -80,9 +80,9 @@ This evidence is from a Quiz Preview attempt. Enrolled-student access and classr
 
 After verification, the three disposable assignments, the New Quiz and its associated assignment, and both Canvas copies of the MP3 were deleted from Collab. The API confirmed each object was absent.
 
-### Planned New Quiz receipt workflow
+### New Quiz receipt workflow
 
-**Checkpoint.** The assignment receipt workflow is implemented. The Collab New Quiz probe above verified playback through the existing stimulus HTML path. The New Quiz receipt workflow below is specified for the next development session.
+**Checkpoint.** The assignment receipt workflow is implemented. The Collab New Quiz probe above verified playback through the existing stimulus HTML path. The New Quiz receipt workflow below is implemented in Dev with local tests only; it has no Canvas Live run of its own yet. The shipped contract is in `engine-docs/formats.md` (New Quiz passage read-aloud).
 
 A new QuizForge draft will take one optional read-aloud recording under `metadata.canvas.read_aloud_receipt`. Reuse the completed receipt from an assignment in the same course, or use `upload-file COURSE FILE --access course --receipt PATH` (MCP `upload_file`). Keep the receipt with the draft under `courses/` and use its UserInstall-relative path. Put one standalone `<!-- cse:read-aloud -->` comment directly above the full passage in the prompt of a `STIMULUS` referenced by at least one question.
 

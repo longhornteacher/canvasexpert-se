@@ -32,6 +32,12 @@ Before authoring, read `engine_reference` topic `formats-quiz` (CLI `help format
 - Hot-spot items: `HOTSPOT` takes `id`, `prompt`, `points`, `image` (a PNG, JPEG, GIF or WebP up to 20 MiB, saved in the same folder as the quiz file and named relatively) and `region` (`oval`, `square` or `polygon` with `coordinates` as 0-1 proportions of the image; oval: center then width/height, square: top-left then bottom-right). The Engine uploads the image and the quiz item points at it; do not paste an image URL. Run `validate_quiz` first. A rerun of the same file reuses an already-uploaded image. Tell the teacher the hot-spot shape has not been checked in Canvas Live, so view the unpublished quiz as a student before publishing.
 - Written items: `ESSAY` takes optional `word_limit_min`/`word_limit_max`; `FILEUPLOAD` takes optional `accepted_formats`. Write a `rubric_hint` for each ECR/SCR as private guidance for the rubric and scoring: its criteria and ratings, scaled to the item's points as `TEACHER.md` describes. It is not sent to Canvas and does not automatically create a rubric; put anything students must see in `prompt`.
 
+## Add a read-aloud recording to a passage
+
+Ask the teacher for the MP3 and which passage it reads. Upload it to the destination course with `upload_file` (CLI `upload-file`), choose `course` access and save the receipt beside the draft under `courses/`; a receipt already made for an assignment in the same course can be reused. Add its UserInstall-relative path as `metadata.canvas.read_aloud_receipt`, then put the marker on its own line directly above the full passage in that STIMULUS's `prompt`, for example `"<!-- cse:read-aloud -->\n<p>At dawn, the river was still rising.</p>"`. Use one recording per quiz, on a passage at least one question uses.
+
+During the ordinary check-in, name the recording and the passage that follows **Listen to this passage**. Keep the same receipt and passage if you need to resume a push; if the Engine reports `held`, restore them rather than changing the recording mid-push. Tell the teacher the player has been heard in Quiz Preview but not yet from a student's own attempt.
+
 ## Quiz styles: MC and MC+Why
 
 A quiz is one of two styles. Use **MC** unless the teacher asks for **MC+Why** (in those words or as "make them explain their answers") or `Teacher_Override.md` makes MC+Why the default. Name the style in the check-in.
