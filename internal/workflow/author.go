@@ -144,6 +144,24 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 		report.Path, err = s.movePushed(path, doc.Course, doc.Title, doc.Created.AssignmentID)
 		return report, err
 	}
+	player := ""
+	readAloudFileID := int64(0)
+	if doc.ReadAloudReceipt != "" {
+		receipt, e := assignmentReadAloudReceipt(s.Root, doc.ReadAloudReceipt)
+		if e != nil {
+			return report, e
+		}
+		if c := doc.Created; c != nil && ((c.ReadAloudFileID > 0 && c.ReadAloudFileID != receipt.File.ID) || (c.ReadAloudFileID == 0 && (c.AssignmentID > 0 || c.Assignment.Status != ""))) {
+			report.Status = "held"
+			report.Message = fmt.Sprintf("read_aloud_receipt %q differs from the original create attempt; restore the original receipt before resuming", doc.ReadAloudReceipt)
+			return report, nil
+		}
+		if e = s.verifyAssignmentReadAloud(ctx, doc.ReadAloudReceipt, receipt, course.ID); e != nil {
+			return report, e
+		}
+		readAloudFileID = receipt.File.ID
+		player = readAloudPlayer(course.ID, readAloudFileID)
+	}
 	if doc.AssignmentGroupID != nil && (doc.Created == nil || !definite(doc.Created.Assignment)) {
 		if err = s.checkAssignmentGroupTarget(ctx, course.ID, *doc.AssignmentGroupID); err != nil {
 			return report, err
@@ -165,6 +183,15 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 			return report, fmt.Errorf("group assignment target: %w", err)
 		}
 	}
+	if readAloudFileID > 0 && (doc.Created == nil || doc.Created.ReadAloudFileID == 0) {
+		if doc.Created == nil {
+			doc.Created = &domain.CreatedResources{}
+		}
+		doc.Created.ReadAloudFileID = readAloudFileID
+		if err = workspace.WriteDocument(path, &doc, body); err != nil {
+			return report, err
+		}
+	}
 	resumingModule := doc.Created != nil && definite(doc.Created.Module) && doc.ModuleID > 0
 	bound := body
 	if len(doc.Tiers) > 0 {
@@ -176,6 +203,9 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 			}
 			return report, nil
 		}
+	}
+	if player != "" {
+		bound = strings.Replace(bound, domain.ReadAloudMarker, player, 1)
 	}
 	html, err := render.TeachingHTML(bound, doc.BodyFormat)
 	if err != nil {
@@ -267,7 +297,11 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 			c.AssignmentID = a.ID
 			c.URL = a.HTMLURL
 			c.Assignment = domain.ActionOutcome{Status: "succeeded", ID: a.ID}
-			c.SavedHTML = a.Description
+			if player == "" {
+				c.SavedHTML = a.Description
+			} else if saved := removeReadAloudVerifier(a.Description, player); strings.Contains(saved, player) {
+				c.SavedHTML = saved
+			}
 			createdNow = true
 		}
 		if err = save(); err != nil {
@@ -301,6 +335,11 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 	}
 	if live.ID != c.AssignmentID || live.CourseID != course.ID {
 		return report, fmt.Errorf("Canvas returned a different assignment/course identity; construction held")
+	}
+	if player != "" && !strings.Contains(removeReadAloudVerifier(live.Description, player), player) {
+		report.Status = "held"
+		report.Message = "Canvas did not confirm the expected read-aloud player; check the assignment's recording in Canvas before resuming"
+		return report, nil
 	}
 	if createdNow && doc.AssignmentGroupID != nil && !sameOptionalInt64(live.AssignmentGroupID, doc.AssignmentGroupID) {
 		report.Status = "held"
@@ -576,6 +615,9 @@ func createFields(d domain.AssignmentDocument, html string) map[string]any {
 func sameCreateCore(a Assignment, d domain.AssignmentDocument, html string) bool {
 	if d.Created != nil && d.Created.SavedHTML != "" {
 		html = d.Created.SavedHTML // Canvas's confirmed normalization, persisted on create.
+	}
+	if d.Created != nil && d.Created.ReadAloudFileID > 0 {
+		a.Description = removeReadAloudVerifier(a.Description, readAloudPlayer(d.CourseID, d.Created.ReadAloudFileID))
 	}
 	p, e := domain.ParseDecimal(a.Points.String())
 	groupID := int64(0)

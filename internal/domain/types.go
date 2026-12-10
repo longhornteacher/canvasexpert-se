@@ -246,6 +246,7 @@ type CreatedResources struct {
 	StartedAt           string                      `yaml:"create_started_at,omitempty"`
 	IntendedHTML        string                      `yaml:"intended_html,omitempty"`
 	SavedHTML           string                      `yaml:"saved_html,omitempty"`
+	ReadAloudFileID     int64                       `yaml:"read_aloud_file_id,omitempty"`
 	AssignmentID        int64                       `yaml:"assignment_id,omitempty"`
 	RubricID            int64                       `yaml:"rubric_id,omitempty"`
 	RubricAssociationID int64                       `yaml:"rubric_association_id,omitempty"`
@@ -290,6 +291,7 @@ type AssignmentDocument struct {
 	AssignmentID                   int64                   `yaml:"assignment_id,omitempty"`
 	Title                          string                  `yaml:"title"`
 	BodyFormat                     string                  `yaml:"body_format,omitempty"`
+	ReadAloudReceipt               string                  `yaml:"read_aloud_receipt,omitempty"`
 	Points                         Decimal                 `yaml:"points"`
 	SubmissionTypes                []string                `yaml:"submission_types"`
 	AssignmentGroupID              *int64                  `yaml:"assignment_group_id,omitempty"`

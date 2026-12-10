@@ -32,7 +32,7 @@ func optional(p *string) string {
 
 // buildAssignmentReview previews a create document: the directions exactly as
 // render.MarkdownHTML will write them, and each hub tier page.
-func buildAssignmentReview(path string) (ReviewModel, error) {
+func buildAssignmentReview(root, path string) (ReviewModel, error) {
 	var doc domain.AssignmentDocument
 	body, e := workspace.ReadDocument(path, &doc)
 	if e != nil {
@@ -43,6 +43,17 @@ func buildAssignmentReview(path string) (ReviewModel, error) {
 	}
 	if doc.Created != nil && doc.Created.Complete {
 		return ReviewModel{}, fmt.Errorf("this assignment was already created; nothing to review")
+	}
+	var recording ReviewFact
+	if doc.ReadAloudReceipt != "" {
+		receipt, err := assignmentReadAloudReceipt(root, doc.ReadAloudReceipt)
+		if err != nil {
+			return ReviewModel{}, err
+		}
+		file := filepath.Base(filepath.FromSlash(strings.ReplaceAll(receipt.SourcePath, "\\", "/")))
+		recording = fact("Read-aloud recording", fmt.Sprintf("%s (Canvas file %d) · %s", file, receipt.File.ID, doc.ReadAloudReceipt))
+		preview := "<p>" + readAloudLabel + "</p>\n<p>[MP3 player for " + html.EscapeString(file) + "]</p>"
+		body = strings.Replace(body, domain.ReadAloudMarker, preview, 1)
 	}
 	directions, e := render.TeachingHTML(previewTierLinks(body), doc.BodyFormat)
 	if e != nil {
@@ -65,6 +76,9 @@ func buildAssignmentReview(path string) (ReviewModel, error) {
 			fact("Published", fmt.Sprint(doc.Published)),
 		},
 		Frames: []ReviewFrame{{Label: "Directions (HTML field)", HTML: directions, PrintHTML: printed}}}
+	if doc.ReadAloudReceipt != "" {
+		card.Facts = append(card.Facts, recording)
+	}
 	addAudienceReview(&card, doc.Audience)
 	if doc.AssignmentGroupID != nil {
 		card.Facts = append(card.Facts, fact("Assignment group", optionalAssignmentGroup(doc.AssignmentGroupID)))

@@ -46,6 +46,20 @@ Write a draft in the course's `drafts/` folder using the fields in `engine_refer
 
 For a book-club or collaborative group unit, read `group-work.md` first. It is the workflow guide and states the current group-work limits. The notes below are operation-specific details for authoring within that scope.
 
+## Add a read-aloud recording to a new assignment
+
+Ask the teacher for the MP3 and which passage it reads. Upload it to the destination course with `upload_file` (CLI `upload-file`), choose `course` access and save the receipt beside the draft under `courses/`. Everybody who can open the assignment should be able to use the player.
+
+Set `body_format: html` and add the UserInstall-relative receipt path. For example, use `read_aloud_receipt: courses/ela7/drafts/river-passage-audio.json`. After the general directions, put the marker directly above the passage.
+
+```html
+<p>Read the passage and answer the questions below.</p>
+<!-- cse:read-aloud -->
+<p>At dawn, the river was still rising. Mira tied a blue ribbon to the bridge rail.</p>
+```
+
+During the ordinary draft check-in, name the recording and the passage that follows **Listen to this passage**. Keep the complete text and the same receipt if you need to resume a push. The Engine inserts the player when it pushes the new assignment.
+
 ## Collaborative groups and book clubs
 
 Use `cse groups <course>` (or MCP `list_group_sets`) to inspect collaborative group sets. `cse groups <course> --set <ID>` lists its clubs, stable-ref/alias memberships, unassigned students, pending requests, and roster completeness; `--members <GROUP_ID>` reads one exact club. No student names, Canvas user IDs, logins, SIS IDs or contacts are returned. Differentiation tags are intentionally excluded. Use `pull-group-set <course> <set-ID>` to create an editable exact-ID baseline, then make only the requested name/settings changes or add keyed clubs and `push` the document. Omitted clubs/settings are preserved. The Engine checks course, group-set and club identity before writes and records created IDs so a partly completed setup can resume.

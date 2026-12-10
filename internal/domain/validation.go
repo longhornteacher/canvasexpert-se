@@ -122,6 +122,9 @@ func ValidateAssignment(d AssignmentDocument, body string) error {
 	if e := ValidateBodyFormat(d.BodyFormat); e != nil {
 		return e
 	}
+	if e := validateReadAloud(d, body); e != nil {
+		return e
+	}
 	if d.Operation != "create" && d.BodyFormat != "" && d.BodyFormat != "html" {
 		return fmt.Errorf("existing assignment documents use HTML; body_format must be html or omitted")
 	}
@@ -419,7 +422,7 @@ func validateCreated(d AssignmentDocument) error {
 	if e := ValidateRubricSelection(c.RubricSelection, d.Rubric); e != nil {
 		return e
 	}
-	for _, id := range []int64{c.AssignmentID, c.RubricID, c.RubricAssociationID, c.ModuleItemID} {
+	for _, id := range []int64{c.AssignmentID, c.RubricID, c.RubricAssociationID, c.ModuleItemID, c.ReadAloudFileID} {
 		if id < 0 {
 			return fmt.Errorf("created resource id cannot be negative")
 		}

@@ -176,7 +176,7 @@ func BuildReview(root, path string) (ReviewModel, error) {
 	case "page":
 		m, e = buildPageReview(path)
 	case "assignment":
-		m, e = buildAssignmentReview(path)
+		m, e = buildAssignmentReview(root, path)
 	case "quiz":
 		m, e = buildQuizReview(path)
 	case "results":

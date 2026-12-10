@@ -52,7 +52,7 @@ func EngineFormatSection(section string) (string, error) {
 	var headings []string
 	switch section {
 	case "assignment":
-		headings = []string{"### Paper assignments, assignment groups and cross-course copies", "### Existing rubrics and personal library", "### Differentiated hub (assignments)", "## Individual assignment audiences from clubs"}
+		headings = []string{"### Assignment passage read-aloud", "### Paper assignments, assignment groups and cross-course copies", "### Existing rubrics and personal library", "### Differentiated hub (assignments)", "## Individual assignment audiences from clubs"}
 	case "page":
 		headings = []string{"### Standalone Pages and rich bodies", "### Course Page audiences from clubs"}
 	case "module":

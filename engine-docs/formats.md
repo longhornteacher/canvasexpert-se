@@ -90,6 +90,30 @@ Each action re-reads its exact quiz/item immediately before PATCH. A requested f
 
 For a revised linked file, first use `upload_file` / `upload-file` with a reusable receipt, explicit access and an intentional fresh upload when bytes change. Preserve the original file and receipt. Substitute only the requested rich-HTML reference using the verified receipt's stable course-file link and full Canvas origin (see Course-file receipts and native links). Do not use signed response URLs as source mappings or reupload on content-edit resumption. Unsupported attachment/media representations need a specific Canvas-side correction; independent text edits can proceed. Local tests establish narrow payloads and conflict/resume behavior; student rendering, permissions and attempt effects need separate live observation. Text editing does not promise regrading past attempts.
 
+### Assignment passage read-aloud
+
+A schema 1 assignment create can add one MP3 with `read_aloud_receipt`. Use `upload-file COURSE FILE --access course --receipt PATH` (MCP `upload_file`) and save the completed receipt beside the assignment draft under `courses/`. In the draft, use a UserInstall-relative receipt path and `body_format: html`. Put exactly one standalone `<!-- cse:read-aloud -->` comment immediately above the full written passage.
+
+```markdown
+---
+schema: 1
+kind: assignment
+operation: create
+course: ELA7
+title: The rising river
+points: 0
+submission_types: [none]
+post_to_sis: false
+body_format: html
+read_aloud_receipt: courses/ela7/drafts/river-passage-audio.json
+---
+<p>Read the passage and answer the questions below.</p>
+<!-- cse:read-aloud -->
+<p>At dawn, the river was still rising. Mira tied a blue ribbon to the bridge rail.</p>
+```
+
+Draft review identifies the recording and shows where **Listen to this passage** will appear. Push checks the receipt and live file in the routed Canvas course before creating any content. The file must be an MP3 with course access. The Engine replaces the marker with the label and inline player and sends a stable, course-scoped file URL. Canvas may add its own verifier when saving. Keep the original receipt for resume. The Engine holds an unfinished create if the receipt points to a different file after a create attempt. The field is available on new ordinary assignments.
+
 ### Existing rubrics and personal library
 
 `rubrics COURSE [--include-account]` (MCP `list_rubrics {course, include_account?}`) paginates the course rubric catalog and, on request, its verified school account catalog. Rows contain ID, title, points, scope and criterion count. Missing criterion data triggers a detail read; an unavailable count stays unknown. Account permission failures leave course results usable with a plain limitation. No student assessments or associations are requested or exported.

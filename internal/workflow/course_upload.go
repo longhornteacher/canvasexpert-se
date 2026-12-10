@@ -52,6 +52,7 @@ type CourseUploadReport struct {
 
 type courseAssetFolder struct {
 	ID          int64  `json:"id"`
+	ParentID    int64  `json:"parent_folder_id"`
 	ContextID   int64  `json:"context_id"`
 	ContextType string `json:"context_type"`
 	Locked      bool   `json:"locked"`
@@ -168,16 +169,21 @@ func fileUploadReady(file canvas.File) bool {
 }
 
 func (s *Service) readCourseAsset(ctx context.Context, courseID, id int64) (canvas.File, error) {
+	file, _, err := s.readCourseAssetWithFolder(ctx, courseID, id)
+	return file, err
+}
+
+func (s *Service) readCourseAssetWithFolder(ctx context.Context, courseID, id int64) (canvas.File, courseAssetFolder, error) {
 	var file canvas.File
 	err := s.Client.Get(ctx, fmt.Sprintf("/api/v1/courses/%d/files/%d", courseID, id), &file)
 	if err != nil {
-		return file, err
+		return file, courseAssetFolder{}, err
 	}
 	if file.ID != id || file.FolderID <= 0 {
-		return file, fmt.Errorf("returned file identity is not the requested course asset")
+		return file, courseAssetFolder{}, fmt.Errorf("returned file identity is not the requested course asset")
 	}
-	_, err = s.assetFolder(ctx, courseID, file.FolderID)
-	return file, err
+	folder, err := s.assetFolder(ctx, courseID, file.FolderID)
+	return file, folder, err
 }
 
 // UploadCourseFile resolves the configured course and preserves a small asset
