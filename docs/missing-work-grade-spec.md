@@ -58,6 +58,8 @@ Unverified; check on a disposable assignment in CS8:
 
 Record the results in `engine-capabilities.md` and `capabilities.go` as Canvas Live evidence.
 
+Status 2026-12-09: not run. A read-only GET of the CS8 late policy shows the missing-submission policy off (`missing_submission_deduction_enabled: false`, deduction 100) and the late policy on (10 per day, 30% lowest). The setting is course-wide, and CS8 has real students with work Canvas already marks missing (at least 32 submissions on the first page alone), so turning it on could grade real work at once. The teacher chose to skip the check. Run it in a course with no real students (only the Test Student). The `cse-probe` tool has no late-policy write yet.
+
 ## Fallback path: Engine posts the grade
 
 Build this only if the live check shows a gap that matters to the teacher, for example the policy skips a submission type the teacher uses, or it cannot reach work that is already missing.
