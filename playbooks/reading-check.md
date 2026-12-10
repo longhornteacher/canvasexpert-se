@@ -10,7 +10,9 @@ Use `pull_work` as in `score.md`. Each recording, whether Canvas Media Recording
 
 ## 2. Get a verbatim transcript for each recording
 
-Use whatever you have: listen to the file yourself if you can hear audio, or run a transcription tool you have access to. Open the saved file through your own client or tools; `read_workspace_asset` returns bytes as text, which you cannot hear.
+Use whatever you have: listen to the file yourself if you can hear audio, or run a transcription tool you have access to. `read_audio` returns the recording's sound (its audio track only, much smaller than the video) as audio content, for a client that passes audio to you; `read_workspace_asset` returns bytes as text, which you cannot hear. A shell or transcription tool can also open the saved file directly.
+
+`read_audio` reports `audio_kbps`. A recording minutes long at only a few kbps (speech is usually near 128) almost certainly has no sound: the microphone was off or blocked. Report it to the teacher as "no sound recorded", with its length, and don't transcribe it.
 
 If you can neither listen nor transcribe here, say so in one sentence and offer the teacher two ways forward: open this folder in an agent app that can run a transcription tool or hear audio, or listen in SpeedGrader and say which parts each student read. Don't score from guesses.
 
