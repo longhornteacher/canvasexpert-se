@@ -79,3 +79,45 @@ In the Windows in-app Chromium browser, New Quizzes **Preview as a student** sho
 This evidence is from a Quiz Preview attempt. Enrolled-student access and classroom-device listening remain pending. [Canvas guidance on Quiz Preview](https://community.instructure.com/en/instructure/kb/articles/661072-how-do-i-preview-a-quiz-in-new-quizzes)
 
 After verification, the three disposable assignments, the New Quiz and its associated assignment, and both Canvas copies of the MP3 were deleted from Collab. The API confirmed each object was absent.
+
+### Planned New Quiz receipt workflow
+
+**Checkpoint.** The assignment receipt workflow is implemented. The Collab New Quiz probe above verified playback through the existing stimulus HTML path. The New Quiz receipt workflow below is specified for the next development session.
+
+A new QuizForge draft will take one optional read-aloud recording under `metadata.canvas.read_aloud_receipt`. Reuse the completed receipt from an assignment in the same course, or use `upload-file COURSE FILE --access course --receipt PATH` (MCP `upload_file`). Keep the receipt with the draft under `courses/` and use its UserInstall-relative path. Put one standalone `<!-- cse:read-aloud -->` comment directly above the full passage in the prompt of a `STIMULUS` referenced by at least one question.
+
+```json
+{
+  "quizforge_version": "3.0-json",
+  "title": "The rising river",
+  "metadata": {
+    "canvas": {
+      "read_aloud_receipt": "courses/ela7/drafts/river-passage-audio.json"
+    }
+  },
+  "items": [
+    {
+      "type": "STIMULUS",
+      "id": "river",
+      "title": "The rising river",
+      "layout": "below",
+      "prompt": "<!-- cse:read-aloud -->\n<p>At dawn, the river was still rising. Mira tied a blue ribbon to the bridge rail.</p>"
+    },
+    {
+      "type": "ESSAY",
+      "id": "ribbon",
+      "stimulus_id": "river",
+      "points": 1,
+      "prompt": "<p>What could Mira learn by watching the ribbon?</p>"
+    },
+    {"type": "STIMULUS_END"}
+  ]
+}
+```
+
+1. Extend QuizForge validation and draft review. Without contacting Canvas, enforce one marker in a linked stimulus and show the recording and its location. Reserve the marker for drafts that supply a receipt.
+2. Reuse the assignment checks for the local receipt, MP3, routed Canvas origin and course, and live file and folder access. Resolve the file before creating a quiz or its related tier Pages. Use the full Canvas origin and the verified course-file download path that played in Collab. Replace the marker with **Listen to this passage** and the inline player. Keep the full passage in place and keep signed URLs and local paths out of the payload.
+3. Pin the verified file ID and stimulus ID in the quiz sidecar before the first Canvas write. Resume using that same file and stimulus. Hold an in-progress quiz when either changes or the receipt is removed. Use the native stimulus builder for this workflow. If it cannot open, hold the draft before publication and resume it through the same sidecar. Keep the existing copy-into-questions fallback for ordinary quizzes.
+4. Test offline validation and review, rejection before writes, placement and passage preservation, unavailable native builder, and same-file resume with changed-receipt rejection. Then document the shipped contract in `engine-docs/formats.md` and `workspace-template/playbooks/quizzes.md` and update both capability views. The authoring playbook should include the usual teacher check-in with the recording and passage identified. Record receipt-binding tests separately from the earlier playback probe.
+
+The main Engine entry points are `internal/workflow/quizforge.go`, `internal/workflow/quiz_author.go`, `internal/workflow/review_author.go`, `internal/mcpserver/operations.go`, and the assignment receipt helpers in `internal/workflow/assignment_read_aloud.go`.
