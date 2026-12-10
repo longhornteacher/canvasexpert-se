@@ -1,6 +1,6 @@
 # Student read-aloud recording check
 
-**Status** Implemented in Dev with local tests (2026-12-10); no Canvas Live run yet. As built, the command takes no COURSE argument: the packet path identifies the course. Build step 3 (MCP audio content) was not done: the agent opens the saved recording through its own client. The playbook is seed `playbooks/reading-check.md`; file shapes are in [formats.md](../engine-docs/formats.md).
+**Status** Implemented in Dev with local tests (2026-12-10); no Canvas Live run yet. As built, the command takes no COURSE argument: the packet path identifies the course. Build step 3 was added on 2026-12-10 as MCP `read_audio`: it cuts the audio track out of an MP4/MOV recording in Go (no ffmpeg, no re-encoding) and returns it as MCP audio content; no client has yet been shown to pass it to its model. The playbook is seed `playbooks/reading-check.md`; file shapes are in [formats.md](../engine-docs/formats.md).
 
 ## Teacher experience
 

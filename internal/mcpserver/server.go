@@ -692,6 +692,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 	})
 	s.registerOperationTools(server)
 	s.registerWorkspaceTools(server)
+	s.registerAudioTool(server)
 	s.registerSessionTools(server)
 	return server, func() { cancel(); s.stopSessions() }
 }

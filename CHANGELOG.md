@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+- **MCP `read_audio`**: returns a student recording's sound as MCP audio content for an agent that can listen. Canvas recordings (MP4 video, even when named `.webm`) are cut to their audio track in Go, without ffmpeg or re-encoding, usually a tenth of the size; MP3, WAV, Ogg and FLAC pass through. It reports duration and audio bitrate, which exposes recordings with no sound. Local tests, plus nine real recordings remuxed with identical audio; no client has yet been shown to pass the audio to its model.
+
 ## 2.9.0 (2026-12-10)
 
 - A per-course **minimum grade** (Courses page, percent of points) for work not turned in and blank or non-effort work. A pull of an assignment lists students whose own due date has passed with nothing turned in and no grade; a `not-turned-in` results row enters the minimum for one student on the teacher's go-ahead after re-checking Canvas, never replacing a grade and never changing course settings (when Canvas's own missing-submission grade is on, the Engine enters nothing). Work the agent marks `blank_work` gets the minimum the way an honest attempt gets the effort floor, including New Quiz fudge points. Parent reports and work habits still say not turned in for that grade.
