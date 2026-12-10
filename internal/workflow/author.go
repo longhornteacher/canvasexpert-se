@@ -600,7 +600,7 @@ func createFields(d domain.AssignmentDocument, html string) map[string]any {
 	fields := assignmentLevelFields(d.DueAt, d.UnlockAt, d.LockAt, d.AssignmentGroupID, d.PostToSIS)
 	fields["name"], fields["description"], fields["points_possible"], fields["grading_type"], fields["submission_types"], fields["published"] = d.Title, html, d.Points, "points", d.SubmissionTypes, false
 	// Canvas defaults to unlimited submissions; CE-SE's default is one.
-	if slices.Contains(d.SubmissionTypes, "online_text_entry") || slices.Contains(d.SubmissionTypes, "online_upload") {
+	if slices.Contains(d.SubmissionTypes, "online_text_entry") || slices.Contains(d.SubmissionTypes, "online_upload") || slices.Contains(d.SubmissionTypes, "media_recording") {
 		fields["allowed_attempts"] = 1
 		if d.AllowedAttempts != nil {
 			fields["allowed_attempts"] = *d.AllowedAttempts

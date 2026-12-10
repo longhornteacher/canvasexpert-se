@@ -166,7 +166,7 @@ func ValidateAssignment(d AssignmentDocument, body string) error {
 	seen := map[string]bool{}
 	for _, s := range d.SubmissionTypes {
 		// PlanEdit restricts a pulled New Quiz to a short list of assignment fields.
-		if s != "online_text_entry" && s != "online_upload" && s != "on_paper" && s != "none" && (s != "external_tool" || d.Operation == "create") {
+		if s != "online_text_entry" && s != "online_upload" && s != "media_recording" && s != "on_paper" && s != "none" && (s != "external_tool" || d.Operation == "create") {
 			return fmt.Errorf("unsupported submission type %q", s)
 		}
 		if seen[s] {

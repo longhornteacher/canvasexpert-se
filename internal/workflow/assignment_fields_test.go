@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -339,5 +340,22 @@ func TestAssignmentLevelFieldsOmitUnsetAndQuizGroupIDIsChecked(t *testing.T) {
 		if _, err := q.settings(); (err == nil) != ok {
 			t.Fatalf("assignment_group_id %q: err=%v", id, err)
 		}
+	}
+}
+
+// A read-aloud recording assignment takes Canvas Media Recording beside file
+// uploads and, like other online creates, one attempt by default.
+func TestCreateFieldsAcceptMediaRecording(t *testing.T) {
+	doc := domain.AssignmentDocument{Schema: 1, Kind: "assignment", Operation: "create", Course: "TEST", Title: "Read aloud", Points: domain.MustDecimal("100"), SubmissionTypes: []string{"media_recording", "online_upload"}}
+	if err := domain.ValidateAssignment(doc, "Record yourself reading."); err != nil {
+		t.Fatal(err)
+	}
+	fields := createFields(doc, "<p>Record yourself reading.</p>")
+	if fields["allowed_attempts"] != 1 || !reflect.DeepEqual(fields["submission_types"], []string{"media_recording", "online_upload"}) {
+		t.Fatalf("media recording create fields: %v", fields)
+	}
+	doc.SubmissionTypes = []string{"media_recording", "on_paper"}
+	if domain.ValidateAssignment(doc, "x") == nil {
+		t.Fatal("on_paper must stay alone")
 	}
 }

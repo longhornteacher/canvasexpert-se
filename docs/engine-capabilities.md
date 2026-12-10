@@ -224,6 +224,8 @@ Read/write routes: modules use `GET`/bulk `PUT /courses/:id/modules/:id/assignme
 
 `set-file-access COURSE FILE_ID --access course|hidden|locked` (MCP `set_file_access`) changes an existing file. The upload-time access write was also fixed: it sends only `locked` and `hidden` (plus clearing dates or a public visibility only when set), accepts the `inherit` visibility Canvas reports for course files (the old check demanded `course` and could never confirm), and includes Canvas's own explanation when a request is rejected. Live (LANG ARTS 7, file 19296035): `upload-file --access hidden` now completes and reads back hidden with `inherit` visibility, and `set-file-access` course/hidden/hidden read back correctly with the repeat writing nothing.
 
+Media Recording submissions on assignment create (`submission_types: [media_recording]`, alone or with `online_upload`/`online_text_entry`): added in Dev 2026-12-10, local tests only; pending live check.
+
 Copy an assignment between courses (`copy-assignment` / `copy_assignment`), paper (`on_paper`) assignments and `assignment_group_id`: added in Dev 2026-10-25, local tests only; pending live check.
 
 Not built: a browser page for assign-to (use `--preview`), an `assign` block on `copy_module`, and Collab intent manifests.
