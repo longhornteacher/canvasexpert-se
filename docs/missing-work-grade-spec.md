@@ -1,6 +1,6 @@
 # Spec: minimum grade for missing and blank work
 
-Status: proposed; scope decided 2026-12-09. Not implemented.
+Status: implemented in Dev 2026-12-10, local tests only; Canvas Live check pending.
 Date: 2026-12-09 (revised the same day after review).
 
 ## Problem
@@ -36,8 +36,8 @@ Validation: when both are set, `effort_floor` must be at least `minimum_grade`; 
 - **Not yet missing:** a student whose own due date (Canvas's `cached_due_date`, which includes personal dates) has not passed is not recorded, because the work is not late yet. An assignment with no due date is reported and not written; the teacher decides.
 - **Existing grade:** a student who already has a grade on that assignment is reported and left alone. The Engine never replaces a grade the teacher entered.
 - **Canvas's own policy:** if the course has Canvas's missing-submission policy turned on, Canvas already grades this work. The Engine reads that setting (`missing_submission_deduction_enabled` on the course late policy, which `timetable.go` already fetches), reports it and writes no minimum, so the two never stack. It never changes the setting.
-- **Write:** a separate grade-row form, `evidence: not-turned-in`, for the whole student. It does **not** change component-level `evidence: missing`, which means one blank part scores 0 and backs the blank written-item rules (2.7.2–2.7.5).
-- At write time the Engine checks live Canvas still has no submission and no grade, enters the percent of points as the grade, adds the comment from the playbook template if one exists (the Engine fills only the numbers), and reports the row as `not-turned-in`, not as an assessment.
+- **Write:** a separate results operation, `operation: not-turned-in` with a `not_turned_in` body (optional `feedback`), for the whole student. It does **not** change component-level `evidence: missing`, which means one blank part scores 0 and backs the blank written-item rules (2.7.2–2.7.5). (Built as its own operation rather than an `evidence` value on a grade row: a grade row carries an attempt, components and a rubric, none of which exist here.)
+- At write time the Engine checks live Canvas still has no submission and no grade and that the due date has passed, enters the percent of points as the grade, adds the row's `feedback` as a comment if there is one (no attempt named), and reports the row as `not-turned-in`, not as an assessment. The comment wording is the agent's, guided by `score.md`; the Engine writes it as given. The blank-work "Entered as N/P (class minimum)" line follows the existing floor line in Go.
 - It follows the normal "report, then write on go-ahead" rule.
 - The honest-effort floor never applies to this row. There is no late timing.
 

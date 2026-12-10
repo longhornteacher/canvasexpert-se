@@ -21,6 +21,10 @@ type Course struct {
 	// EffortFloor is the lowest grade the teacher enters for an honest attempt,
 	// as a percent of the assignment's points; nil means no floor.
 	EffortFloor *Decimal `yaml:"effort_floor,omitempty" json:"effort_floor,omitempty"`
+	// MinimumGrade is the grade the teacher enters for work not turned in and
+	// for blank or non-effort work, as a percent of the assignment's points;
+	// nil means no minimum. The Engine enters it only per student on go-ahead.
+	MinimumGrade *Decimal `yaml:"minimum_grade,omitempty" json:"minimum_grade,omitempty"`
 	// LateWork holds this course's own late-work settings; a line set here wins
 	// over the same line in context/grading.md.
 	LateWork *LateWorkPolicy `yaml:"late_work,omitempty" json:"late_work,omitempty"`
@@ -329,6 +333,27 @@ type PacketDocument struct {
 	DirectionImages []Attachment `yaml:"direction_images,omitempty"`
 	// WrittenItems lists a New Quiz's written items with their Canvas points.
 	WrittenItems []WrittenItem `yaml:"written_items,omitempty"`
+	// NotTurnedIn lists assigned students with no submission and no grade
+	// after their own due date, recorded only when the course has a
+	// minimum_grade. They have no student-work file.
+	NotTurnedIn []NotTurnedInStudent `yaml:"not_turned_in,omitempty"`
+}
+
+// NotTurnedInStudent is one student the pull found with nothing turned in.
+type NotTurnedInStudent struct {
+	StudentRef string `yaml:"student_ref"`
+	Alias      string `yaml:"alias,omitempty"`
+	DueAt      string `yaml:"due_at"`
+}
+
+// NotTurnedInOperation enters the course's minimum_grade for a student who
+// turned nothing in. It is a policy grade, not an assessment of work.
+type NotTurnedInOperation struct {
+	// Feedback is an optional comment; empty posts the grade alone.
+	Feedback string        `yaml:"feedback,omitempty"`
+	Outcome  ActionOutcome `yaml:"outcome,omitempty"`
+	// Entered is the grade the Engine entered, as a number. Engine-owned.
+	Entered string `yaml:"entered,omitempty"`
 }
 
 // WrittenItem is one New Quiz essay or file-upload item. Responses may name
@@ -428,10 +453,10 @@ type WrittenResponse struct {
 	// differs from ItemID: the question was edited after the attempt, so the
 	// attempt keeps the earlier item. The item-score write targets it.
 	QuizItemID string `yaml:"quiz_item_id,omitempty"`
-	Prompt string `yaml:"prompt,omitempty"`
-	Type   string `yaml:"type"`
-	HTML   string `yaml:"html,omitempty"`
-	Text   string `yaml:"text,omitempty"`
+	Prompt     string `yaml:"prompt,omitempty"`
+	Type       string `yaml:"type"`
+	HTML       string `yaml:"html,omitempty"`
+	Text       string `yaml:"text,omitempty"`
 }
 type WrittenFile struct {
 	ItemID string `yaml:"item_id"`
@@ -627,7 +652,11 @@ type GradeOperation struct {
 	Assessment Decimal            `yaml:"assessment"`
 	// HonestEffort is the agent's judgment that this is a genuine attempt, which
 	// lets the course's effort floor raise the entered grade (never the assessment).
-	HonestEffort   bool             `yaml:"honest_effort,omitempty"`
+	HonestEffort bool `yaml:"honest_effort,omitempty"`
+	// BlankWork is the agent's judgment that this is blank, placeholder or
+	// non-effort work, which lets the course's minimum_grade raise the entered
+	// grade (never the assessment). It excludes HonestEffort.
+	BlankWork      bool             `yaml:"blank_work,omitempty"`
 	Feedback       string           `yaml:"feedback"`
 	Header         string           `yaml:"header,omitempty"`
 	TeacherNote    string           `yaml:"teacher_note,omitempty"`
@@ -657,6 +686,7 @@ type StudentResult struct {
 	CommentOnly    *CommentOnlyOperation `yaml:"comment_only,omitempty"`
 	ReviseFeedback *FeedbackRevision     `yaml:"revise_feedback,omitempty"`
 	LateOnly       *LateOnlyOperation    `yaml:"late_only,omitempty" json:"late_only,omitempty"`
+	NotTurnedIn    *NotTurnedInOperation `yaml:"not_turned_in,omitempty" json:"not_turned_in,omitempty"`
 }
 
 // LateOnlyOperation changes Canvas lateness fields without changing the
@@ -683,7 +713,11 @@ type CommentOnlyOperation struct {
 	// HonestEffort is the agent's explicit judgment that the written work is a
 	// genuine try. With item_scores and a course effort_floor it raises the
 	// whole-quiz total to the floor, never lowering it.
-	HonestEffort      bool          `yaml:"honest_effort,omitempty"`
+	HonestEffort bool `yaml:"honest_effort,omitempty"`
+	// BlankWork is the agent's judgment that the work is blank or non-effort.
+	// With item_scores and a course minimum_grade it raises the whole-quiz
+	// total to that minimum, never lowering it. It excludes HonestEffort.
+	BlankWork         bool          `yaml:"blank_work,omitempty"`
 	ItemScoresOutcome ActionOutcome `yaml:"item_scores_outcome,omitempty"`
 	// QuizScore is the quiz total Canvas reported once item scores landed,
 	// as X/Y; the whole-assignment comment states it. The Engine owns it.

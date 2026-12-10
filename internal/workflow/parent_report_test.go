@@ -66,7 +66,7 @@ func TestParentWindowUsesEffectiveDueDatesAndCompleteInventory(t *testing.T) {
 		{UserID: 9, AssignmentID: 7, AssignmentVisible: boolPtr(true)},
 		{UserID: 9, AssignmentID: 9, AssignmentVisible: boolPtr(true)},
 	}
-	buildStudentReport(&course, subs, assignments, now, loc, start)
+	buildStudentReport(&course, subs, assignments, now, loc, start, nil)
 	got := map[int64]ParentWorkDueItem{}
 	for _, item := range course.WorkDue {
 		got[item.AssignmentID] = item
@@ -87,7 +87,7 @@ func TestParentInventoryWithholdsExplicitlyUnreleasedGrade(t *testing.T) {
 	a := Assignment{ID: 1, Name: "Private grade", Published: true, DueAt: str("2026-10-17T12:00:00-05:00"), Points: "10", SubmissionTypes: []string{"online_upload"}}
 	sub := Submission{UserID: 9, AssignmentID: 1, AssignmentVisible: boolPtr(true), Attempt: 1, Score: num("0"), EnteredScore: num("8"), GradedAt: str("2026-10-18T10:00:00-05:00"), PostedAtPresent: true, Comments: []SubmissionComment{{AuthorID: 77, Comment: "Unreleased feedback"}}}
 	course := ParentReportCourse{WorkDue: []ParentWorkDueItem{}}
-	buildStudentReport(&course, []Submission{sub}, map[int64]Assignment{1: a}, now, loc, now.AddDate(0, 0, -14))
+	buildStudentReport(&course, []Submission{sub}, map[int64]Assignment{1: a}, now, loc, now.AddDate(0, 0, -14), nil)
 	if len(course.WorkDue) != 1 {
 		t.Fatalf("inventory = %+v", course)
 	}
@@ -215,7 +215,7 @@ func TestWorkDueStatesGradeAndSubmissionSeparately(t *testing.T) {
 		{UserID: 9, AssignmentID: 9, Attempt: 1, SubmittedAt: at},
 	}
 	rs := ParentReportCourse{}
-	buildStudentReport(&rs, subs, as, now, loc, now.AddDate(0, 0, -14))
+	buildStudentReport(&rs, subs, as, now, loc, now.AddDate(0, 0, -14), nil)
 	got := map[int64]ParentWorkDueItem{}
 	for _, item := range rs.WorkDue {
 		got[item.AssignmentID] = item
@@ -270,7 +270,7 @@ func TestParentGradeAndSubmissionAreIndependent(t *testing.T) {
 			sub := tc.sub
 			sub.AssignmentID, sub.UserID = 1, 9
 			rs := ParentReportCourse{}
-			buildStudentReport(&rs, []Submission{sub}, map[int64]Assignment{1: a}, now, time.UTC, now.AddDate(0, 0, -14))
+			buildStudentReport(&rs, []Submission{sub}, map[int64]Assignment{1: a}, now, time.UTC, now.AddDate(0, 0, -14), nil)
 			if len(rs.WorkDue) != 1 {
 				t.Fatalf("work_due = %+v", rs.WorkDue)
 			}
@@ -312,7 +312,7 @@ func TestParentInventoryPreservesAssignmentExclusions(t *testing.T) {
 			sub := Submission{AssignmentID: 1, Missing: true, Score: num("0")}
 			tc.edit(&a, &sub)
 			rs := ParentReportCourse{}
-			buildStudentReport(&rs, []Submission{sub}, map[int64]Assignment{1: a}, now, time.UTC, now.AddDate(0, 0, -14))
+			buildStudentReport(&rs, []Submission{sub}, map[int64]Assignment{1: a}, now, time.UTC, now.AddDate(0, 0, -14), nil)
 			if tc.name == "not graded" {
 				if len(rs.WorkDue) != 1 || rs.WorkDue[0].Status != "no_grade" || rs.WorkDue[0].Current != nil {
 					t.Fatalf("ungraded required work must remain in inventory without a score: %+v", rs)
@@ -460,7 +460,7 @@ func TestParentFalseBulkVisibilityUsesAssignmentBatchAndKeepsStudentDue(t *testi
 			t.Fatalf("rows=%+v flags=%v", rows, flags)
 		}
 		course := ParentReportCourse{WorkDue: []ParentWorkDueItem{}}
-		buildStudentReport(&course, rows, map[int64]Assignment{7: assignments[0]}, now, loc, now.AddDate(0, 0, -14))
+		buildStudentReport(&course, rows, map[int64]Assignment{7: assignments[0]}, now, loc, now.AddDate(0, 0, -14), nil)
 		if id == 9 && (len(course.WorkDue) != 1 || course.WorkDue[0].Submission != "no_online_submission" || !strings.Contains(course.WorkDue[0].DueAt, "2026-10-16")) {
 			t.Fatalf("visible override: %+v", course)
 		}

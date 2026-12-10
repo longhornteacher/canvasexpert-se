@@ -20,6 +20,7 @@ type courseRow struct {
 	State               string
 	Owner               string
 	Floor               string // honest-effort floor, percent of points; blank is none
+	Minimum             string // minimum grade for missing or blank work, percent; blank is none
 	Cutoff              string // late-work limit in school days; blank is none
 	Active, Unpublished bool
 }
@@ -70,7 +71,7 @@ func (h *Hub) coursesPage(w http.ResponseWriter, r *http.Request) {
 		seen[c.ID] = true
 		row := courseRow{ID: c.ID, Name: c.Name, Code: c.Code, State: c.State, Unpublished: c.State == "unpublished", Nick: ""}
 		if known, ok := configured[c.ID]; ok {
-			row.Nick, row.Active, row.Owner, row.Floor = known.Nickname, known.Current, known.Owner, floorText(known.EffortFloor)
+			row.Nick, row.Active, row.Owner, row.Floor, row.Minimum = known.Nickname, known.Current, known.Owner, floorText(known.EffortFloor), floorText(known.MinimumGrade)
 			row.Cutoff = cutoffText(known.LateWork)
 		}
 		rows = append(rows, row)
@@ -81,7 +82,7 @@ func (h *Hub) coursesPage(w http.ResponseWriter, r *http.Request) {
 	})
 	for _, c := range config.Courses {
 		if !seen[c.ID] {
-			rows = append(rows, courseRow{ID: c.ID, Name: c.Nickname, Nick: c.Nickname, Active: c.Current, Owner: c.Owner, Floor: floorText(c.EffortFloor), Cutoff: cutoffText(c.LateWork)})
+			rows = append(rows, courseRow{ID: c.ID, Name: c.Nickname, Nick: c.Nickname, Active: c.Current, Owner: c.Owner, Floor: floorText(c.EffortFloor), Minimum: floorText(c.MinimumGrade), Cutoff: cutoffText(c.LateWork)})
 		}
 	}
 	team, _ := workspace.ReadTeam(h.root)
@@ -129,6 +130,11 @@ func (h *Hub) saveCourses(w http.ResponseWriter, r *http.Request) {
 			h.redirect(w, r, "/courses", "", "Not saved: the honest-effort floor is a percent from 1 to 100, such as 50, or blank for none.")
 			return
 		}
+		minimum, minimumSent, ok := parseMinimum(r.PostForm, "minimum_"+raw)
+		if !ok {
+			h.redirect(w, r, "/courses", "", "Not saved: the minimum grade is a percent from 0 to 100, such as 20, or blank for none.")
+			return
+		}
 		cutoff, cutoffSent, ok := parseCutoff(r.PostForm, "cutoff_"+raw)
 		if !ok {
 			h.redirect(w, r, "/courses", "", "Not saved: the late-work limit is a whole number of school days from 0 to 60, or blank for none.")
@@ -143,6 +149,13 @@ func (h *Hub) saveCourses(w http.ResponseWriter, r *http.Request) {
 			}
 			config.Courses[i].Current = active
 			config.Courses[i].EffortFloor = floor
+			if minimumSent {
+				config.Courses[i].MinimumGrade = minimum
+			}
+			if m, f := config.Courses[i].MinimumGrade, config.Courses[i].EffortFloor; m != nil && f != nil && f.Cmp(*m) < 0 {
+				h.redirect(w, r, "/courses", "", "Not saved: the honest-effort floor can't be lower than the minimum grade, or blank work would score above a real try.")
+				return
+			}
 			continue
 		}
 		if !active {
@@ -152,7 +165,11 @@ func (h *Hub) saveCourses(w http.ResponseWriter, r *http.Request) {
 			h.redirect(w, r, "/courses", "", "Every active course needs a nickname.")
 			return
 		}
-		added = append(added, domain.Course{Nickname: nick, ID: id, Current: true, EffortFloor: floor, LateWork: withCutoff(nil, cutoff)})
+		if minimum != nil && floor != nil && floor.Cmp(*minimum) < 0 {
+			h.redirect(w, r, "/courses", "", "Not saved: the honest-effort floor can't be lower than the minimum grade, or blank work would score above a real try.")
+			return
+		}
+		added = append(added, domain.Course{Nickname: nick, ID: id, Current: true, EffortFloor: floor, MinimumGrade: minimum, LateWork: withCutoff(nil, cutoff)})
 	}
 	config.Courses = append(config.Courses, added...)
 	if err = domain.ValidateConfig(config); err != nil {
@@ -192,6 +209,29 @@ func parseFloor(raw string) (*domain.Decimal, bool) {
 		return nil, false
 	}
 	return &d, true
+}
+
+// parseMinimum reads the minimum-grade box: blank is no minimum, otherwise a
+// percent from 0 to 100 (a trailing % is fine). sent is false when an older
+// open page had no such box, so the saved value is kept.
+func parseMinimum(form map[string][]string, key string) (value *domain.Decimal, sent, ok bool) {
+	values, sent := form[key]
+	if !sent {
+		return nil, false, true
+	}
+	raw := ""
+	if len(values) > 0 {
+		raw = values[0]
+	}
+	raw = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(raw), "%"))
+	if raw == "" {
+		return nil, true, true
+	}
+	d, err := domain.ParseDecimal(raw)
+	if err != nil || d.Sign() < 0 || d.Cmp(domain.MustDecimal("100")) > 0 {
+		return nil, true, false
+	}
+	return &d, true, true
 }
 
 func cutoffText(p *domain.LateWorkPolicy) string {

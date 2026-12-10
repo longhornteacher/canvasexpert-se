@@ -55,3 +55,54 @@ func TestQuizFloorRaisesOnlyByTheShortfall(t *testing.T) {
 		t.Fatalf("adj %s", adj)
 	}
 }
+
+func TestGradeMinimumsPickTheMarkedPercent(t *testing.T) {
+	floor, blank := MustDecimal("50"), MustDecimal("20")
+	m := GradeMinimums{Floor: &floor, Blank: &blank}
+	for _, tc := range []struct {
+		honest, blank bool
+		want          string
+	}{
+		{true, false, "50"},
+		{false, true, "20"},
+		{false, false, "10"},
+	} {
+		if got := m.Entered(MustDecimal("10"), MustDecimal("100"), tc.honest, tc.blank); got.String() != tc.want {
+			t.Errorf("honest=%v blank=%v entered %s, want %s", tc.honest, tc.blank, got, tc.want)
+		}
+	}
+	if got := MinimumPoints(MustDecimal("7"), MustDecimal("20")); got.String() != "1.4" {
+		t.Errorf("20%% of 7 is %s", got)
+	}
+}
+
+func TestMinimumGradeConfigLimits(t *testing.T) {
+	config := func(floor, minimum string) CourseConfig {
+		c := Course{Nickname: "TEST", ID: 1, Current: true}
+		if floor != "" {
+			f := MustDecimal(floor)
+			c.EffortFloor = &f
+		}
+		if minimum != "" {
+			m := MustDecimal(minimum)
+			c.MinimumGrade = &m
+		}
+		return CourseConfig{Schema: 1, Instance: "https://example.instructure.com", Courses: []Course{c}}
+	}
+	for _, tc := range []struct {
+		floor, minimum string
+		ok             bool
+	}{
+		{"", "20", true},
+		{"", "0", true},
+		{"50", "20", true},
+		{"20", "20", true},
+		{"10", "20", false},
+		{"", "101", false},
+		{"", "-1", false},
+	} {
+		if e := ValidateConfig(config(tc.floor, tc.minimum)); (e == nil) != tc.ok {
+			t.Errorf("floor %q minimum %q: %v, want ok=%v", tc.floor, tc.minimum, e, tc.ok)
+		}
+	}
+}

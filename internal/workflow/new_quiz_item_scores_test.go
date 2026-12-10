@@ -382,11 +382,11 @@ func TestQuizFloorWritesOnlyWhenQuizPointsMatchTheAssignment(t *testing.T) {
 	g := &canvas.NewQuizGrading{Score: "35.5", PointsPossible: "100", FudgePoints: json.RawMessage("null"), Items: []map[string]any{{"item_id": "8856743", "score": json.Number("2.5")}}}
 	s := &Service{Config: domain.CourseConfig{Courses: []domain.Course{{ID: 1, EffortFloor: ptrDecimal("50")}}}}
 	want := map[string]string{"8856743": "2.5"}
-	plan, why := s.planQuizFloor(1, domain.MustDecimal("100"), g, want, domain.MustDecimal("0"))
+	plan, why := s.planQuizFloor(1, domain.MustDecimal("100"), g, want, domain.MustDecimal("0"), false)
 	if why != "" || !plan.writable || plan.raise.String() != "14.5" || plan.adjustment.String() != "14.5" {
 		t.Fatalf("observed live case: %#v %q", plan, why)
 	}
-	if plan, _ = s.planQuizFloor(1, domain.MustDecimal("20"), g, want, domain.MustDecimal("0")); plan.writable || plan.raise.String() != "14.5" {
+	if plan, _ = s.planQuizFloor(1, domain.MustDecimal("20"), g, want, domain.MustDecimal("0"), false); plan.writable || plan.raise.String() != "14.5" {
 		t.Fatalf("a quiz whose points differ from the assignment's must only advise: %#v", plan)
 	}
 }
@@ -402,29 +402,29 @@ func TestQuizFloorUnwindsItsEarlierRaiseOnRescore(t *testing.T) {
 	}
 	prior := domain.MustDecimal("14.5")
 	// Re-scored up by 10: still short by 4.5, so the raise shrinks to 4.5.
-	plan, why := s.planQuizFloor(1, hundred, grading("14.5"), map[string]string{"8856743": "12.5"}, prior)
+	plan, why := s.planQuizFloor(1, hundred, grading("14.5"), map[string]string{"8856743": "12.5"}, prior, false)
 	if why != "" || plan.raise.String() != "4.5" || plan.adjustment.String() != "4.5" || plan.change.String() != "-10" {
 		t.Fatalf("partial unwind: %#v %q", plan, why)
 	}
 	// Re-scored far up: the floor no longer applies and the raise is removed.
-	plan, _ = s.planQuizFloor(1, hundred, grading("14.5"), map[string]string{"8856743": "25"}, prior)
+	plan, _ = s.planQuizFloor(1, hundred, grading("14.5"), map[string]string{"8856743": "25"}, prior, false)
 	if plan.raise.Sign() != 0 || plan.adjustment.Sign() != 0 || plan.change.String() != "-14.5" {
 		t.Fatalf("full unwind: %#v", plan)
 	}
 	// Another teacher adjustment of 3 stays.
 	g := grading("17.5")
 	g.Score = "53"
-	plan, _ = s.planQuizFloor(1, hundred, g, map[string]string{"8856743": "25"}, prior)
+	plan, _ = s.planQuizFloor(1, hundred, g, map[string]string{"8856743": "25"}, prior, false)
 	if plan.adjustment.String() != "3" || plan.change.String() != "-14.5" {
 		t.Fatalf("other adjustment must stay: %#v", plan)
 	}
 	// Same scores again: nothing to write.
-	plan, _ = s.planQuizFloor(1, hundred, grading("14.5"), map[string]string{"8856743": "2.5"}, prior)
+	plan, _ = s.planQuizFloor(1, hundred, grading("14.5"), map[string]string{"8856743": "2.5"}, prior, false)
 	if plan.change.Sign() != 0 || plan.raise.String() != "14.5" {
 		t.Fatalf("rerun must be a no-op: %#v", plan)
 	}
 	// The adjustment is smaller than the raise the Engine recorded: hold.
-	if _, why = s.planQuizFloor(1, hundred, grading("10"), map[string]string{"8856743": "2.5"}, prior); why == "" {
+	if _, why = s.planQuizFloor(1, hundred, grading("10"), map[string]string{"8856743": "2.5"}, prior, false); why == "" {
 		t.Fatal("a changed adjustment must hold")
 	}
 }

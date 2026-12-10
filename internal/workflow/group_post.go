@@ -1449,6 +1449,8 @@ func holdStudentResult(r *domain.StudentResult, message string) {
 		holdOutcome(&r.CommentOnly.Outcome, message)
 	} else if r.LateOnly != nil {
 		holdOutcome(&r.LateOnly.Outcome, message)
+	} else if r.NotTurnedIn != nil {
+		holdOutcome(&r.NotTurnedIn.Outcome, message)
 	}
 }
 
@@ -1650,7 +1652,7 @@ func individualReviewCards(root string, doc domain.GroupResultsDocument, row dom
 		artifacts[a.Key] = a
 	}
 	basis := doc.Basis()
-	floor := courseEffortFloor(root, doc.Assignment.CourseID)
+	floor := courseMinimums(root, doc.Assignment.CourseID)
 	var cards []ReviewCard
 	for i, r := range row.Students {
 		vs := v.Students[i]
@@ -1671,7 +1673,7 @@ func individualReviewCards(root string, doc domain.GroupResultsDocument, row dom
 			}
 			if vs.Assessment != nil {
 				c.Total = vs.Assessment.Posted.String() + " / " + doc.Assignment.Points.String()
-				c.Total += enteredNote(g.Assessment, doc.Assignment.Points, floor, g.HonestEffort)
+				c.Total += enteredNote(g.Assessment, doc.Assignment.Points, floor, g.HonestEffort, g.BlankWork)
 			}
 			c.RubricComments = rubricCommentFacts(doc.Assignment.Rubric, vs.Assessment)
 		case r.CommentOnly != nil:
@@ -1713,7 +1715,7 @@ func individualReviewCards(root string, doc domain.GroupResultsDocument, row dom
 			c.Comment = feedback
 		} else if c.Hold == "" && basis != nil {
 			if r.Grade != nil {
-				text, err := render.RenderFeedback(render.FeedbackInput{Rubric: *basis, Interpretation: vs.Interpretation, Components: r.Grade.Components, Assessment: r.Grade.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: feedback, Late: isLate(r.Grade.LateTiming), Entered: domain.EnteredGrade(r.Grade.Assessment, doc.Assignment.Points, floor, r.Grade.HonestEffort), Header: r.Grade.Header})
+				text, err := render.RenderFeedback(render.FeedbackInput{Rubric: *basis, Interpretation: vs.Interpretation, Components: r.Grade.Components, Assessment: r.Grade.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: feedback, Late: isLate(r.Grade.LateTiming), Entered: floor.Entered(r.Grade.Assessment, doc.Assignment.Points, r.Grade.HonestEffort, r.Grade.BlankWork), EnteredBlank: r.Grade.BlankWork, Header: r.Grade.Header})
 				if err != nil {
 					c.Hold = err.Error()
 				}

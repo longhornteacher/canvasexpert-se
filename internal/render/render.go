@@ -34,6 +34,9 @@ type FeedbackInput struct {
 	// raised it above the assessment; the comment keeps the earned score and
 	// adds one line saying what was entered.
 	Entered domain.Decimal
+	// EnteredBlank says Entered came from the course's minimum grade for blank
+	// or non-effort work rather than the honest-effort floor.
+	EnteredBlank bool
 	// Header is the teacher's choice of what leads the comment: "" or "full"
 	// (the default: all scores, then each part's rubric lines), "score" (just
 	// the overall line) or "none" (the feedback exactly as written, so the
@@ -74,7 +77,11 @@ func RenderFeedback(in FeedbackInput) (string, error) {
 		overall += " (late)"
 	}
 	if in.Entered.IsSet() && in.Entered.Cmp(in.Assessment) != 0 && !in.OmitAssessment {
-		overall += fmt.Sprintf("\nEntered as %s/%s (class minimum for an honest attempt)", shortNumber(in.Entered), shortNumber(in.AssignmentPoints))
+		why := "class minimum for an honest attempt"
+		if in.EnteredBlank {
+			why = "class minimum"
+		}
+		overall += fmt.Sprintf("\nEntered as %s/%s (%s)", shortNumber(in.Entered), shortNumber(in.AssignmentPoints), why)
 	}
 	switch in.Header {
 	case "none":

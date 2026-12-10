@@ -117,7 +117,7 @@ func TestRegressionUnreleasedFeedbackWithoutScore(t *testing.T) {
 		t.Fatal(err)
 	}
 	course := ParentReportCourse{WorkDue: []ParentWorkDueItem{}}
-	buildStudentReport(&course, []Submission{sub}, map[int64]Assignment{1: a}, now, loc, now.AddDate(0, 0, -14))
+	buildStudentReport(&course, []Submission{sub}, map[int64]Assignment{1: a}, now, loc, now.AddDate(0, 0, -14), nil)
 	if len(course.WorkDue) != 1 || course.WorkDue[0].Status != "awaiting_grading" || course.WorkDue[0].Submission != "turned_in" || course.WorkDue[0].Current != nil {
 		t.Fatalf("ungraded submission must stay in the inventory as turned in and awaiting grading: %+v", course)
 	}

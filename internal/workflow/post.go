@@ -345,12 +345,16 @@ func (s *Service) postStudent(ctx context.Context, doc *domain.ResultsDocument, 
 		holdGrade(r.Grade, "assignment/rubric grading basis changed; pull-work for reassessment")
 		return false, save()
 	}
+	if r.Operation == "not-turned-in" && !run.basisMatches {
+		holdOutcome(&r.NotTurnedIn.Outcome, "assignment points or rubric changed since the pull; pull-work again")
+		return false, save()
+	}
 	if r.Operation == "comment-only" && !run.basisMatches {
 		holdOutcome(&r.CommentOnly.Outcome, "assignment/rubric basis changed; pull-work for reassessment")
 		return false, save()
 	}
 	source.quizSessions = run.quiz
-	if run.guard != nil && r.Operation != "late-only" {
+	if run.guard != nil && r.Operation != "late-only" && r.Operation != "not-turned-in" {
 		if hold := run.guard.hold(s, *r, source); hold != "" {
 			holdStudentResult(r, hold)
 			return false, save()
@@ -378,6 +382,8 @@ func (s *Service) postStudent(ctx context.Context, doc *domain.ResultsDocument, 
 		}
 	}
 	switch r.Operation {
+	case "not-turned-in":
+		return false, s.postNotTurnedIn(ctx, doc, r, source, live, run.liveAssignment, save)
 	case "revise-feedback":
 		return false, s.postRevision(ctx, doc, r, v, source, live, save)
 	case "comment-only":
@@ -457,7 +463,11 @@ func (s *Service) postCommentOnly(ctx context.Context, doc *domain.ResultsDocume
 		}
 		whole := fmt.Sprintf("Score: %s (attempt %d)", c.QuizScore, c.Attempt.Attempt)
 		if c.QuizFloorAdded != "" {
-			whole += "\n" + floorCommentPrefix + "+" + c.QuizFloorAdded
+			prefix := floorCommentPrefix
+			if c.BlankWork {
+				prefix = blankCommentPrefix
+			}
+			whole += "\n" + prefix + "+" + c.QuizFloorAdded
 		}
 		if strings.TrimSpace(text) != "" {
 			whole += "\n\n" + strings.TrimSpace(text)
@@ -510,6 +520,9 @@ func (s *Service) postCommentOnly(ctx context.Context, doc *domain.ResultsDocume
 }
 
 func resultComplete(r domain.StudentResult) bool {
+	if r.Operation == "not-turned-in" {
+		return r.NotTurnedIn != nil && definite(r.NotTurnedIn.Outcome)
+	}
 	if r.Operation == "late-only" {
 		return r.LateOnly != nil && definite(r.LateOnly.Outcome)
 	}
@@ -551,6 +564,10 @@ func postReport(r domain.StudentResult) StudentPostReport {
 				p.Status, p.Message = items.Status, "item points: "+items.Message
 			}
 		}
+	} else if r.NotTurnedIn != nil {
+		p.Outcomes.Grade = r.NotTurnedIn.Outcome
+		p.Status = r.NotTurnedIn.Outcome.Status
+		p.Message = r.NotTurnedIn.Outcome.Message
 	} else if r.LateOnly != nil {
 		p.Outcomes.Late = r.LateOnly.Outcome
 		p.Status = r.LateOnly.Outcome.Status
@@ -575,6 +592,16 @@ func (s *Service) effortFloor(courseID int64) *domain.Decimal {
 		}
 	}
 	return nil
+}
+
+// gradeMinimums are the course's honest-effort floor and minimum grade.
+func (s *Service) gradeMinimums(courseID int64) domain.GradeMinimums {
+	for _, c := range s.Config.Courses {
+		if c.ID == courseID {
+			return domain.GradeMinimums{Floor: c.EffortFloor, Blank: c.MinimumGrade}
+		}
+	}
+	return domain.GradeMinimums{}
 }
 func holdGrade(g *domain.GradeOperation, message string) {
 	for _, o := range []*domain.ActionOutcome{&g.Outcomes.Rubric, &g.Outcomes.Grade, &g.Outcomes.Comment, &g.Outcomes.Late} {
@@ -639,6 +666,10 @@ func (s *Service) postSources(doc domain.ResultsDocument) (map[string]postSource
 		}
 		workByRef[work.StudentRef] = work
 	}
+	notTurnedIn := map[string]bool{}
+	for _, nt := range packet.NotTurnedIn {
+		notTurnedIn[nt.StudentRef] = true
+	}
 	sources := map[string]postSource{}
 	for _, r := range doc.Students {
 		if resultComplete(r) || s.Skip[r.StudentRef] {
@@ -647,6 +678,13 @@ func (s *Service) postSources(doc domain.ResultsDocument) (map[string]postSource
 		st, e := store.Resolve(s.Client.Origin(), r.StudentRef)
 		if e != nil {
 			return nil, e
+		}
+		if r.NotTurnedIn != nil {
+			if !notTurnedIn[r.StudentRef] {
+				return nil, fmt.Errorf("student %s is not listed as not turned in by the source packet", r.StudentRef)
+			}
+			sources[r.StudentRef] = postSource{student: st}
+			continue
 		}
 		work, ok := workByRef[r.StudentRef]
 		if !ok {
@@ -777,7 +815,7 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 	}
 	// The course's effort floor may raise the entered grade above the honest
 	// assessment; the rubric and the comment's score lines stay as assessed.
-	entered := domain.EnteredGrade(g.Assessment, doc.Assignment.Points, s.effortFloor(doc.Assignment.CourseID), g.HonestEffort)
+	entered := s.gradeMinimums(doc.Assignment.CourseID).Entered(g.Assessment, doc.Assignment.Points, g.HonestEffort, g.BlankWork)
 	// Retake credit already awarded is never silently taken back by a re-score.
 	if amount, ok := retakeCreditAmount(live); ok && entered.Rat().Cmp(amount) < 0 && !definite(g.Outcomes.Grade) {
 		holdGrade(g, fmt.Sprintf("retake credit of %s applied; not lowered", shortRat(amount)))
@@ -878,7 +916,7 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 		}
 	}
 	if !definite(g.Outcomes.Comment) {
-		text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *rubric, Interpretation: v.Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: workspace.ReplaceStudentName(g.Feedback, source.student), Late: isLate(g.LateTiming), Entered: entered, Header: g.Header})
+		text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *rubric, Interpretation: v.Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: workspace.ReplaceStudentName(g.Feedback, source.student), Late: isLate(g.LateTiming), Entered: entered, EnteredBlank: g.BlankWork, Header: g.Header})
 		if e != nil {
 			return e
 		}

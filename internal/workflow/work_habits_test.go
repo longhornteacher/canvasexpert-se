@@ -48,7 +48,7 @@ func TestWorkHabitsClassifiesDueItemsByWeek(t *testing.T) {
 		{AssignmentID: 9, UserID: 5, AssignmentVisible: &yes, Missing: true},
 	}
 	enrolled := time.Date(2026, 11, 5, 0, 0, 0, 0, loc)
-	got := buildWorkHabits("s-test", "Alias", subs, assignments, &enrolled, from, to, loc)
+	got := buildWorkHabits("s-test", "Alias", subs, assignments, &enrolled, from, to, loc, nil)
 
 	if len(got.Weeks) != 2 || got.Weeks[0].WeekStart != "2026-11-02" || got.Weeks[1].WeekStart != "2026-11-09" {
 		t.Fatalf("weeks = %+v", got.Weeks)
@@ -75,7 +75,7 @@ func TestWorkHabitsCountsOnTimeAndLateAfterEnrollment(t *testing.T) {
 	on := Submission{AssignmentID: 1, UserID: 5, AssignmentVisible: &yes, Attempt: 1, SubmittedAt: str("2026-11-03T11:00:00Z")}
 	lt := Submission{AssignmentID: 2, UserID: 5, AssignmentVisible: &yes, Attempt: 1, SubmittedAt: str("2026-11-04T11:00:00Z"), Late: true}
 	got := buildWorkHabits("s-test", "Alias", []Submission{on, lt}, map[int64]Assignment{1: a1, 2: a2}, nil,
-		time.Date(2026, 11, 1, 0, 0, 0, 0, loc), time.Date(2026, 11, 8, 0, 0, 0, 0, loc), loc)
+		time.Date(2026, 11, 1, 0, 0, 0, 0, loc), time.Date(2026, 11, 8, 0, 0, 0, 0, loc), loc, nil)
 	if len(got.Weeks) != 1 || got.Weeks[0].Due != 2 || got.Weeks[0].OnTime != 1 || got.Weeks[0].Late != 1 {
 		t.Fatalf("weeks = %+v", got.Weeks)
 	}

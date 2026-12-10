@@ -35,7 +35,7 @@ func ResultsSpread(root, path string) (string, error) {
 		}
 		parts := map[string][]*big.Rat{}
 		maxima := map[string]domain.Decimal{}
-		scored, marked := 0, 0
+		scored, marked, blankMarked := 0, 0, 0
 		for _, v := range rows {
 			c := v.Student.CommentOnly
 			if c == nil || len(c.Components) == 0 {
@@ -52,6 +52,9 @@ func ResultsSpread(root, path string) (string, error) {
 			scored++
 			if c.HonestEffort {
 				marked++
+			}
+			if c.BlankWork {
+				blankMarked++
 			}
 			for key, item := range render.QuizItems(*doc.Basis(), v.Interpretation, c.Components, points) {
 				parts[key] = append(parts[key], item.Points.Rat())
@@ -76,25 +79,20 @@ func ResultsSpread(root, path string) (string, error) {
 		if marked > 0 {
 			fmt.Fprintf(&b, "  marked honest_effort: %d (the Engine works out any floor from Canvas's quiz total when it posts)\n", marked)
 		}
+		if blankMarked > 0 {
+			fmt.Fprintf(&b, "  marked blank_work: %d (the Engine works out any minimum grade from Canvas's quiz total when it posts)\n", blankMarked)
+		}
 		return b.String(), nil
 	}
-	floor := (*domain.Decimal)(nil)
-	var config domain.CourseConfig
-	if _, e := workspace.ReadTeacherDocument(root, "context/courses.md", &config); e == nil {
-		for _, course := range config.Courses {
-			if course.ID == doc.Assignment.CourseID {
-				floor = course.EffortFloor
-			}
-		}
-	}
+	minimums := courseMinimums(root, doc.Assignment.CourseID)
 	var values []*big.Rat
-	raised := 0
+	raised, blanks := 0, 0
 	for _, v := range rows {
 		var earned domain.Decimal
-		honest := false
+		honest, blank := false, false
 		switch {
 		case v.Student.Grade != nil:
-			earned, honest = v.Student.Grade.Assessment, v.Student.Grade.HonestEffort
+			earned, honest, blank = v.Student.Grade.Assessment, v.Student.Grade.HonestEffort, v.Student.Grade.BlankWork
 		case v.Student.CommentOnly != nil && len(v.Student.CommentOnly.Components) > 0 && v.Assessment != nil:
 			earned = v.Assessment.Posted
 		default:
@@ -105,8 +103,12 @@ func ResultsSpread(root, path string) (string, error) {
 			continue
 		}
 		values = append(values, earned.Rat())
-		if domain.EnteredGrade(earned, doc.Assignment.Points, floor, honest).Cmp(earned) != 0 {
-			raised++
+		if minimums.Entered(earned, doc.Assignment.Points, honest, blank).Cmp(earned) != 0 {
+			if blank {
+				blanks++
+			} else {
+				raised++
+			}
 		}
 	}
 	if len(values) == 0 {
@@ -120,6 +122,9 @@ func ResultsSpread(root, path string) (string, error) {
 	}
 	if raised > 0 {
 		fmt.Fprintf(&b, "  entered at the class honest-effort minimum: %d (earned scores above stay as earned)\n", raised)
+	}
+	if blanks > 0 {
+		fmt.Fprintf(&b, "  marked blank_work and entered at the class minimum grade: %d\n", blanks)
 	}
 	return b.String(), nil
 }

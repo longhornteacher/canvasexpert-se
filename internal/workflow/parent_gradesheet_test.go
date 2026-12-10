@@ -34,7 +34,7 @@ func TestReportListsUpcomingWork(t *testing.T) {
 		{UserID: 9, AssignmentID: 6, AssignmentVisible: yes},
 	}
 	course := ParentReportCourse{WorkDue: []ParentWorkDueItem{}, upcomingEnd: periodEnd}
-	buildStudentReport(&course, subs, as, now, loc, start)
+	buildStudentReport(&course, subs, as, now, loc, start, nil)
 	if len(course.WorkDue) != 1 || course.WorkDue[0].AssignmentID != 1 {
 		t.Fatalf("work_due = %+v", course.WorkDue)
 	}

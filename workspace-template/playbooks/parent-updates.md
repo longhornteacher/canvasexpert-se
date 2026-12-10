@@ -49,7 +49,7 @@ The threshold applies to assignments, not the overall course average. Do not sup
 The report gives each row a `submission` value. Word them for families in `submission_labels`; the seed wording is:
 
 - `turned_in` → **Turned in**: Canvas records a submission or completed quiz attempt, including work that earned zero or lost late points.
-- `not_turned_in` → **Not turned in**: Canvas shows no submission for online work that is past due, or the work is marked missing with no positive grade.
+- `not_turned_in` → **Not turned in**: Canvas shows no submission for online work that is past due, or the work is marked missing with no positive grade, or the only grade is the course's minimum grade on work with no submission (say nothing was turned in and the minimum was entered; never call it earned).
 - `no_online_submission` → **No online submission required**: paper or offline work. Physical work may have been turned in; it is never called unsubmitted for lacking an upload.
 - `unknown` → **Status unavailable**: the evidence cannot establish it, for example a positive grade on online work with no upload.
 

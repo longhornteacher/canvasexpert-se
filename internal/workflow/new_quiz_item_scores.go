@@ -163,8 +163,8 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		summary += "; unnamed 0-point written item scored 0 to clear pending review: item " + strings.Join(cleared, ", item ")
 	}
 	var floor *quizFloorPlan
-	if c.HonestEffort {
-		plan, why := s.planQuizFloor(doc.Assignment.CourseID, doc.Assignment.Points, g, want, priorFloorRaise(live, c.Attempt))
+	if c.HonestEffort || c.BlankWork {
+		plan, why := s.planQuizFloor(doc.Assignment.CourseID, doc.Assignment.Points, g, want, priorFloorRaise(live, c.Attempt), c.BlankWork)
 		if why != "" {
 			holdOutcome(o, why)
 			return save()
@@ -302,15 +302,25 @@ type quizFloorPlan struct {
 	earned, existing, minimum, projected, adjustment, raise, current, change domain.Decimal
 	// writable: the quiz's points equal the assignment's, the case observed live.
 	writable bool
+	// label names the minimum in reports: the honest-effort floor, or the
+	// minimum grade for blank work.
+	label string
 }
 
 // planQuizFloor works from the result as it stands: the total Canvas reports,
 // with the named items' current points swapped for the points about to be
 // written, so a rerun after the raise landed adds nothing. It returns a
 // reason when the floor cannot be computed honestly.
-func (s *Service) planQuizFloor(courseID int64, assignmentPoints domain.Decimal, g *canvas.NewQuizGrading, want map[string]string, prior domain.Decimal) (*quizFloorPlan, string) {
-	floor := s.effortFloor(courseID)
+func (s *Service) planQuizFloor(courseID int64, assignmentPoints domain.Decimal, g *canvas.NewQuizGrading, want map[string]string, prior domain.Decimal, blank bool) (*quizFloorPlan, string) {
+	minimums := s.gradeMinimums(courseID)
+	floor, label := minimums.Floor, "honest-effort floor"
+	if blank {
+		floor, label = minimums.Blank, "minimum grade"
+	}
 	if floor == nil {
+		if blank {
+			return nil, "blank_work needs this course's minimum grade; set it in Courses, or leave blank_work off"
+		}
 		return nil, "honest_effort needs this course's effort_floor; set it in Courses, or leave honest_effort off"
 	}
 	total, e1 := domain.ParseDecimal(g.Score)
@@ -345,7 +355,7 @@ func (s *Service) planQuizFloor(courseID int64, assignmentPoints domain.Decimal,
 	earned := domain.RoundRat(new(big.Rat).Sub(projected.Rat(), existing.Rat()), 2)
 	raise := domain.RoundRat(new(big.Rat).Sub(adjustment.Rat(), existing.Rat()), 2)
 	change := domain.RoundRat(new(big.Rat).Sub(adjustment.Rat(), current.Rat()), 2)
-	return &quizFloorPlan{earned: earned, existing: existing, minimum: minimum, projected: projected, adjustment: adjustment, raise: raise, current: current, change: change, writable: quizFloorWrites && assignmentPoints.IsSet() && assignmentPoints.Cmp(possible) == 0}, ""
+	return &quizFloorPlan{earned: earned, existing: existing, minimum: minimum, projected: projected, adjustment: adjustment, raise: raise, current: current, change: change, writable: quizFloorWrites && assignmentPoints.IsSet() && assignmentPoints.Cmp(possible) == 0, label: label}, ""
 }
 
 // note states the floor numbers for the teacher: earned total, the adjustment
@@ -357,16 +367,16 @@ func (p *quizFloorPlan) note() string {
 	}
 	if p.raise.Sign() == 0 {
 		if p.change.Sign() < 0 {
-			return fmt.Sprintf("; honest-effort floor: total %s now meets the minimum %s, the earlier floor raise of %s was removed", trimZeros(p.projected.String()), trimZeros(p.minimum.String()), trimZeros(new(big.Rat).Sub(p.current.Rat(), p.existing.Rat()).FloatString(2)))
+			return fmt.Sprintf("; %s: total %s now meets the minimum %s, the earlier floor raise of %s was removed", p.label, trimZeros(p.projected.String()), trimZeros(p.minimum.String()), trimZeros(new(big.Rat).Sub(p.current.Rat(), p.existing.Rat()).FloatString(2)))
 		}
-		return fmt.Sprintf("; honest-effort floor: total %s already meets the minimum %s, nothing added", trimZeros(p.projected.String()), trimZeros(p.minimum.String()))
+		return fmt.Sprintf("; %s: total %s already meets the minimum %s, nothing added", p.label, trimZeros(p.projected.String()), trimZeros(p.minimum.String()))
 	}
 	entered := domain.RoundRat(new(big.Rat).Add(p.projected.Rat(), p.raise.Rat()), 2)
 	verb := "enter"
 	if p.writable {
 		verb = "entered"
 	}
-	return fmt.Sprintf("; honest-effort floor: earned %s, existing adjustment %s, minimum %s, %s total %s by adding %s adjustment points (before any late deduction)", trimZeros(p.earned.String()), trimZeros(p.existing.String()), trimZeros(p.minimum.String()), verb, trimZeros(entered.String()), trimZeros(p.raise.String()))
+	return fmt.Sprintf("; %s: earned %s, existing adjustment %s, minimum %s, %s total %s by adding %s adjustment points (before any late deduction)", p.label, trimZeros(p.earned.String()), trimZeros(p.existing.String()), trimZeros(p.minimum.String()), verb, trimZeros(entered.String()), trimZeros(p.raise.String()))
 }
 
 // floorCommentPrefix leads the line in the whole-assignment comment that says
@@ -374,7 +384,10 @@ func (p *quizFloorPlan) note() string {
 // the amount back from it.
 const floorCommentPrefix = "Fudge points added to boost the score to the honest-effort floor: "
 
-var floorCommentAmount = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(floorCommentPrefix) + `\+([0-9]+(?:\.[0-9]+)?)\s*$`)
+// blankCommentPrefix is the same line for the minimum grade on blank work.
+const blankCommentPrefix = "Fudge points added to boost the score to the class minimum: "
+
+var floorCommentAmount = regexp.MustCompile(`(?m)^(?:` + regexp.QuoteMeta(floorCommentPrefix) + `|` + regexp.QuoteMeta(blankCommentPrefix) + `)\+([0-9]+(?:\.[0-9]+)?)\s*$`)
 
 // priorFloorRaise is the floor raise the Engine's latest whole-assignment
 // comment on this attempt says it entered (zero when that comment has no such

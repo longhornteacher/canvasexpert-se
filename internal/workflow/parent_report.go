@@ -259,7 +259,7 @@ func (s *Service) ParentReportWithOptions(ctx context.Context, nicknames []strin
 				}
 			}
 			rc.upcomingEnd = upcomingEnd
-			buildStudentReport(&rc, studentSubs, byAssignment, reportEnd, loc, periodStart)
+			buildStudentReport(&rc, studentSubs, byAssignment, reportEnd, loc, periodStart, s.gradeMinimums(course.ID).Blank)
 			courseWorkCount += len(rc.WorkDue)
 			rs := byRef[en.st.Ref]
 			if rs == nil {
@@ -600,7 +600,7 @@ func effectiveDueForStudent(sub Submission, a Assignment, studentID int64) *time
 // buildStudentReport records Canvas facts for each published, visible,
 // non-excused assignment: work due from windowStart through now goes in
 // WorkDue, later work through the period end in Upcoming.
-func buildStudentReport(rs *ParentReportCourse, subs []Submission, assignments map[int64]Assignment, now time.Time, loc *time.Location, windowStart time.Time) {
+func buildStudentReport(rs *ParentReportCourse, subs []Submission, assignments map[int64]Assignment, now time.Time, loc *time.Location, windowStart time.Time, minimum *domain.Decimal) {
 	sort.Slice(subs, func(i, j int) bool { return subs[i].AssignmentID < subs[j].AssignmentID })
 	seen := map[int64]bool{}
 	for _, sub := range subs {
@@ -621,7 +621,7 @@ func buildStudentReport(rs *ParentReportCourse, subs []Submission, assignments m
 		if due.Before(windowStart) || due.After(now) {
 			continue
 		}
-		rs.WorkDue = append(rs.WorkDue, workDueRow(item, sub, a, submitted))
+		rs.WorkDue = append(rs.WorkDue, workDueRow(item, sub, a, submitted, minimum))
 	}
 	sort.SliceStable(rs.WorkDue, func(i, j int) bool {
 		a, _ := time.Parse(time.RFC3339, rs.WorkDue[i].DueAt)
@@ -637,7 +637,9 @@ func buildStudentReport(rs *ParentReportCourse, subs []Submission, assignments m
 // workDueRow states the grade and the submission evidence separately. A
 // recorded zero is a graded score, not proof that nothing was turned in, and
 // an unreleased or absent grade is never a zero.
-func workDueRow(item ParentReportItem, sub Submission, a Assignment, submitted bool) ParentWorkDueItem {
+// minimum is the course's minimum grade percent: a grade equal to it on work
+// with no submission is the Engine's policy grade, still not turned in.
+func workDueRow(item ParentReportItem, sub Submission, a Assignment, submitted bool, minimum *domain.Decimal) ParentWorkDueItem {
 	row := ParentWorkDueItem{ParentReportItem: item, Possible: a.Points.String()}
 	// Canvas's current score (after any penalties) is the grade families see.
 	current := sub.Score
@@ -672,7 +674,7 @@ func workDueRow(item ParentReportItem, sub Submission, a Assignment, submitted b
 	switch {
 	case submitted:
 		row.Submission = "turned_in"
-	case sub.Missing && !positive:
+	case sub.Missing && !positive, minimumGradeOnly(sub, a, minimum):
 		row.Submission = "not_turned_in"
 	case !isOnline(a):
 		row.Submission = "no_online_submission"

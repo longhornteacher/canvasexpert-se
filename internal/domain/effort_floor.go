@@ -17,6 +17,35 @@ func EnteredGrade(assessment, points Decimal, floor *Decimal, honestEffort bool)
 	return assessment
 }
 
+// GradeMinimums are a course's two lowest grades, each a percent of points:
+// Floor for an honest attempt, Blank for blank or non-effort work.
+type GradeMinimums struct {
+	Floor, Blank *Decimal
+}
+
+// For is the percent that applies to a row with the agent's marks, or nil.
+// The marks exclude each other; validation rejects both.
+func (m GradeMinimums) For(honestEffort, blankWork bool) *Decimal {
+	switch {
+	case honestEffort:
+		return m.Floor
+	case blankWork:
+		return m.Blank
+	}
+	return nil
+}
+
+// Entered is EnteredGrade for a row with the agent's marks.
+func (m GradeMinimums) Entered(assessment, points Decimal, honestEffort, blankWork bool) Decimal {
+	pct := m.For(honestEffort, blankWork)
+	return EnteredGrade(assessment, points, pct, pct != nil)
+}
+
+// MinimumPoints is percent of points, rounded once to two places.
+func MinimumPoints(points, percent Decimal) Decimal {
+	return RoundRat(new(big.Rat).Quo(new(big.Rat).Mul(points.Rat(), percent.Rat()), big.NewRat(100, 1)), 2)
+}
+
 // QuizFloor is the whole-quiz honest-effort minimum for a New Quiz. projected
 // is the quiz total the item scores will give before any floor adjustment
 // (auto-scored and written items plus the teacher's existing adjustment),

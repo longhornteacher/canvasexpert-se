@@ -4,6 +4,9 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+- A per-course **minimum grade** (Courses page, percent of points) for work not turned in and blank or non-effort work. A pull of an assignment lists students whose own due date has passed with nothing turned in and no grade; a `not-turned-in` results row enters the minimum for one student on the teacher's go-ahead after re-checking Canvas, never replacing a grade and never changing course settings (when Canvas's own missing-submission grade is on, the Engine enters nothing). Work the agent marks `blank_work` gets the minimum the way an honest attempt gets the effort floor, including New Quiz fudge points. Parent reports and work habits still say not turned in for that grade.
+- Local tests only; no Canvas Live check yet.
+
 ## 2.8.0 (2026-12-09)
 
 - New Quiz item scores clear Canvas's pending review when a quiz has an extra 0-point written item outside the rubric (such as a "Replacement choice" essay): the Engine scores that item 0 in the same save. An answered unnamed written item worth points holds the student instead of leaving the attempt pending, and any written item still ungraded after the write is reported as "still pending review in Canvas". Scoring sessions no longer re-queue an attempt whose item points were accepted while Canvas still says pending review.

@@ -426,6 +426,9 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			if !PointsOnly(g.Feedback, g.Components) && strings.TrimSpace(g.Feedback) == "" && !(ItemFeedback(g.Components) && fullHeader(g.Header)) {
 				return fail(fmt.Errorf("feedback must be written overall, on every part with header: full, or left empty everywhere for points only"))
 			}
+			if g.HonestEffort && g.BlankWork {
+				return fail(fmt.Errorf("honest_effort and blank_work exclude each other; mark one"))
+			}
 			if prior := g.StrongestPrior; prior != nil {
 				if e := validateAttempt(prior.Attempt); e != nil {
 					return fail(e)
@@ -483,6 +486,12 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			}
 			if c.HonestEffort && !c.ItemScores {
 				return fail(fmt.Errorf("honest_effort in comment_only needs item_scores on a New Quiz"))
+			}
+			if c.BlankWork && !c.ItemScores {
+				return fail(fmt.Errorf("blank_work in comment_only needs item_scores on a New Quiz"))
+			}
+			if c.HonestEffort && c.BlankWork {
+				return fail(fmt.Errorf("honest_effort and blank_work exclude each other; mark one"))
 			}
 			if !validHeader(c.Header) {
 				return fail(fmt.Errorf("header must be score, full or none"))
@@ -546,6 +555,16 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 				return fail(fmt.Errorf("late-only requires the observed Canvas timing baseline from the pulled attempt"))
 			}
 			if e := validateOutcome(s.LateOnly.Outcome); e != nil {
+				return fail(e)
+			}
+		case "not-turned-in":
+			if s.NotTurnedIn == nil || s.Grade != nil || s.CommentOnly != nil || s.ReviseFeedback != nil || s.LateOnly != nil {
+				return fail(fmt.Errorf("not-turned-in operation requires not_turned_in only"))
+			}
+			if e := validateNumericTarget(doc.Assignment); e != nil {
+				return fail(e)
+			}
+			if e := validateOutcome(s.NotTurnedIn.Outcome); e != nil {
 				return fail(e)
 			}
 		default:

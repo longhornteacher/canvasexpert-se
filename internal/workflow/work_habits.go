@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
 )
 
@@ -214,7 +215,7 @@ func (s *Service) workHabitsPacket(ctx context.Context, nickname string, from, t
 		en := byUser[id]
 		studentSubs, incomplete := completeStudentSubmissionsWithResolver(ctx, resolver, id, assignments, perStudent[id], from, to, to)
 		packet.Flags = append(packet.Flags, incomplete...)
-		ws := buildWorkHabits(en.st.Ref, en.st.Alias, studentSubs, byAssignment, en.started, from, to, loc)
+		ws := buildWorkHabits(en.st.Ref, en.st.Alias, studentSubs, byAssignment, en.started, from, to, loc, s.gradeMinimums(course.ID).Blank)
 		packet.Students = append(packet.Students, ws)
 	}
 	sort.Slice(packet.Students, func(i, j int) bool { return packet.Students[i].Alias < packet.Students[j].Alias })
@@ -229,7 +230,7 @@ func (s *Service) workHabitsPacket(ctx context.Context, nickname string, from, t
 // due date falls in [from, to] for one student. The selection matches the
 // parent report (effective due dates, visibility, published); excused work is
 // kept so it can be listed.
-func buildWorkHabits(ref, alias string, subs []Submission, assignments map[int64]Assignment, enrolledAt *time.Time, from, to time.Time, loc *time.Location) WorkHabitsStudent {
+func buildWorkHabits(ref, alias string, subs []Submission, assignments map[int64]Assignment, enrolledAt *time.Time, from, to time.Time, loc *time.Location, minimum *domain.Decimal) WorkHabitsStudent {
 	out := WorkHabitsStudent{Ref: ref, Alias: alias, Weeks: []WorkHabitsWeek{}}
 	sort.Slice(subs, func(i, j int) bool { return subs[i].AssignmentID < subs[j].AssignmentID })
 	weeks := map[string]*WorkHabitsWeek{}
@@ -263,7 +264,7 @@ func buildWorkHabits(ref, alias string, subs []Submission, assignments map[int64
 		}
 		submitted := sub.SubmittedAt != nil && sub.Attempt >= 1
 		w.Due++
-		switch row := workDueRow(ParentReportItem{AssignmentID: a.ID, Title: a.Name, DueAt: item.DueAt}, sub, a, submitted); {
+		switch row := workDueRow(ParentReportItem{AssignmentID: a.ID, Title: a.Name, DueAt: item.DueAt}, sub, a, submitted, minimum); {
 		case row.Submission == "turned_in" && (sub.Late || sub.LatePolicyStatus != nil && *sub.LatePolicyStatus == "late"):
 			w.Late++
 			w.Items.Late = append(w.Items.Late, item)

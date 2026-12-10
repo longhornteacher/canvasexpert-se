@@ -65,6 +65,11 @@ type CanvasLatePolicy struct {
 	Interval         string  `json:"late_submission_interval"`
 	MinimumEnabled   bool    `json:"late_submission_minimum_percent_enabled"`
 	Minimum          float64 `json:"late_submission_minimum_percent"`
+	// MissingEnabled is Canvas's own grade for missing submissions; with it
+	// on, Canvas already grades work not turned in and the Engine enters no
+	// minimum. MissingDeduction is the percent Canvas deducts.
+	MissingEnabled   bool    `json:"missing_submission_deduction_enabled"`
+	MissingDeduction float64 `json:"missing_submission_deduction"`
 }
 
 func (s *Service) courseLatePolicy(ctx context.Context, courseID int64) CanvasLatePolicy {
@@ -324,7 +329,7 @@ func (t Timetable) summaryTopics() string {
 
 func (t Timetable) HTML() string {
 	var b strings.Builder
-	b.WriteString(`<details ` + timetableMarker + `><summary><strong>Grading timetable</strong> (`+t.summaryTopics()+`)</summary><ul>`)
+	b.WriteString(`<details ` + timetableMarker + `><summary><strong>Grading timetable</strong> (` + t.summaryTopics() + `)</summary><ul>`)
 	for _, r := range t.Rows {
 		b.WriteString("<li><strong>" + html.EscapeString(r.Label) + ":</strong> ")
 		parts := []string{}

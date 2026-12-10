@@ -171,7 +171,7 @@ func (s *Service) stadScoredItems(ctx context.Context, courseID int64, zone stri
 				continue
 			}
 			submitted := sub.SubmittedAt != nil && sub.Attempt >= 1
-			row := workDueRow(ParentReportItem{AssignmentID: a.ID, Title: a.Name}, sub, a, submitted)
+			row := workDueRow(ParentReportItem{AssignmentID: a.ID, Title: a.Name}, sub, a, submitted, s.gradeMinimums(courseID).Blank)
 			switch {
 			case row.Status == "graded" && row.Current != nil:
 				pct, ok := percentRat(*row.Current, a.Points.String())
