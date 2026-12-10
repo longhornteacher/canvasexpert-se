@@ -224,6 +224,11 @@ func (s *Service) mediaRecording(ctx context.Context, dir string, sub Submission
 	if sub.Type != "media_recording" || sub.MediaComment == nil || sub.MediaComment.URL == "" {
 		return nil
 	}
+	for _, a := range sub.Attachments {
+		if isRecordingFile(a.ContentType, uploadName(a)) {
+			return nil // the recording file itself is already among the uploads
+		}
+	}
 	u, err := url.Parse(sub.MediaComment.URL)
 	base, baseErr := url.Parse(s.Client.Origin())
 	if err != nil || baseErr != nil || !strings.EqualFold(u.Scheme, base.Scheme) || !strings.EqualFold(u.Host, base.Host) || u.User != nil {
@@ -241,7 +246,39 @@ func (s *Service) mediaRecording(ctx context.Context, dir string, sub Submission
 	}
 	item := s.saveStudentFile(ctx, filepath.Join(dir, "recording-"+name), domain.Attachment{Name: name, ContentType: m.ContentType, Status: "failed"}, sub.MediaComment.URL)
 	item.Source = "media"
+	if item.HasOriginal() && streamingPlaylist(filepath.Join(s.Root, filepath.FromSlash(item.Path))) {
+		_ = os.Remove(filepath.Join(s.Root, filepath.FromSlash(item.Path)))
+		item.Path, item.ReadablePath, item.Status = "", "", "failed"
+		item.Reason = unavailable("Canvas returned a streaming playlist, not the recording file. Open it in SpeedGrader")
+	}
 	return &item
+}
+
+// streamingPlaylist reports whether a saved "recording" is really a DASH or
+// HLS playlist, which Canvas's media download can return in place of the file.
+func streamingPlaylist(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	head := make([]byte, 512)
+	n, _ := f.Read(head)
+	f.Close()
+	text := strings.TrimSpace(strings.TrimPrefix(string(head[:n]), "\ufeff"))
+	return strings.HasPrefix(text, "#EXTM3U") || strings.HasPrefix(text, "<MPD") || (strings.HasPrefix(text, "<?xml") && strings.Contains(text, "<MPD"))
+}
+
+// isRecordingFile reports whether a student file is audio or video.
+func isRecordingFile(contentType, name string) bool {
+	ct := strings.ToLower(contentType)
+	if strings.HasPrefix(ct, "audio") || strings.HasPrefix(ct, "video") {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".webm", ".mp3", ".m4a", ".mp4", ".m4v", ".mov", ".wav", ".ogg", ".oga", ".aac", ".flac", ".3gp":
+		return true
+	}
+	return false
 }
 
 // commentEvidence copies a submission's comments. Files on a comment the

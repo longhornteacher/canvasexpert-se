@@ -1165,8 +1165,8 @@ func (s *Service) attemptWork(sub Submission, attachments []domain.Attachment) d
 	}
 	w.Attachments = attachments
 	for _, a := range attachments {
-		if a.Source == "media" && a.HasOriginal() {
-			w.Note = "Student submitted a recording; its file is saved with the attachments (source media). The Engine does not transcribe audio or video; listen to it or open it in SpeedGrader."
+		if a.HasOriginal() && (a.Source == "media" || isRecordingFile(a.ContentType, a.Name)) {
+			w.Note = "Student submitted a recording; its file is saved with the attachments. To check that a passage was read in full, follow playbook reading-check.md: make a transcript in whatever way you can, then run check_reading. File names and submission times do not show how long the recording is."
 		}
 	}
 	return w

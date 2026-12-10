@@ -6,11 +6,13 @@ The check answers one question: **was the whole passage read?** It does not scor
 
 ## 1. Pull the work
 
-Use `pull_work` as in `score.md`. Each recording, whether Canvas Media Recording or an uploaded audio or video file, is saved under the packet folder at `attachments/<student_ref>/attempt-<N>/`. For a video, only the audio matters.
+Use `pull_work` as in `score.md`. Each recording, whether Canvas Media Recording or an uploaded audio or video file, is saved under the packet folder at `attachments/<student_ref>/attempt-<N>/`. For a video, only the audio matters. Don't judge a recording's length from its file name, size or submission time: Canvas names a recording when it started, not when it ended. Only the file itself shows how long it is.
 
 ## 2. Get a verbatim transcript for each recording
 
 Use whatever you have: listen to the file yourself if you can hear audio, or run a transcription tool you have access to. Open the saved file through your own client or tools; `read_workspace_asset` returns bytes as text, which you cannot hear.
+
+If you can neither listen nor transcribe here, say so in one sentence and offer the teacher two ways forward: open this folder in an agent app that can run a transcription tool or hear audio, or listen in SpeedGrader and say which parts each student read. Don't score from guesses.
 
 - Write down what the student actually said, including misreadings, repeats, restarts and stops. Don't clean it up.
 - Never give the transcriber the passage, its title or a word list as a hint: that pushes it toward reporting the expected words.
