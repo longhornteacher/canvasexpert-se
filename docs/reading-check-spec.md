@@ -1,6 +1,6 @@
 # Student read-aloud recording check
 
-**Status** Proposed · December 10, 2026
+**Status** Implemented in Dev with local tests (2026-12-10); no Canvas Live run yet. As built, the command takes no COURSE argument: the packet path identifies the course. Build step 3 (MCP audio content) was not done: the agent opens the saved recording through its own client. The playbook is seed `playbooks/reading-check.md`; file shapes are in [formats.md](../engine-docs/formats.md).
 
 ## Teacher experience
 

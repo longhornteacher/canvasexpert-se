@@ -266,6 +266,51 @@ The renderer accepts the validated rubric, selected interpretation, component sc
 The `examples/` directory contains synthetic, schema-valid documents for field shape. Treat them only as examples: infer required response units, weights, and choices from each actual assignment's directions.
 
 
+### Read-aloud recording check (`check-reading`)
+
+Dev, 2026-12-10, local tests only. `cse check-reading PACKET --passage FILE` (MCP `check_reading` with `packet` and `passage`) compares each student's transcript in a `pull-work` packet with the assigned passage. The packet path identifies the course. It reads only local files and never writes to Canvas. It measures whether the passage was read in full, not word accuracy. The Engine does not transcribe: the agent supplies the transcript.
+
+**Passage.** A `.txt` or `.md` file under UserInstall holding the passage as assigned. Markdown headings (`#` lines, so put titles there), rules, list markers, links, HTML tags and emphasis are ignored.
+
+**Transcript.** One per attempt, at `<packet folder>/attachments/<student_ref>/attempt-<N>/transcript.vtt` or `transcript.txt` (beside the saved recording; `.vtt` wins when both exist), written with `write_draft`, which accepts `.vtt`. It is verbatim: what the student said, including misreadings, repeats and stops. The source is a `NOTE source: ...` line in WebVTT or the first non-empty line `source: ...` in text; absent, it reads "not stated".
+
+```
+WEBVTT
+
+NOTE source: listened directly (model name)
+
+00:00:00.000 --> 00:00:06.500
+The bridge opened in nineteen fifty eight after four years of work.
+```
+
+**Comparison.** Both texts are lowercased with punctuation and apostrophes dropped and hyphenated words split. Whole numbers in digits become spoken words: years 1100-1999 (not whole hundreds) and 2010-2099 in pairs ("1958" is "nineteen fifty eight"), other numbers as cardinals. Words are aligned in order (longest common subsequence). In VTT, a cue's words are spread evenly across its time, so a timestamp inside a cue is approximate.
+
+**Output.** `reading-check.yaml` in the same attempt folder:
+
+```yaml
+schema: 1
+kind: reading-check
+student_ref: s-1234
+alias: Pikachu
+attempt: 1
+transcript: courses/.../attachments/s-1234/attempt-1/transcript.vtt
+transcript_source: listened directly (model name)
+passage_words: 412
+matched_words: 371
+coverage: 90.0          # matched / passage words, percent, one decimal
+skipped:                # 6+ consecutive passage words with no match
+  - {first_word: 120, last_word: 151, words: 32, starts: "When the river rose", ends: "closed the road", at: "1:04"}
+extra:                  # 6+ transcript words with no place in the passage
+  - {words: 9, text: "wait wait let me start this part again", at: "1:31", kind: unrelated}   # or reread
+word_differences: 7     # short mismatch runs (under 6 words) on either side; a count only
+reading_seconds: 168.5  # VTT only: first to last matched word
+words_per_minute: 132.1 # VTT only: matched words per minute
+flags: [stopped_early]  # stopped_early: last 10% unmatched; wrong_passage: coverage under 25; no_speech: empty transcript
+```
+
+`at` on a skip is the time of the last matched word before it. `starts` and `ends` are the first and last five words of the skipped stretch. An extra stretch is `reread` when at least half of its three-word sequences appear in the passage, otherwise `unrelated`. Empty lists and timing fields are omitted. The command prints one line per checked student (coverage, counts, pace, flags, source) and then each student not checked with the reason: no submitted attempt, no transcript in the attempt folder, or a transcript that could not be read. The 6-word and 25% thresholds are starting values.
+
+
 ## Individual assignment audiences from clubs
 
 [Validated assignment example](examples/synthetic-individual-club-assignment.md). An optional `audience` on assignment create or an initial `assignment-dates` update uses `mode: individual`, `policy: snapshot` and `source: {group_category_id: 501, group_ids: [701, 702]}`. Source clubs must be collaborative and belong to the configured course/set. They select a deduplicated union of active enrolled students with accepted membership; this never sets native `group_category_id`, shared grading or a group override. Native shared-assignment fields and explicit creation overrides cannot be mixed with this intent. Explicit ref-based student overrides remain supported and may be undated.

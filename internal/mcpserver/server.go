@@ -315,6 +315,11 @@ type PathInput struct {
 	Path string `json:"path" jsonschema:"Workspace-relative document path"`
 }
 
+type CheckReadingInput struct {
+	Packet  string `json:"packet" jsonschema:"Workspace-relative packet.md from pull_work"`
+	Passage string `json:"passage" jsonschema:"Workspace-relative .txt or .md file holding the passage exactly as assigned"`
+}
+
 type ValidateDocumentInput struct {
 	Path string `json:"path" jsonschema:"Workspace-relative document path"`
 	Show string `json:"show,omitempty" jsonschema:"Optional student_ref in a results file; return only their exact rendered feedback sample or hold reason"`
@@ -663,6 +668,14 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 			return TextOutput{}, err
 		}
 		return s.command(ctx, "results-init", in.Path)
+	})
+	addActionTool(server, "check_reading", "Check student read-aloud recordings for completion. For each attempt in a pull_work packet that has a verbatim transcript saved beside its recording (attachments/<student_ref>/attempt-N/transcript.vtt or transcript.txt, written with write_draft and a first-line source note), align it with the passage file and write reading-check.yaml: coverage, skipped and extra stretches with timestamps (VTT), reading pace, a count of isolated word differences, and flags (stopped_early, wrong_passage, no_speech). Attempts without a transcript are listed as not checked. It measures whether the passage was read in full, not word accuracy. Never writes to Canvas.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CheckReadingInput) (TextOutput, error) {
+		for _, p := range []string{in.Packet, in.Passage} {
+			if _, err := s.coursePath(p); err != nil {
+				return TextOutput{}, err
+			}
+		}
+		return s.command(ctx, "check-reading", in.Packet, "--passage", in.Passage)
 	})
 	addReadTool(server, "validate_document", "Validate a CE-SE document offline. Optional show returns only one selected student's ref, alias, hold status and exact rendered comment; no submission or private teacher notes.", func(ctx context.Context, _ *mcp.CallToolRequest, in ValidateDocumentInput) (TextOutput, error) {
 		if _, err := s.coursePath(in.Path); err != nil {

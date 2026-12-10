@@ -121,6 +121,7 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   api PATH                      Read-only Canvas API GET when no command fits; prints the JSON
   validate FILE [--show STUDENT_REF] Validate locally; optionally show one exact feedback sample
   results-init PACKET           Start a results file for a pulled packet (attempts and evidence filled in)
+  check-reading PACKET --passage FILE  Compare each attempt's transcript.vtt/.txt (beside its recording) with the passage; writes reading-check.yaml, never writes to Canvas
   doctor [--json] [--offline]   Check this UserInstall; authenticated Canvas and hub checks unless offline
   version [--json]              Print version and build information
   help [formats|formats-assignment|formats-page|formats-module|formats-quiz|formats-inbox|formats-results|fields|examples|examples/NAME]
@@ -556,7 +557,7 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		return 0
 	}
-	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull-group-set": true, "pull-group-memberships": true, "push": true, "pull-page": true, "pull-quiz": true, "rubrics": true, "pull-rubric": true, "pull-discussion": true, "page-history": true, "upload-file": true, "pull-item": true, "pull-assignment-dates": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "work-habits": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "fudge-points": true, "item-score": true, "stad": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "assign-modules": true, "audience-report": true, "set-file-access": true, "replace-text": true}
+	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull-group-set": true, "pull-group-memberships": true, "push": true, "pull-page": true, "pull-quiz": true, "rubrics": true, "pull-rubric": true, "pull-discussion": true, "page-history": true, "upload-file": true, "pull-item": true, "pull-assignment-dates": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "work-habits": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "fudge-points": true, "item-score": true, "stad": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "assign-modules": true, "audience-report": true, "set-file-access": true, "replace-text": true}
 	if !known[cmd] {
 		return fail(inputError(fmt.Errorf("unknown command %q; run cse help", cmd)), progress)
 	}
@@ -579,6 +580,23 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 			return fail(inputError(e), progress)
 		}
 		fmt.Fprintf(out, "Results scaffold: %s\nFill interpretation, each student's components and feedback, then validate.\n", rel)
+		return 0
+	}
+	if cmd == "check-reading" {
+		if len(args) != 3 || args[1] != "--passage" {
+			return fail(inputError(fmt.Errorf("usage: check-reading PACKET --passage FILE")), progress)
+		}
+		report, e := workflow.CheckReading(root, args[0], args[2])
+		if e != nil {
+			return fail(inputError(e), progress)
+		}
+		for _, r := range report.Checked {
+			fmt.Fprintf(out, "%s (%s): %s\n  %s\n", r.Alias, r.StudentRef, r.Summary, r.Path)
+		}
+		for _, r := range report.NotChecked {
+			fmt.Fprintf(out, "%s (%s): %s\n", r.Alias, r.StudentRef, r.Summary)
+		}
+		fmt.Fprintf(out, "Checked %d, not checked %d. Coverage measures whether the passage was read in full; word_differences is a count to listen for, never a score.\n", len(report.Checked), len(report.NotChecked))
 		return 0
 	}
 	if cmd == "validate" {

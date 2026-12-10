@@ -62,7 +62,7 @@ func EngineFormatSection(section string) (string, error) {
 	case "inbox":
 		headings = []string{"## Canvas Inbox"}
 	case "results":
-		headings = []string{"### Scoring without a Canvas rubric", "### Student operations", "## Exact feedback sample (offline)"}
+		headings = []string{"### Scoring without a Canvas rubric", "### Student operations", "### Read-aloud recording check (`check-reading`)", "## Exact feedback sample (offline)"}
 	default:
 		return "", fmt.Errorf("unknown format section %q", section)
 	}

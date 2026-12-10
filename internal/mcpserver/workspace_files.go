@@ -368,8 +368,8 @@ func (s *Server) writeDraft(in WriteFileInput) (TextOutput, error) {
 		return TextOutput{}, fmt.Errorf("draft exceeds the %d-byte write limit", maxWorkspaceFile)
 	}
 	ext := strings.ToLower(filepath.Ext(p))
-	if ext != ".md" && ext != ".yaml" && ext != ".yml" && ext != ".json" && ext != ".txt" {
-		return TextOutput{}, errors.New("drafts must use .md, .yaml, .yml, .json, or .txt files")
+	if ext != ".md" && ext != ".yaml" && ext != ".yml" && ext != ".json" && ext != ".txt" && ext != ".vtt" {
+		return TextOutput{}, errors.New("drafts must use .md, .yaml, .yml, .json, .txt, or .vtt files")
 	}
 	return s.writeWorkspaceBytes(p, []byte(in.Content), in.ExpectedSHA256)
 }
