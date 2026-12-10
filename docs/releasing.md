@@ -1,8 +1,10 @@
 # Versions and releases
 
-The current version is **2.9.0**, cut from `dev` on 2026-12-10: a per-course minimum grade for missing and blank work, passage read-aloud on assignments and New Quizzes, Media Recording assignments, and the read-aloud recording check (`check-reading`), with Media Recording pulls that skip Canvas's streaming playlist. Local tests, plus a live pull of four real Media Recording submissions; no live transcript comparison yet.
+The current version is **2.10.0**, cut from `dev` on 2026-12-10: MCP `read_audio` returns a student recording's audio track (cut from the MP4 in Go, no re-encoding) as MCP audio content with duration and audio bitrate. Local tests plus nine real recordings remuxed with identical audio; no client has yet been shown to pass the audio to its model.
 
-The previous version was **2.8.0**, cut from `dev` on 2026-12-09: New Quiz item scores score unnamed 0-point written items 0 so Canvas leaves pending review (an answered unnamed item worth points holds; anything still ungraded is reported) and sessions stop re-queuing accepted item scores; attached rubrics can be edited in place when unshared and unassessed; existing New Quiz settings (attempts, score to keep, time limit, shuffling and more) can be changed through `new-quiz-edit`. Local tests only; no Canvas Live check yet.
+The previous version was **2.9.0**, cut from `dev` on 2026-12-10: a per-course minimum grade for missing and blank work, passage read-aloud on assignments and New Quizzes, Media Recording assignments, and the read-aloud recording check (`check-reading`), with Media Recording pulls that skip Canvas's streaming playlist. Local tests, plus a live pull of four real Media Recording submissions; no live transcript comparison yet.
+
+Before it was **2.8.0**, cut from `dev` on 2026-12-09: New Quiz item scores score unnamed 0-point written items 0 so Canvas leaves pending review (an answered unnamed item worth points holds; anything still ungraded is reported) and sessions stop re-queuing accepted item scores; attached rubrics can be edited in place when unshared and unassessed; existing New Quiz settings (attempts, score to keep, time limit, shuffling and more) can be changed through `new-quiz-edit`. Local tests only; no Canvas Live check yet.
 
 Before it was **2.7.6**, cut from `dev` on 2026-12-09: ZIP updates with shared teacher rules (UserSync) keep the local `AGENTS.md`/`CLAUDE.md` pointers; `playbooks/install.md` no longer copies over them or merges them into the new guides. Playbook wording only.
 

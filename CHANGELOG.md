@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.10.0 (2026-12-10)
+
 - **MCP `read_audio`**: returns a student recording's sound as MCP audio content for an agent that can listen. Canvas recordings (MP4 video, even when named `.webm`) are cut to their audio track in Go, without ffmpeg or re-encoding, usually a tenth of the size; MP3, WAV, Ogg and FLAC pass through. It reports duration and audio bitrate, which exposes recordings with no sound. Local tests, plus nine real recordings remuxed with identical audio; no client has yet been shown to pass the audio to its model.
 
 ## 2.9.0 (2026-12-10)
