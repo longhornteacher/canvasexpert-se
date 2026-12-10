@@ -4,7 +4,7 @@ Use this for emails about class activities, reminders, field trips or selected s
 
 Read `TEACHER.md`, `Teacher_Override.md`, relevant teaching context and `context/parent-updates.md`. Speak in plain classroom terms. The teacher chooses the audience and purpose; draft the requested message using known coursework and dates. Do not invent parent tasks, promises or student facts. Keep grade details out of this flow.
 
-When a message mentions late work, state the course's late-work limit exactly as the teacher set it, never describe a policy zero as "not turned in" without evidence, and keep any student's extra time or absences out of it.
+When a message mentions late work, state the course's late-work limit exactly as the teacher set it, never describe a policy zero as "not turned in" without evidence, describe a minimum grade entered for work not turned in as that (not as earned), and keep any student's extra time or absences out of it.
 
 ## Prepare the message
 

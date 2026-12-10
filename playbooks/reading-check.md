@@ -1,0 +1,55 @@
+# Check read-aloud recordings
+
+Use this when students submitted a recording of themselves reading a passage aloud and the teacher wants to know who read it all. Read `score.md` for the scoring session, posting and check-in; this playbook covers only the reading check.
+
+The check answers one question: **was the whole passage read?** It does not score word accuracy. Every listener, person or tool, tends to hear the word it expected, so a missed sentence or paragraph shows up clearly but a single misread word may not. Present coverage as the evidence and small word differences only as a reason to listen.
+
+## 1. Pull the work
+
+Use `pull_work` as in `score.md`. Each recording, whether Canvas Media Recording or an uploaded audio or video file, is saved under the packet folder at `attachments/<student_ref>/attempt-<N>/`. For a video, only the audio matters. Don't judge a recording's length from its file name, size or submission time: Canvas names a recording when it started, not when it ended. Only the file itself shows how long it is.
+
+## 2. Get a verbatim transcript for each recording
+
+Use whatever you have: listen to the file yourself if you can hear audio, or run a transcription tool you have access to. Open the saved file through your own client or tools; `read_workspace_asset` returns bytes as text, which you cannot hear.
+
+If you can neither listen nor transcribe here, say so in one sentence and offer the teacher two ways forward: open this folder in an agent app that can run a transcription tool or hear audio, or listen in SpeedGrader and say which parts each student read. Don't score from guesses.
+
+- Write down what the student actually said, including misreadings, repeats, restarts and stops. Don't clean it up.
+- Never give the transcriber the passage, its title or a word list as a hint: that pushes it toward reporting the expected words.
+- Prefer timings. A WebVTT file gives timestamps and reading pace; plain text gives coverage and skipped stretches only.
+
+Save it with `write_draft` beside the recording, as `attachments/<student_ref>/attempt-<N>/transcript.vtt` (or `transcript.txt`) under the packet folder. State how it was made:
+
+- VTT: a line `NOTE source: listened directly (your model name)` after `WEBVTT`.
+- Text: first line `source: whisper.cpp small` (or whatever you used).
+
+A missing source shows as "not stated" in the report. To replace a transcript, read it first and pass its `sha256`.
+
+## 3. Save the passage
+
+Save the passage exactly as assigned with `write_draft`, for example `courses/<course>/assignments/<id>-<slug>/passage.md`. Take it from the teacher's draft or the pulled assignment directions; with a read-aloud player, it is the text after the `cse:read-aloud` marker. Put the title and any section titles as `#` headings: headings and Markdown formatting don't count as passage words. Leave out directions, questions and anything students weren't asked to read aloud.
+
+## 4. Run the check
+
+Run `check_reading` with the packet path and the passage path (CLI `.\cse.cmd check-reading PACKET --passage FILE`). It works only on local files and never writes to Canvas. It writes `reading-check.yaml` beside each transcript and prints one line per student, then the students it could not check and why.
+
+The Engine treats digits and spoken numbers as the same ("1958" and "nineteen fifty-eight"), ignores case, punctuation and apostrophes, and splits hyphenated words.
+
+## 5. Report to the teacher
+
+Per student, by alias, in plain classroom terms (no file or field names):
+
+- **Coverage**: the share of the passage read, in order (for example 97.4%).
+- **Skipped stretches**: where they start and end in the passage and, with timings, the recording time.
+- **Extra stretches**: a `reread` (going back over earlier lines) is normal; `unrelated` speech (another text, side talk) is worth a look.
+- **Flags**: `stopped_early` (the last tenth of the passage is missing), `wrong_passage` (under a quarter matched), `no_speech` (empty transcript).
+- **Timestamps worth a listen**: each skip, each unrelated stretch, and any flag. Timestamps within one transcript cue are approximate.
+- The transcript source, so the teacher knows how the evidence was made.
+
+List every attempt that wasn't checked and why (no recording, no transcript yet, a recording you couldn't open). Don't guess its result. Reading pace (`words_per_minute`) is background only.
+
+## 6. Scores
+
+Propose scores only under the teacher's completion rule (for example, full credit at 95% coverage with no flags), using coverage and flags. Never use `word_differences` for a score or a comment about accuracy. With no rule, report and ask what counts as complete; save a rule the teacher wants to keep, as `teacher-context.md` describes.
+
+Scoring feedback goes through the scoring review in `review.md` and the normal check-in in `score.md` before anything is posted.
