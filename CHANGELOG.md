@@ -4,8 +4,14 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.9.0 (2026-12-10)
+
 - A per-course **minimum grade** (Courses page, percent of points) for work not turned in and blank or non-effort work. A pull of an assignment lists students whose own due date has passed with nothing turned in and no grade; a `not-turned-in` results row enters the minimum for one student on the teacher's go-ahead after re-checking Canvas, never replacing a grade and never changing course settings (when Canvas's own missing-submission grade is on, the Engine enters nothing). Work the agent marks `blank_work` gets the minimum the way an honest attempt gets the effort floor, including New Quiz fudge points. Parent reports and work habits still say not turned in for that grade.
-- Local tests only; no Canvas Live check yet.
+- **Passage read-aloud** on assignments and New Quizzes: a completed course MP3 receipt binds a labeled audio player to the passage. A New Quiz push checks the file before any Canvas write and holds on a changed or removed receipt.
+- Assignments can accept **Canvas Media Recording** submissions (`submission_types: [media_recording]`, alone or with other online types), and such assignments can be pulled and edited.
+- **Read-aloud recording check** (`check-reading` / MCP `check_reading`, seed playbook `reading-check.md`): the agent saves a verbatim transcript beside each pulled recording, and the Engine compares it with the passage. It reports coverage, skipped and extra stretches with timestamps, pace and flags (stopped early, wrong passage, no speech). It checks whether the whole passage was read, not word accuracy, and never writes to Canvas.
+- Pulling a Media Recording no longer saves Canvas's streaming playlist as a fake recording, and skips a duplicate download when the student's video upload is already saved. The note on a saved recording points to `reading-check.md`.
+- Local tests only, apart from a live pull of four real Media Recording submissions (recordings saved; playlist issue found and fixed locally). No live transcript comparison yet.
 
 ## 2.8.0 (2026-12-09)
 
