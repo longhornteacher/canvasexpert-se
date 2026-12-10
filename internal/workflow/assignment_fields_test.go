@@ -359,3 +359,11 @@ func TestCreateFieldsAcceptMediaRecording(t *testing.T) {
 		t.Fatal("on_paper must stay alone")
 	}
 }
+
+// An assignment that takes Media Recording can be pulled and edited.
+func TestMediaRecordingAssignmentIsSupported(t *testing.T) {
+	a := Assignment{GradingType: "points", SubmissionTypes: []string{"media_recording", "online_upload"}}
+	if reason := UnsupportedAssignment(a); reason != "" {
+		t.Fatal(reason)
+	}
+}
