@@ -20,7 +20,7 @@ func retakeMarker(originalID int64) string {
 	return fmt.Sprintf(`<span data-cse="retake-for" data-original="%d" style="display:none"></span>`, originalID)
 }
 
-func retakeTitle(originalName string) string { return retakeTitlePrefix + originalName }
+const authoredRetakePrefix = "Retake: "
 
 // retakeOriginalID is the original named by a retake's instructions, or 0.
 func retakeOriginalID(description string) int64 {
@@ -34,7 +34,7 @@ func retakeOriginalID(description string) int64 {
 
 // isRetake reports whether the assignment is a tutorial retake.
 func isRetake(a Assignment) bool {
-	return retakeOriginalID(a.Description) > 0 || strings.HasPrefix(a.Name, retakeTitlePrefix)
+	return retakeOriginalID(a.Description) > 0 || strings.HasPrefix(a.Name, retakeTitlePrefix) || strings.HasPrefix(a.Name, authoredRetakePrefix)
 }
 
 // findRetakes returns every retake of the original in the list. The marker is
@@ -56,7 +56,7 @@ func findRetakes(all []Assignment, original Assignment) []Assignment {
 			if id == original.ID {
 				out = append(out, a)
 			}
-		case a.Name == retakeTitle(original.Name) && sameName == 1:
+		case sameName == 1 && (a.Name == retakeTitlePrefix+original.Name || a.Name == authoredRetakePrefix+original.Name):
 			out = append(out, a)
 		}
 	}

@@ -18,30 +18,30 @@ import (
 // QuizSettings come from the QuizForge file's metadata.canvas object. Unknown
 // keys are rejected so a typo does not silently leave a setting off.
 type QuizSettings struct {
-	ShuffleAnswers       *bool  `json:"shuffle_answers"`
-	ShuffleQuestions     *bool  `json:"shuffle_questions"`
-	AccessCode           string `json:"access_code"`
-	AllowMultipleAttempt bool   `json:"allow_multiple_attempts"`
-	ScoreToKeep          string `json:"score_to_keep"`
-	AllowedAttempts      any    `json:"allowed_attempts"`
-	BuildOnLastAttempt   bool   `json:"build_on_last_attempt"`
-	AttemptCooldown      int    `json:"attempt_cooldown"`
-	HasTimeLimit         bool   `json:"has_time_limit"`
-	TimeLimitMinutes     int    `json:"time_limit_minutes"`
-	CalculatorType       string `json:"calculator_type"`
-	OneAtATime           bool   `json:"one_at_a_time"`
-	AllowBacktracking    *bool  `json:"allow_backtracking"`
-	HideResults          bool   `json:"hide_results"`
-	DueAt                string `json:"due_at"`
-	UnlockAt             string `json:"unlock_at"`
-	LockAt               string `json:"lock_at"`
-	AssignmentGroupID    string `json:"assignment_group_id"`
-	PostToSIS            *bool  `json:"post_to_sis"`
-	Published            bool   `json:"published"`
-	ModuleID             int64  `json:"module_id"`
-	// RetakeFor makes this quiz the tutorial retake of the named assignment in
-	// the same course: derived title, hidden pairing marker, access code
-	// required, unpublished, assigned to nobody and not counting.
+	ShuffleAnswers         *bool  `json:"shuffle_answers"`
+	ShuffleQuestions       *bool  `json:"shuffle_questions"`
+	AccessCode             string `json:"access_code"`
+	AllowMultipleAttempt   bool   `json:"allow_multiple_attempts"`
+	ScoreToKeep            string `json:"score_to_keep"`
+	AllowedAttempts        any    `json:"allowed_attempts"`
+	BuildOnLastAttempt     bool   `json:"build_on_last_attempt"`
+	AttemptCooldown        int    `json:"attempt_cooldown"`
+	HasTimeLimit           bool   `json:"has_time_limit"`
+	TimeLimitMinutes       int    `json:"time_limit_minutes"`
+	CalculatorType         string `json:"calculator_type"`
+	OneAtATime             bool   `json:"one_at_a_time"`
+	AllowBacktracking      *bool  `json:"allow_backtracking"`
+	HideResults            bool   `json:"hide_results"`
+	DueAt                  string `json:"due_at"`
+	UnlockAt               string `json:"unlock_at"`
+	LockAt                 string `json:"lock_at"`
+	AssignmentGroupID      string `json:"assignment_group_id"`
+	PostToSIS              *bool  `json:"post_to_sis"`
+	OnlyVisibleToOverrides *bool  `json:"only_visible_to_overrides"`
+	OmitFromFinalGrade     *bool  `json:"omit_from_final_grade"`
+	Published              bool   `json:"published"`
+	ModuleID               int64  `json:"module_id"`
+	// RetakeFor pairs the quiz with the original assignment in the same course.
 	RetakeFor int64 `json:"retake_for,omitempty"`
 	// Audience restricts the quiz's associated assignment to selected club
 	// members who work individually. Source IDs never become native group
@@ -82,21 +82,8 @@ func (q QuizForge) settings() (s QuizSettings, err error) {
 			return s, fmt.Errorf("metadata.canvas.assignment_group_id must be the assignment group's positive Canvas ID")
 		}
 	}
-	if s.RetakeFor != 0 {
-		switch {
-		case s.RetakeFor < 0:
-			return s, fmt.Errorf("metadata.canvas.retake_for must be the original assignment's positive Canvas ID")
-		case strings.TrimSpace(s.AccessCode) == "":
-			return s, fmt.Errorf("metadata.canvas: a retake requires a non-blank access_code")
-		case s.Published:
-			return s, fmt.Errorf("metadata.canvas: a retake starts unpublished; `retake` action assign publishes it")
-		case s.ModuleID > 0:
-			return s, fmt.Errorf("metadata.canvas: a retake is not placed in a module")
-		case s.AllowMultipleAttempt:
-			return s, fmt.Errorf("metadata.canvas: a retake has one attempt; remove the multiple-attempt settings")
-		case s.Audience != nil:
-			return s, fmt.Errorf("metadata.canvas: a retake is assigned by `retake` action assign, not a quiz audience")
-		}
+	if s.RetakeFor < 0 {
+		return s, fmt.Errorf("metadata.canvas.retake_for must be the original assignment’s positive Canvas ID")
 	}
 	if e := domain.ValidateAudience(s.Audience); e != nil {
 		return s, fmt.Errorf("metadata.canvas.audience: %w", e)
@@ -410,7 +397,6 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 			if have := findRetakes(all, original); len(have) > 0 {
 				return report, fmt.Errorf("assignment %d (%s) already has a tutorial retake (assignment %d); change that one instead", original.ID, original.Name, have[0].ID)
 			}
-			title = normalizeStudentText(retakeTitle(strings.TrimSpace(original.Name))).(string)
 		}
 		for _, x := range quizzes {
 			if x.Title == title {
@@ -772,10 +758,11 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 		groupID = &n
 	}
 	fields := assignmentLevelFields(text(set.DueAt), text(set.UnlockAt), text(set.LockAt), groupID, set.PostToSIS)
-	if set.RetakeFor > 0 {
-		// The retake must be invisible to everyone, and must not count, from the
-		// first moment it exists. Idempotent, so a rerun repeats it harmlessly.
-		fields["only_visible_to_overrides"], fields["omit_from_final_grade"], fields["post_to_sis"] = true, true, false
+	if set.OnlyVisibleToOverrides != nil {
+		fields["only_visible_to_overrides"] = *set.OnlyVisibleToOverrides
+	}
+	if set.OmitFromFinalGrade != nil {
+		fields["omit_from_final_grade"] = *set.OmitFromFinalGrade
 	}
 	settingsDone := stages != nil && definite(stages.Settings)
 	if len(fields) > 0 && !settingsDone {
