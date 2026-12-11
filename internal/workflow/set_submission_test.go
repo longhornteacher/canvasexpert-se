@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"net/http"
 	"strings"
@@ -237,5 +238,61 @@ func TestSetSubmissionHoldsChangedBaseline(t *testing.T) {
 	report, err := f.s.SetSubmission(context.Background(), in)
 	if err != nil || len(f.puts) != 0 || report.Rows[0].Status != "held" || !strings.Contains(report.Rows[0].Reason, "entered_score") {
 		t.Fatalf("stale: err=%v rows=%+v puts=%v", err, report.Rows, f.puts)
+	}
+}
+
+func TestSubmissionUnexcuseRunsInOrderAndStopsOnFailure(t *testing.T) {
+	var events []string
+	failGraphQL := false
+	excused := true
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		sub := `{"id":42,"user_id":3,"assignment_id":10,"attempt":1,"excused":` + fmt.Sprint(excused) + `,"submission_comments":[]}`
+		switch {
+		case r.URL.Path == "/api/graphql":
+			events = append(events, "unexcuse")
+			if failGraphQL {
+				http.Error(w, "rejected", http.StatusBadRequest)
+				return
+			}
+			excused = false
+			_, _ = w.Write([]byte(`{"data":{"updateSubmissionGradeStatus":{"submission":{"_id":"42","excused":false},"errors":[]}}}`))
+		case r.Method == http.MethodPut:
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if sm, ok := body["submission"].(map[string]any); ok {
+				if _, bad := sm["excuse"]; bad {
+					t.Errorf("the excuse key must not be sent with the grade: %v", sm)
+				}
+				events = append(events, "grade")
+			}
+			if _, ok := body["comment"]; ok {
+				events = append(events, "comment")
+			}
+			_, _ = w.Write([]byte(sub))
+		case r.URL.Path == "/api/v1/users/self":
+			_, _ = w.Write([]byte(`{"id":9}`))
+		default:
+			_, _ = w.Write([]byte(sub))
+		}
+	})
+	var current Submission
+	_ = json.Unmarshal([]byte(`{"id":42,"user_id":3,"attempt":1,"excused":true}`), &current)
+	no := false
+	input := SubmissionRow{Student: "3", Excused: &no, Grade: "9", Comment: "Redo credit"}
+	run := func(preview bool) DirectRow {
+		row := DirectRow{Flags: []string{}}
+		s.setSubmissionRow(context.Background(), &row, input, nil, Assignment{CourseID: 1, ID: 10, Points: "10", GradingType: "points"}, 3, current, 9, preview)
+		return row
+	}
+	if row := run(true); row.Status != "change" || len(events) != 0 || !containsFlag(row.Flags, "unexcuses") {
+		t.Fatalf("preview: %+v events=%v", row, events)
+	}
+	if row := run(false); row.Status != "changed" || fmt.Sprint(events) != "[unexcuse grade comment]" {
+		t.Fatalf("apply: %+v events=%v", row, events)
+	}
+	events, excused, failGraphQL = nil, true, true
+	if row := run(false); row.Status != "held" || !strings.Contains(row.Reason, "not sent") || fmt.Sprint(events) != "[unexcuse]" {
+		t.Fatalf("stop on failure: %+v events=%v", row, events)
 	}
 }

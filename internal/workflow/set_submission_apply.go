@@ -208,55 +208,54 @@ func (s *Service) setSubmissionRow(ctx context.Context, row *DirectRow, input Su
 		hold(reason)
 		return
 	}
-	if input.Excused != nil && !*input.Excused && sub.Excused {
-		if len(changes.submission) != 1 || len(changes.comment) != 0 {
-			hold("combined excuse removal is not yet available")
-			return
-		}
-		if sub.ID <= 0 {
-			hold("Canvas did not identify the submission for excuse removal")
-			return
-		}
+	unexcuse := input.Excused != nil && !*input.Excused && sub.Excused
+	if unexcuse && sub.ID <= 0 {
+		hold("Canvas did not identify the submission for excuse removal")
+		return
 	}
 	if preview {
 		row.Status = "change"
 		return
 	}
-	if input.Excused != nil && !*input.Excused && sub.Excused {
-		var response struct {
-			Data struct {
-				Update struct {
-					Submission *struct {
-						ID      string `json:"_id"`
-						Excused bool   `json:"excused"`
-					} `json:"submission"`
-					Errors []struct {
-						Message string `json:"message"`
-					} `json:"errors"`
-				} `json:"updateSubmissionGradeStatus"`
-			} `json:"data"`
-			Errors []struct {
-				Message string `json:"message"`
-			} `json:"errors"`
-		}
-		body := map[string]any{
-			"query":     "mutation($id: ID!) { updateSubmissionGradeStatus(input: {submissionId: $id, latePolicyStatus: null, customGradeStatusId: null}) { submission { _id excused } errors { message } } }",
-			"variables": map[string]any{"id": fmt.Sprint(sub.ID)},
-		}
-		if err := s.Client.Write(ctx, "POST", "/api/graphql", body, &response); err != nil {
-			row.Status, row.Reason = "held", "Canvas did not remove the excuse: "+err.Error()
-			if failedOutcome(err).Status == "uncertain" {
-				row.Status, row.Reason = "uncertain", "the write may have landed; check before repeating it"
+	if unexcuse {
+		// Developer decision 2026-12-11: run in order. The excuse removal goes first;
+		// any grade, lateness, Missing status or comment follows only if it was saved.
+		rest := input
+		rest.Excused = nil
+		hasRest := input.Grade != "" || seconds != nil || input.Missing || input.Comment != ""
+		s.removeExcuse(ctx, row, sub)
+		if !hasRest || row.Status != "changed" {
+			if hasRest && row.Status != "changed" {
+				row.Reason += "; not sent: the grade, lateness, Missing status and comment for this row"
 			}
 			return
 		}
-		result := response.Data.Update
-		if len(response.Errors) != 0 || len(result.Errors) != 0 || result.Submission == nil || result.Submission.ID != fmt.Sprint(sub.ID) || result.Submission.Excused {
-			row.Status, row.Reason = "uncertain", "Canvas did not confirm excuse removal; check before repeating it"
+		fresh, err := GetSubmission(ctx, s.Client, assignment.CourseID, assignment.ID, userID)
+		if err != nil {
+			row.Status, row.Reason = "uncertain", "the excuse was removed but the submission could not be read again, so the rest of this row was not sent: "+err.Error()
 			return
 		}
-		row.Status = "changed"
-		row.Observed = map[string]any{"excused": false}
+		scratch := DirectRow{Flags: []string{}}
+		more, why := planSubmissionChanges(&scratch, rest, fresh, assignment, seconds, teacherID)
+		if why != "" {
+			row.Status, row.Reason = "held", "the excuse was removed; not sent: "+why
+			return
+		}
+		if len(more.submission) == 0 && len(more.comment) == 0 {
+			return
+		}
+		var observed Submission
+		path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", assignment.CourseID, assignment.ID, userID)
+		if err = s.Client.Write(ctx, "PUT", path, submissionWriteBody(more), &observed); err != nil {
+			row.Status, row.Reason = "held", "the excuse was removed; Canvas did not save the rest of this row: "+err.Error()
+			if failedOutcome(err).Status == "uncertain" {
+				row.Status, row.Reason = "uncertain", "the excuse was removed; the rest of this row may have landed; check the gradebook before repeating it"
+			}
+			return
+		}
+		observedRest := submissionObserved(rest, seconds, observed)
+		observedRest["excused"] = false
+		row.Observed = observedRest
 		return
 	}
 	body := submissionWriteBody(changes)
@@ -275,4 +274,43 @@ func (s *Service) setSubmissionRow(ctx context.Context, row *DirectRow, input Su
 	}
 	row.Status = "changed"
 	row.Observed = submissionObserved(input, seconds, observed)
+}
+
+// removeExcuse runs Canvas's submission-specific grade-status mutation. It also
+// clears the submission's late and custom status.
+func (s *Service) removeExcuse(ctx context.Context, row *DirectRow, sub Submission) {
+	var response struct {
+		Data struct {
+			Update struct {
+				Submission *struct {
+					ID      string `json:"_id"`
+					Excused bool   `json:"excused"`
+				} `json:"submission"`
+				Errors []struct {
+					Message string `json:"message"`
+				} `json:"errors"`
+			} `json:"updateSubmissionGradeStatus"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	body := map[string]any{
+		"query":     "mutation($id: ID!) { updateSubmissionGradeStatus(input: {submissionId: $id, latePolicyStatus: null, customGradeStatusId: null}) { submission { _id excused } errors { message } } }",
+		"variables": map[string]any{"id": fmt.Sprint(sub.ID)},
+	}
+	if err := s.Client.Write(ctx, "POST", "/api/graphql", body, &response); err != nil {
+		row.Status, row.Reason = "held", "Canvas did not remove the excuse: "+err.Error()
+		if failedOutcome(err).Status == "uncertain" {
+			row.Status, row.Reason = "uncertain", "the write may have landed; check before repeating it"
+		}
+		return
+	}
+	result := response.Data.Update
+	if len(response.Errors) != 0 || len(result.Errors) != 0 || result.Submission == nil || result.Submission.ID != fmt.Sprint(sub.ID) || result.Submission.Excused {
+		row.Status, row.Reason = "uncertain", "Canvas did not confirm excuse removal; check before repeating it"
+		return
+	}
+	row.Status = "changed"
+	row.Observed = map[string]any{"excused": false}
 }
