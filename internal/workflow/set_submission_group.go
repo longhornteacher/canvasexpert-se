@@ -9,18 +9,32 @@ func (s *Service) setSubmissionGroup(ctx context.Context, row *DirectRow, input 
 	row.Group = fmt.Sprintf("%d: %s", group.id, group.name)
 	row.Flags = appendUniqueFlag(row.Flags, "group_write")
 	if input.Excused == nil {
-		s.setGroupShared(ctx, row, input, seconds, assignment, group, byUser, teacherID, preview)
+		s.setGroupShared(ctx, row, input, seconds, assignment, group, byUser, teacherID, preview, false)
 		return
 	}
-	// Excuses are per member, so they run first. Then the shared grade or lateness
-	// and the comment run in one write. A held or uncertain step stops the rest (B6).
-	excuseInput := SubmissionRow{Group: input.Group, Excused: input.Excused}
-	if input.Expected != nil && input.Expected.Attempt != nil {
-		excuseInput.Expected = &SubmissionExpected{Attempt: input.Expected.Attempt}
+	// Check the entire row against the original submissions before changing any member.
+	if !preview {
+		check := DirectRow{}
+		s.setSubmissionGroup(ctx, &check, input, seconds, assignment, group, byUser, teacherID, true)
+		if check.Status != "change" {
+			*row = check
+			return
+		}
+	} else {
+		for _, member := range group.members {
+			var check DirectRow
+			s.setSubmissionRow(ctx, &check, input, seconds, assignment, member.UserID, byUser[member.UserID], teacherID, true)
+			if check.Status == "held" {
+				row.Status, row.Reason = "held", check.Reason
+				return
+			}
+		}
 	}
+	excuseInput := SubmissionRow{Group: input.Group, Excused: input.Excused, Expected: attemptOnly(input.Expected)}
 	s.setGroupExcuses(ctx, row, excuseInput, assignment, group, byUser, teacherID, preview)
 	rest := input
 	rest.Excused = nil
+	rest.Expected = attemptOnly(input.Expected)
 	if rest.Comment == "" && rest.Grade == "" && seconds == nil && !rest.Missing {
 		return
 	}
@@ -51,7 +65,7 @@ func (s *Service) setSubmissionGroup(ctx context.Context, row *DirectRow, input 
 		fresh[member.UserID] = sub
 	}
 	row.Members, row.Requested, row.Status, row.Reason = nil, nil, "", ""
-	s.setGroupShared(ctx, row, rest, seconds, assignment, group, fresh, teacherID, preview)
+	s.setGroupShared(ctx, row, rest, seconds, assignment, group, fresh, teacherID, preview, true)
 	merged := excuseMembers
 	for _, member := range row.Members {
 		for i := range merged {
@@ -84,12 +98,12 @@ func (s *Service) setSubmissionGroup(ctx context.Context, row *DirectRow, input 
 		row.Status = excuseStatus
 	case "held", "uncertain":
 		if !preview && excuseStatus == "changed" {
-			row.Reason = "excuse changes were saved; not sent: the rest of this row. " + row.Reason
+			row.Reason = "excuse changes were saved. " + row.Reason
 		}
 	}
 }
 
-func (s *Service) setGroupShared(ctx context.Context, row *DirectRow, input SubmissionRow, seconds *int64, assignment Assignment, group *directGroup, byUser map[int64]Submission, teacherID int64, preview bool) {
+func (s *Service) setGroupShared(ctx context.Context, row *DirectRow, input SubmissionRow, seconds *int64, assignment Assignment, group *directGroup, byUser map[int64]Submission, teacherID int64, preview, afterExcuse bool) {
 	hold := func(reason string) { row.Status, row.Reason = "held", reason }
 	if len(group.members) == 0 {
 		hold("group has no active students")
@@ -223,6 +237,10 @@ func (s *Service) setGroupShared(ctx context.Context, row *DirectRow, input Subm
 	if len(merged.comment) != 0 {
 		merged.comment["group_comment"] = true
 	}
+	var comment map[string]any
+	if afterExcuse {
+		comment = merged.takeFollowingComment()
+	}
 	body := submissionWriteBody(merged)
 	path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", assignment.CourseID, assignment.ID, representative)
 	var observed Submission
@@ -234,6 +252,9 @@ func (s *Service) setGroupShared(ctx context.Context, row *DirectRow, input Subm
 		return
 	}
 	row.Status = "changed"
+	if !s.sendFollowingComment(ctx, row, path, comment) {
+		input.Comment = ""
+	}
 	for i, member := range group.members {
 		fresh, err := GetSubmission(ctx, s.Client, assignment.CourseID, assignment.ID, member.UserID)
 		if err != nil {

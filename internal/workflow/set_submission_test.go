@@ -243,7 +243,7 @@ func TestSetSubmissionHoldsChangedBaseline(t *testing.T) {
 
 func TestSubmissionUnexcuseRunsInOrderAndStopsOnFailure(t *testing.T) {
 	var events []string
-	failGraphQL := false
+	failGraphQL, failGrade := false, false
 	excused := true
 	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -265,6 +265,13 @@ func TestSubmissionUnexcuseRunsInOrderAndStopsOnFailure(t *testing.T) {
 					t.Errorf("the excuse key must not be sent with the grade: %v", sm)
 				}
 				events = append(events, "grade")
+				if body["comment"] != nil {
+					t.Error("sent comment before grade succeeded")
+				}
+				if failGrade {
+					http.Error(w, "rejected", http.StatusBadRequest)
+					return
+				}
 			}
 			if _, ok := body["comment"]; ok {
 				events = append(events, "comment")
@@ -290,6 +297,10 @@ func TestSubmissionUnexcuseRunsInOrderAndStopsOnFailure(t *testing.T) {
 	}
 	if row := run(false); row.Status != "changed" || fmt.Sprint(events) != "[unexcuse grade comment]" {
 		t.Fatalf("apply: %+v events=%v", row, events)
+	}
+	events, excused, failGrade = nil, true, true
+	if row := run(false); row.Status != "held" || fmt.Sprint(events) != "[unexcuse grade]" {
+		t.Fatalf("grade refusal: %+v events=%v", row, events)
 	}
 	events, excused, failGraphQL = nil, true, true
 	if row := run(false); row.Status != "held" || !strings.Contains(row.Reason, "not sent") || fmt.Sprint(events) != "[unexcuse]" {

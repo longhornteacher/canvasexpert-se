@@ -156,7 +156,7 @@ func (s *Service) SetSubmission(ctx context.Context, in SetSubmissionInput) (Dir
 				row.Status, row.Reason = "held", "student has no group in this assignment's group set"
 			} else {
 				if _, exists := memberRows[i]; !exists {
-					for index, planned := range s.setSubmissionMembers(ctx, group, groupIndices[group.id], in, roster, assignment, byUser, counts, teacherID) {
+					for index, planned := range s.setSubmissionMembers(ctx, group, groupIndices[group.id], in, roster, assignment, byUser, counts, teacherID, false) {
 						memberRows[index] = planned
 					}
 				}
@@ -244,6 +244,7 @@ func (s *Service) setSubmissionRow(ctx context.Context, row *DirectRow, input Su
 		if len(more.submission) == 0 && len(more.comment) == 0 {
 			return
 		}
+		comment := more.takeFollowingComment()
 		var observed Submission
 		path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", assignment.CourseID, assignment.ID, userID)
 		if err = s.Client.Write(ctx, "PUT", path, submissionWriteBody(more), &observed); err != nil {
@@ -253,10 +254,17 @@ func (s *Service) setSubmissionRow(ctx context.Context, row *DirectRow, input Su
 			}
 			return
 		}
+		if !s.sendFollowingComment(ctx, row, path, comment) {
+			rest.Comment = ""
+		}
 		observedRest := submissionObserved(rest, seconds, observed)
 		observedRest["excused"] = false
 		row.Observed = observedRest
 		return
+	}
+	var comment map[string]any
+	if input.Excused != nil {
+		comment = changes.takeFollowingComment()
 	}
 	body := submissionWriteBody(changes)
 	var observed Submission
@@ -273,6 +281,9 @@ func (s *Service) setSubmissionRow(ctx context.Context, row *DirectRow, input Su
 		return
 	}
 	row.Status = "changed"
+	if !s.sendFollowingComment(ctx, row, path, comment) {
+		input.Comment = ""
+	}
 	row.Observed = submissionObserved(input, seconds, observed)
 }
 
@@ -313,4 +324,35 @@ func (s *Service) removeExcuse(ctx context.Context, row *DirectRow, sub Submissi
 	}
 	row.Status = "changed"
 	row.Observed = map[string]any{"excused": false}
+}
+
+// The original baseline was checked before the excuse step. It may now be stale
+// because of our own write, but a new attempt still invalidates the target.
+func attemptOnly(expected *SubmissionExpected) *SubmissionExpected {
+	if expected == nil || expected.Attempt == nil {
+		return nil
+	}
+	return &SubmissionExpected{Attempt: expected.Attempt}
+}
+func (c *submissionChanges) takeFollowingComment() map[string]any {
+	if len(c.submission) == 0 {
+		return nil
+	}
+	comment := c.comment
+	c.comment = nil
+	return comment
+}
+func (s *Service) sendFollowingComment(ctx context.Context, row *DirectRow, path string, comment map[string]any) bool {
+	if len(comment) == 0 {
+		return true
+	}
+	var observed Submission
+	if err := s.Client.Write(ctx, "PUT", path, map[string]any{"comment": comment}, &observed); err != nil {
+		row.Status, row.Reason = "held", "submission change was saved but the comment was refused: "+err.Error()
+		if failedOutcome(err).Status == "uncertain" {
+			row.Status, row.Reason = "uncertain", "submission change was saved but the comment may have landed; check before repeating it"
+		}
+		return false
+	}
+	return true
 }

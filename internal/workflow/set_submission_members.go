@@ -23,7 +23,7 @@ func hasSharedFields(input SubmissionRow) bool {
 	return input.Grade != "" || input.DaysLate != "" || input.SecondsLate != nil || input.Excused != nil || input.Missing
 }
 
-func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, indices []int, in SetSubmissionInput, roster directRoster, assignment Assignment, byUser map[int64]Submission, counts map[int64]int, teacherID int64) map[int]DirectRow {
+func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, indices []int, in SetSubmissionInput, roster directRoster, assignment Assignment, byUser map[int64]Submission, counts map[int64]int, teacherID int64, afterExcuse bool) map[int]DirectRow {
 	rows := make(map[int]DirectRow, len(indices))
 	holdAll := func(reason string) map[int]DirectRow {
 		for _, i := range indices {
@@ -44,10 +44,8 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 	if len(indices) != len(group.members) || len(byMember) != len(group.members) {
 		return holdAll("shared grade changes require every group member with identical values")
 	}
-	if s.collapsedCombined(group, indices, in, byMember, byUser, counts) {
-		return s.setSubmissionMembersOrdered(ctx, group, indices, in, roster, assignment, byUser, counts, teacherID, rows, byMember)
-	}
 	var common *sharedSubmissionFields
+	hasComment := false
 	planned := make(map[int]submissionChanges, len(indices))
 	kept := map[int]bool{}
 	for _, member := range group.members {
@@ -56,9 +54,16 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 			return holdAll("shared grade changes require every group member exactly once")
 		}
 		input := in.Rows[i]
-		seconds, reason := validateSubmissionRow(input)
-		if reason != "" {
-			return holdAll(reason)
+		hasComment = hasComment || input.Comment != ""
+		// After an excuse-only write, a member without a private comment has
+		// no remaining changes. Keep them in the group for identity checks.
+		var seconds *int64
+		if !afterExcuse || hasSharedFields(input) || input.Comment != "" {
+			var reason string
+			seconds, reason = validateSubmissionRow(input)
+			if reason != "" {
+				return holdAll(reason)
+			}
 		}
 		fields := sharedFields(input, seconds)
 		if common == nil {
@@ -69,6 +74,9 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		sub := byUser[member.UserID]
 		if sub.UserID == 0 {
 			return holdAll("Canvas has no submission for a group member")
+		}
+		if input.Excused != nil && !*input.Excused && sub.Excused && sub.ID <= 0 {
+			return holdAll("Canvas did not identify the submission for excuse removal")
 		}
 		row := rows[i]
 		planInput := input
@@ -114,6 +122,14 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 			return holdAll(reason)
 		}
 	}
+	if common.Excused != nil && (common.Grade != "" || common.Seconds != nil || common.Missing || hasComment) {
+		if common.Grade != "" || common.Seconds != nil || common.Missing {
+			if err := s.checkDirectGroupAudience(ctx, assignment.CourseID, assignment.ID, group.members[0].UserID, group); err != nil {
+				return holdAll(err.Error())
+			}
+		}
+		return s.setSubmissionMembersOrdered(ctx, group, indices, in, roster, assignment, byUser, counts, teacherID, rows, byMember)
+	}
 	if common.Excused != nil {
 		for _, member := range group.members {
 			i := byMember[member.UserID]
@@ -155,7 +171,9 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 	if len(merged.submission) != 0 {
 		rep := *repMember
 		i := byMember[rep.UserID]
-		merged.comment = planned[i].comment
+		if !afterExcuse {
+			merged.comment = planned[i].comment
+		}
 		var observed Submission
 		path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", assignment.CourseID, assignment.ID, rep.UserID)
 		if err := s.Client.Write(ctx, "PUT", path, submissionWriteBody(merged), &observed); err != nil {
@@ -170,7 +188,9 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 			}
 			return rows
 		}
-		planned[i] = submissionChanges{}
+		if !afterExcuse {
+			planned[i] = submissionChanges{}
+		}
 		for _, member := range group.members {
 			index := byMember[member.UserID]
 			row := rows[index]
@@ -183,7 +203,7 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 				row.Observed = map[string]any{"readback_note": "Canvas accepted the group grade but this member could not be read: " + err.Error()}
 			} else {
 				observedInput := in.Rows[index]
-				if member.UserID != rep.UserID {
+				if afterExcuse || member.UserID != rep.UserID {
 					observedInput.Comment = ""
 				}
 				row.Observed = submissionObserved(observedInput, common.Seconds, fresh)
@@ -217,30 +237,6 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 	return rows
 }
 
-// collapsedCombined reports whether every member is named once with identical
-// valid shared values that combine an excuse change with a grade, lateness or
-// Missing status. Anything less valid falls through to the ordinary holds.
-func (s *Service) collapsedCombined(group *directGroup, indices []int, in SetSubmissionInput, byMember map[int64]int, byUser map[int64]Submission, counts map[int64]int) bool {
-	var common *sharedSubmissionFields
-	for _, member := range group.members {
-		i, ok := byMember[member.UserID]
-		if !ok || counts[member.UserID] != 1 || byUser[member.UserID].UserID == 0 {
-			return false
-		}
-		seconds, reason := validateSubmissionRow(in.Rows[i])
-		if reason != "" {
-			return false
-		}
-		fields := sharedFields(in.Rows[i], seconds)
-		if common == nil {
-			common = &fields
-		} else if !reflect.DeepEqual(*common, fields) {
-			return false
-		}
-	}
-	return common != nil && common.Excused != nil && (common.Grade != "" || common.Seconds != nil || common.Missing)
-}
-
 // setSubmissionMembersOrdered runs a combined row in order (B6): the excuse
 // changes, then the shared grade or lateness, then the comments. It stops at the
 // first step that is held, fails or is uncertain, and never retries.
@@ -257,16 +253,14 @@ func (s *Service) setSubmissionMembersOrdered(ctx context.Context, group *direct
 			continue
 		}
 		input := SubmissionRow{Student: in.Rows[i].Student, Excused: in.Rows[i].Excused}
-		if in.Rows[i].Expected != nil && in.Rows[i].Expected.Attempt != nil {
-			input.Expected = &SubmissionExpected{Attempt: in.Rows[i].Expected.Attempt}
-		}
+		input.Expected = attemptOnly(in.Rows[i].Expected)
 		result := DirectRow{Flags: []string{}}
 		s.setSubmissionRow(ctx, &result, input, nil, assignment, member.UserID, byUser[member.UserID], teacherID, in.Preview)
 		excuse[i] = result
 		for _, flag := range result.Flags {
 			row.Flags = appendUniqueFlag(row.Flags, flag)
 		}
-		row.Status, row.Reason, row.Current, row.Observed = result.Status, result.Reason, result.Current, result.Observed
+		row.Status, row.Reason, row.Observed = result.Status, result.Reason, result.Observed
 		if result.Status == "held" || result.Status == "uncertain" {
 			stopped = true
 			row.Reason += "; " + notSent
@@ -309,10 +303,12 @@ func (s *Service) setSubmissionMembersOrdered(ctx context.Context, group *direct
 	rest.Rows = append([]SubmissionRow(nil), in.Rows...)
 	for _, i := range indices {
 		rest.Rows[i].Excused = nil
+		rest.Rows[i].Expected = attemptOnly(in.Rows[i].Expected)
 	}
-	later := s.setSubmissionMembers(ctx, group, indices, rest, roster, assignment, fresh, counts, teacherID)
+	later := s.setSubmissionMembers(ctx, group, indices, rest, roster, assignment, fresh, counts, teacherID, true)
 	for _, i := range indices {
 		row, ex := later[i], excuse[i]
+		row.Requested = rows[i].Requested
 		for _, flag := range rows[i].Flags {
 			row.Flags = appendUniqueFlag(row.Flags, flag)
 		}
@@ -323,14 +319,14 @@ func (s *Service) setSubmissionMembersOrdered(ctx context.Context, group *direct
 			row.Observed[k] = v
 		}
 		if row.Current == nil || row.Current["kept_excused"] != true {
-			row.Current = ex.Current
+			row.Current = rows[i].Current
 		}
 		switch row.Status {
 		case "nothing":
 			row.Status = ex.Status
 		case "held", "uncertain":
 			if !in.Preview && ex.Status == "changed" {
-				row.Reason = "excuse change was saved; not sent: the rest of this row. " + row.Reason
+				row.Reason = "excuse change was saved. " + row.Reason
 			}
 		}
 		later[i] = row

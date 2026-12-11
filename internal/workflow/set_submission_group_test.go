@@ -207,7 +207,7 @@ func TestSetSubmissionGroupCombinedExcuseRunsInOrderAndStops(t *testing.T) {
 	s := groupExcuseFixture(t, excused, false, &events)
 	in := SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: []SubmissionRow{{Group: "Blue", Excused: &no, Grade: "8", Comment: "Redo credit"}}}
 	report, err := s.SetSubmission(context.Background(), in)
-	if err != nil || report.Rows[0].Status != "changed" || fmt.Sprint(events) != "[unexcuse:110 unexcuse:111 put:10 grade comment]" {
+	if err != nil || report.Rows[0].Status != "changed" || fmt.Sprint(events) != "[unexcuse:110 unexcuse:111 put:10 grade put:10 comment]" {
 		t.Fatalf("order: err=%v row=%+v events=%v", err, report.Rows[0], events)
 	}
 	events = nil
@@ -258,5 +258,35 @@ func TestSetSubmissionCollapsedRowsCombinedExcuseRunsInOrderAndStops(t *testing.
 	report, err = s.SetSubmission(context.Background(), in)
 	if err != nil || report.Rows[0].Status != "held" || !strings.Contains(report.Rows[0].Reason, "not sent") || fmt.Sprint(events) != "[unexcuse:110]" {
 		t.Fatalf("stop on failure: err=%v rows=%+v events=%v", err, report.Rows, events)
+	}
+}
+
+func TestGroupExcusesCheckOriginalBaselineBeforeWrites(t *testing.T) {
+	no := false
+	stale := &SubmissionExpected{EnteredScore: "9"}
+	for _, rows := range [][]SubmissionRow{
+		{{Group: "Blue", Excused: &no, Expected: stale}},
+		{{Group: "Blue", Excused: &no, Grade: "8", Expected: stale}},
+		{{Student: "10", Excused: &no, Grade: "8"}, {Student: "11", Excused: &no, Grade: "8", Expected: stale}},
+	} {
+		var events []string
+		s := groupExcuseFixture(t, map[int]bool{10: true, 11: true}, false, &events)
+		for _, preview := range []bool{true, false} {
+			report, err := s.SetSubmission(context.Background(), SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: rows, Preview: preview})
+			if err != nil || report.Rows[0].Status != "held" || !strings.Contains(report.Rows[0].Reason, "entered_score") || len(events) != 0 {
+				t.Fatalf("preview=%v err=%v rows=%+v events=%v", preview, err, report.Rows, events)
+			}
+		}
+	}
+}
+
+func TestCollapsedExcuseWithOnePrivateComment(t *testing.T) {
+	no := false
+	var events []string
+	s := groupExcuseFixture(t, map[int]bool{10: true, 11: true}, false, &events)
+	in := SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: []SubmissionRow{{Student: "10", Excused: &no}, {Student: "11", Excused: &no, Comment: "Private"}}}
+	report, err := s.SetSubmission(context.Background(), in)
+	if err != nil || report.Rows[0].Status != "changed" || report.Rows[1].Status != "changed" || fmt.Sprint(events) != "[unexcuse:110 unexcuse:111 put:11 comment]" {
+		t.Fatalf("err=%v rows=%+v events=%v", err, report.Rows, events)
 	}
 }
