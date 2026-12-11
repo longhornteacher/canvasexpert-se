@@ -168,6 +168,18 @@ type SetGradeEntry struct {
 	Points  string `json:"points" jsonschema:"Exact grade to enter in the assignment's points, as a decimal, before any late deduction"`
 }
 
+type SetLateInput struct {
+	Course       string         `json:"course" jsonschema:"Configured course nickname"`
+	AssignmentID int64          `json:"assignment_id" jsonschema:"Canvas assignment ID (for a graded discussion, its assignment_id, not the discussion topic ID)"`
+	Students     []SetLateEntry `json:"students" jsonschema:"Each student and the Days Late to enter"`
+	Preview      bool           `json:"preview,omitempty" jsonschema:"Report current and new Days Late without writing to Canvas"`
+}
+
+type SetLateEntry struct {
+	Student string `json:"student" jsonschema:"student_ref or saved alias"`
+	Days    string `json:"days" jsonschema:"Days Late as the gradebook shows it: a decimal number of 24-hour days, or 0 or none to mark on time"`
+}
+
 type ItemScoreInput struct {
 	Course       string           `json:"course" jsonschema:"Configured course nickname"`
 	AssignmentID int64            `json:"assignment_id" jsonschema:"Canvas assignment ID of the New Quiz"`
@@ -470,6 +482,16 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
+	addActionTool(server, "set_late", "Enter the gradebook's Days Late for named students on an assignment or graded discussion, when the teacher asks for it (for example to excuse lateness or correct a wrong late count). Each value is the number of 24-hour days late as a decimal, or 0 or none to mark the work on time. Canvas applies its own late policy to the grade; the score, rubric assessment and comments are not touched. This is the teacher's explicit request, so no scoring lock or other Engine policy stops it: only an unknown or duplicate student, a negative value, or no submission (not assigned) is held, with the reason and nothing written, and Canvas may still refuse it. Preview first to show each student's current and new Days Late; write after the teacher's go-ahead.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetLateInput) (TextOutput, error) {
+		args := []string{"set-late", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
+		for _, st := range in.Students {
+			args = append(args, st.Student+"="+st.Days)
+		}
+		if in.Preview {
+			args = append(args, "--preview")
+		}
+		return s.longCommand(ctx, args...)
+	})
 	addActionTool(server, "set_item_score", "Set one New Quiz item's points and comment on named students' results, as the teacher would in SpeedGrader: the manual fallback when post_results holds a student's item scores. Each value is the exact points the item should hold (it does not change the item's maximum for the quiz; set_quiz_points does that). Several items for one student are saved together; every other item and the fudge points stay as Canvas has them. Preview first, write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown student, an item not in the student's result (a blank answer has no row and already counts 0), no quiz attempt, an excused student, a teacher-final scoring lock, or an unreadable result. Not for anonymous, moderated, closed-period or team-taught assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ItemScoreInput) (TextOutput, error) {
 		args := []string{"item-score", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		for _, sc := range in.Scores {
@@ -729,7 +751,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_fudge_points", "set_grade", "set_item_score", "stad_teams", "stad_standings", "stad_publish", "stad_push_teams", "stad_print_teams", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_fudge_points", "set_grade", "set_late", "set_item_score", "stad_teams", "stad_standings", "stad_publish", "stad_push_teams", "stad_print_teams", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
 		return true
 	default:
 		return false
