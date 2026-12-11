@@ -11,8 +11,11 @@ import (
 type EffectiveDates struct {
 	UnlockAt, DueAt, LockAt *time.Time
 	Source                  string
-	Override                *AssignmentOverrideLive
-	Malformed               bool
+	// UnlockSource and LockSource name the override kind that supplied those
+	// dates ("base" when none did).
+	UnlockSource, LockSource string
+	Override                 *AssignmentOverrideLive
+	Malformed                bool
 }
 
 // effectiveDatesFor applies Canvas's rule that a student gets the most lenient
@@ -24,7 +27,7 @@ type EffectiveDates struct {
 // override covers the student. This follows Canvas's documented behavior and is
 // not yet observed live; callers compare it with Submission.cached_due_date.
 func effectiveDatesFor(a Assignment, studentID int64, sectionIDs map[int64]bool, groupID int64) EffectiveDates {
-	out := EffectiveDates{Source: "base"}
+	out := EffectiveDates{Source: "base", UnlockSource: "base", LockSource: "base"}
 	out.UnlockAt, _ = parseDate(a.UnlockAt, &out.Malformed)
 	out.DueAt, _ = parseDate(a.DueAt, &out.Malformed)
 	out.LockAt, _ = parseDate(a.LockAt, &out.Malformed)
@@ -79,14 +82,14 @@ func effectiveDatesFor(a Assignment, studentID int64, sectionIDs map[int64]bool,
 		}
 		return best, from, set
 	}
-	if t, _, ok := pick(func(o *AssignmentOverrideLive) *string { return o.UnlockAt }, func(o *AssignmentOverrideLive) *bool { return o.UnlockAtOverridden }, false); ok {
-		out.UnlockAt = t
+	if t, from, ok := pick(func(o *AssignmentOverrideLive) *string { return o.UnlockAt }, func(o *AssignmentOverrideLive) *bool { return o.UnlockAtOverridden }, false); ok {
+		out.UnlockAt, out.UnlockSource = t, from.kind
 	}
 	if t, from, ok := pick(func(o *AssignmentOverrideLive) *string { return o.DueAt }, func(o *AssignmentOverrideLive) *bool { return o.DueAtOverridden }, true); ok {
 		out.DueAt, out.Source, out.Override = t, from.kind, from.o
 	}
-	if t, _, ok := pick(func(o *AssignmentOverrideLive) *string { return o.LockAt }, func(o *AssignmentOverrideLive) *bool { return o.LockAtOverridden }, true); ok {
-		out.LockAt = t
+	if t, from, ok := pick(func(o *AssignmentOverrideLive) *string { return o.LockAt }, func(o *AssignmentOverrideLive) *bool { return o.LockAtOverridden }, true); ok {
+		out.LockAt, out.LockSource = t, from.kind
 	}
 	return out
 }

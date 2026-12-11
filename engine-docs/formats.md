@@ -492,6 +492,14 @@ For timed quizzes, Time and a half adds half the timer and Double time adds the 
 
 `push-quiz COURSE FILE [--skip-accommodations]` (MCP `push_quiz.skip_accommodations`) now checks saved requirements after items, assignment settings and any requested audience, before publication. The stage applies the saved settings; a failed or unconfirmed POST holds publication, and a rerun resends the whole absolute-value array. A rerun reuses accepted item/settings/audience stages. The sidecar's `stages.accommodations` stores only status plus count/digest when computed; no private student settings or refs. An explicit skip records `skipped`, with no invented application count/digest, for that invocation only; future calls check again. All ordinary audience/identity/publication guards remain. An already published quiz is reported honestly and is not unpublished by this stage. The write semantics are observed on CS8; applying saved settings through an Engine-built quiz is locally tested only.
 
+## Personal dates (`set-dates --input PATH|- [--preview]`)
+
+```json
+{"course":"ELA7","preview":true,"rows":[{"student":"s17","assignment_id":42,"due_at":"2026-12-15T17:00:00-06:00"}]}
+```
+
+Each row takes a student ref, alias or Canvas user ID and an assignment ID. Give one or more of `unlock_at`, `due_at` and `lock_at` as RFC3339 timestamps with offsets or `"none"` to clear. Omitted fields keep their values. Use `remove:true` alone to delete a personal override. Copy the preview row’s entire `current` object into `expected` for apply, including all three effective dates and `own_override` (null or the ID and three dates, where `unset` means inherited). A changed baseline holds a pending write. Review `resulting` for later section or group dates.
+
 ## Direct-write inputs (`set-submission`, `set-quiz-result`)
 
 MCP `set_submission` / `set_quiz_result` and CLI `cse set-submission --input PATH|- [--preview]` / `cse set-quiz-result --input PATH|- [--preview]` take one JSON document. `preview: true` in the JSON or `--preview` writes nothing. The report has `rows` (statuses `change`/`nothing`/`held` in preview; `changed`/`nothing`/`held`/`uncertain` on apply), `counts` and `notes`; each row carries `current`, `requested`, `observed` after apply, `flags`, and `members` for a group. A rerun compares against live Canvas, so an applied row reads `nothing`.

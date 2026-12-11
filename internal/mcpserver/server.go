@@ -153,6 +153,22 @@ type SetSubmissionInput struct {
 	Preview      bool            `json:"preview,omitempty" jsonschema:"Report current and new values without writing to Canvas"`
 }
 
+type SetDatesInput struct {
+	Course  string     `json:"course" jsonschema:"Configured course nickname"`
+	Rows    []DatesRow `json:"rows" jsonschema:"One row per student and assignment"`
+	Preview bool       `json:"preview,omitempty" jsonschema:"Report current, requested and resulting dates without writing to Canvas"`
+}
+
+type DatesRow struct {
+	Student      string         `json:"student" jsonschema:"student_ref, saved alias or Canvas user ID"`
+	AssignmentID int64          `json:"assignment_id" jsonschema:"Canvas assignment ID (a graded discussion's or New Quiz's assignment ID works too)"`
+	DueAt        string         `json:"due_at,omitempty" jsonschema:"RFC 3339 time with offset; none means no date; omitted keeps the current date"`
+	UnlockAt     string         `json:"unlock_at,omitempty" jsonschema:"RFC 3339 time with offset; none means no date; omitted keeps the current date"`
+	LockAt       string         `json:"lock_at,omitempty" jsonschema:"RFC 3339 time with offset; none means no date; omitted keeps the current date"`
+	Remove       bool           `json:"remove,omitempty" jsonschema:"Delete the student's own override so section, group or base dates apply; no dates with it"`
+	Expected     map[string]any `json:"expected,omitempty" jsonschema:"The preview row's current, copied whole: a changed Canvas value holds the row instead of being overwritten"`
+}
+
 type SubmissionRow struct {
 	Student        string              `json:"student,omitempty" jsonschema:"student_ref or saved alias; exactly one of student or group"`
 	Group          string              `json:"group,omitempty" jsonschema:"Canvas group ID or exact group name in the assignment's group set, for a shared group grade"`
@@ -437,6 +453,13 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, append([]string{"set-submission"}, args...)...)
 	})
+	addActionTool(server, "set_dates", "Write exact personal due, unlock and lock dates for named students across any number of assignments, as each student's own ad hoc override: an existing own override is updated (omitted fields keep their values) and otherwise one is created carrying all three dates, the unrequested ones taken from the student's current effective dates. remove deletes the student's own override. preview shows current effective dates, requested and resulting dates (a section or group override can keep a later date; the row says so) and flags earlier_than_current, after_lock and changes_visibility. Pass a preview row's current as expected so a date changed in Canvas meanwhile holds the row. Held with the reason and nothing written: bad input, an unknown student, a shared override or an unassignment (change those in Canvas), a checkpointed discussion, or a Canvas refusal such as a closed grading period. A rerun writes nothing for rows already done; a timeout is reported uncertain, never retried.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
+		args, err := s.batchInputArgs(in)
+		if err != nil {
+			return TextOutput{}, err
+		}
+		return s.longCommand(ctx, append([]string{"set-dates"}, args...)...)
+	})
 	addActionTool(server, "set_quiz_result", "Set New Quiz item points, item comments and fudge points on named students' results, as the teacher would in SpeedGrader. Each value is exact, not an amount to add. Items and fudge go in one save per student; unnamed items, comments and fudge points stay as Canvas has them. Preview shows each row's current values, quiz total and version; a row whose version changed since is held. Held with the reason and nothing written: an unknown or duplicate student, no attempt, attempt or version mismatch, an item not in the result (a blank answer has no row and already counts 0), negative points, or an unreadable result. Refused: not a New Quiz, anonymous, moderated and closed-period assignments. Locks and excuses are flagged, not held.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
@@ -600,7 +623,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
 		return true
 	default:
 		return false
@@ -749,7 +772,7 @@ func runGraceful(ctx context.Context, cmd *exec.Cmd) error {
 func exit3Outcome(args []string) string {
 	if len(args) > 0 {
 		switch args[0] {
-		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result":
+		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result", "set-dates":
 			return "partial"
 		}
 	}

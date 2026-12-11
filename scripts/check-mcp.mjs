@@ -68,7 +68,10 @@ try {
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const discovered = await request('tools/list', {});
   const names = discovered.result.tools.map(t => t.name);
-  assert.equal(names.length, 58); // 3.0 slice 04 inventory
+  assert.equal(names.length, 59); // 3.0 slice 05 inventory
+  const dates = discovered.result.tools.find(t => t.name === 'set_dates');
+  for (const key of ['course', 'rows', 'preview']) assert.ok(dates?.inputSchema.properties[key]);
+  assert.equal(dates.annotations.destructiveHint, true);
   for (const name of ['stad_teams', 'stad_standings', 'stad_publish', 'stad_push_teams', 'stad_print_teams']) {
     assert.ok(!names.includes(name), `retired ${name} remains exposed`);
   }
