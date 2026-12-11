@@ -69,6 +69,9 @@ try {
   const discovered = await request('tools/list', {});
   const names = discovered.result.tools.map(t => t.name);
   assert.equal(names.length, 71);
+  for (const name of ['stad_teams', 'stad_standings', 'stad_publish', 'stad_push_teams', 'stad_print_teams']) {
+    assert.ok(!names.includes(name), `retired ${name} remains exposed`);
+  }
   const personalDatesTool = discovered.result.tools.find(t => t.name === 'personal_dates');
   for (const field of ['course', 'assignment_id', 'preview']) assert.ok(personalDatesTool?.inputSchema.properties[field], `personal_dates missing ${field}`);
   const retakeTool = discovered.result.tools.find(t => t.name === 'retake');

@@ -56,7 +56,7 @@ This changes the decided floor rule in `SCORING-RULES.md` ("blank, placeholder o
 
 ## Downstream: family reports and messages
 
-A minimum puts a positive grade on work that was not turned in. The parent-report classification (`parent_report.go`) labels a row `not_turned_in` only when there is no positive grade. A 20% row on online work would become `unknown` ("Status unavailable"). STAD improvement points also read `not_turned_in` rows with no grade. Update:
+A minimum puts a positive grade on work that was not turned in. The parent-report classification (`parent_report.go`) labels a row `not_turned_in` only when there is no positive grade. A 20% row on online work would become `unknown` ("Status unavailable"). Update:
 
 - the classification in the parent-report pull, so a Canvas missing flag, or a grade the Engine entered as a minimum for work not turned in, still counts as not turned in;
 - `parent-updates.md` and `family-contact.md` wording, which already separates a policy zero from "not turned in", to cover a minimum grade.
@@ -68,7 +68,7 @@ A minimum puts a positive grade on work that was not turned in. The parent-repor
 - `internal/workflow/pull_work.go`, `internal/workflow/new_quiz_work.go`: record `not_turned_in` students.
 - `internal/workflow/timetable.go` (`CanvasLatePolicy`): read the missing-submission fields.
 - `internal/workflow/post.go` and the New Quiz fudge-point path: write the minimum.
-- `internal/workflow/parent_report.go` (the `row.Submission` switch) and its tests; check `stad_improvement.go`.
+- `internal/workflow/parent_report.go` (the `row.Submission` switch) and its tests.
 - `docs/SCORING-RULES.md`, `engine-docs/formats.md`.
 - `workspace-template/playbooks/score.md` (when to mark `blank_work`, comment templates), `gradebook.md`, `parent-updates.md`, `family-contact.md`.
 - `internal/localui/capabilities.go`, `docs/engine-capabilities.md`: status and review date.

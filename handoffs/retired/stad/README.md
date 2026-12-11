@@ -1,6 +1,8 @@
 # Team points (STAD) plan
 
-Date: 2026-11-08. Status: **built in Dev; slices 01-07 and 09-10 built (local tests only).** This plan does not authorize Canvas Live writes, classroom use or UserInstall changes. Read [AGENTS.md](../../AGENTS.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [SCORING-RULES.md](../SCORING-RULES.md) and [PRIVACY.md](../PRIVACY.md) first.
+Retired 2026-12-11: classroom team points were removed in 3.0. This document is historical evidence, not an instruction.
+
+Date: 2026-11-08. Status: **built in Dev; slices 01-07 and 09-10 built (local tests only).** This plan does not authorize Canvas Live writes, classroom use or UserInstall changes. Read [AGENTS.md](../../../AGENTS.md), [ARCHITECTURE.md](../../../docs/ARCHITECTURE.md), [SCORING-RULES.md](../../../docs/SCORING-RULES.md) and [PRIVACY.md](../../../docs/PRIVACY.md) first.
 
 ## Result
 
@@ -35,13 +37,13 @@ The Engine owns anything that should come out the same every time from the same 
 
 - **Due work and turn-in state:** `internal/workflow/parent_report.go`, specifically `buildStudentReport` and `workDueRow`. It reads all of a course's submissions in one call (`courseSubmissions`). It applies per-student effective due dates and overrides, skips excused, unpublished and invisible work, and keeps turn-in evidence apart from the grade state. A positive teacher-entered grade resolves a stale Canvas missing flag. Slice 01 should pull this logic into a shared helper rather than copy it.
 - **School calendar and grading periods:** `workspace.ReadSchoolCalendar`, used for week and round boundaries.
-- **Group set and membership writes:** `PushGroupSet` (`internal/workflow/groups.go`) and `PushGroupMemberships` (`group_memberships.go`). Both are live-checked for book clubs ([group-work slices 01–02](../group-work/README.md)).
+- **Group set and membership writes:** `PushGroupSet` (`internal/workflow/groups.go`) and `PushGroupMemberships` (`group_memberships.go`). Both are live-checked for book clubs ([group-work slices 01–02](../../../docs/group-work/README.md)).
 - **Enrollments:** `StudentEnrollments` (`canvas_reads.go`), which returns enrollment `created_at` for clipping.
 - **Page update:** `push_document` in `page.go` updates in place, but only once per pull (see slice 04).
 - **Exact decimals:** `domain.Decimal`, and `percentRat` in the parent report.
 - **Identity:** student_ref and alias from `internal/workspace/students.go`. Every STAD file keys students by student_ref.
 
-Nothing named points, standings or STAD teams exists yet. **"Team" already means team teaching** ([docs/team/](../team/README.md)), so code and files use **`stad`** (for example `stad_teams`) and never a bare `team`. Teacher-facing words can still say "teams."
+Nothing named points, standings or STAD teams exists yet. **"Team" already means team teaching** ([docs/team/](../../../docs/team/README.md)), so code and files use **`stad`** (for example `stad_teams`) and never a bare `team`. Teacher-facing words can still say "teams."
 
 ## Files
 
@@ -225,7 +227,7 @@ Routing sentence for the shipped `AGENTS.md`: "For classroom teams, team points 
 
 ### 08: Capabilities and docs
 
-When a slice lands, update `internal/localui/capabilities.go` and [engine-capabilities.md](../engine-capabilities.md), keeping local tests apart from Canvas Live evidence, and update this status table.
+When a slice lands, update `internal/localui/capabilities.go` and [engine-capabilities.md](../../../docs/engine-capabilities.md), keeping local tests apart from Canvas Live evidence, and update this status table.
 
 ## Status
 
