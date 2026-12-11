@@ -136,7 +136,7 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 		report.Status = "completed"
 		report.AssignmentID = doc.Created.AssignmentID
 		report.URL = doc.Created.URL
-		report.Message = "already created; use pull-item for future edits"
+		report.Message = "already created; use pull assignment for future edits"
 		report.Path, err = s.movePushed(path, doc.Course, doc.Title, doc.Created.AssignmentID)
 		return report, err
 	}
@@ -770,7 +770,7 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 	report.AssignmentID = d.AssignmentID
 	if definite(d.UpdateOutcome) {
 		report.Status = "completed"
-		report.Message = "update already completed; pull-item before another edit"
+		report.Message = "update already completed; pull assignment before another edit"
 		return report, nil
 	}
 	patch, err := PlanEdit(*d, body)

@@ -19,7 +19,7 @@ Do them with the first real club or assignment, and note the result in [engine-c
 
 ## Group assignments and shared grading
 
-- **Once a group assignment is published:** confirm only the intended clubs see it and that the club due date shows for members. Check `pull-assignment-dates` agrees with what a student sees.
+- **Once a group assignment is published:** confirm only the intended clubs see it and that the club due date shows for members. Check `pull assignment_dates` agrees with what a student sees.
 - **Once a club submits:** run `pull-work COURSE ASSIGNMENT_ID`. Good: one artifact, every member listed with their own attempt, `shared_assessment_status: ready`. If a member did not appear, or the group says held, read the reason before assessing.
 - **Before the first shared grade:** confirm in SpeedGrader that "assign grades to each student individually" is off. After posting, open two members in SpeedGrader: both should show the same score and rubric. Good: same grade, rubric, and one shared comment each. Not good: only one member graded; tell the agent, and do not repeat the post.
 - **Private comments:** after posting a private comment, confirm only that student's submission shows it.

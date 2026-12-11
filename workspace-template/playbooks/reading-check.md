@@ -20,7 +20,7 @@ If you can neither listen nor transcribe here, say so in one sentence and offer 
 - Never give the transcriber the passage, its title or a word list as a hint: that pushes it toward reporting the expected words.
 - Prefer timings. A WebVTT file gives timestamps and reading pace; plain text gives coverage and skipped stretches only.
 
-Save it with `write_draft` beside the recording, as `attachments/<student_ref>/attempt-<N>/transcript.vtt` (or `transcript.txt`) under the packet folder. State how it was made:
+Save it with `write_workspace_file` beside the recording, as `attachments/<student_ref>/attempt-<N>/transcript.vtt` (or `transcript.txt`) under the packet folder. State how it was made:
 
 - VTT: a line `NOTE source: listened directly (your model name)` after `WEBVTT`.
 - Text: first line `source: whisper.cpp small` (or whatever you used).
@@ -29,7 +29,7 @@ A missing source shows as "not stated" in the report. To replace a transcript, r
 
 ## 3. Save the passage
 
-Save the passage exactly as assigned with `write_draft`, for example `courses/<course>/assignments/<id>-<slug>/passage.md`. Take it from the teacher's draft or the pulled assignment directions; with a read-aloud player, it is the text after the `cse:read-aloud` marker. Put the title and any section titles as `#` headings: headings and Markdown formatting don't count as passage words. Leave out directions, questions and anything students weren't asked to read aloud.
+Save the passage exactly as assigned with `write_workspace_file`, for example `courses/<course>/assignments/<id>-<slug>/passage.md`. Take it from the teacher's draft or the pulled assignment directions; with a read-aloud player, it is the text after the `cse:read-aloud` marker. Put the title and any section titles as `#` headings: headings and Markdown formatting don't count as passage words. Leave out directions, questions and anything students weren't asked to read aloud.
 
 ## 4. Run the check
 

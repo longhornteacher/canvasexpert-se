@@ -68,40 +68,25 @@ func TestUploadArgsScopeAndOptions(t *testing.T) {
 	}
 }
 
-func TestValidateQuizLocal(t *testing.T) {
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "courses"), 0700); err != nil {
-		t.Fatal(err)
+func TestPullArgsCheckKindTargetAndGroup(t *testing.T) {
+	args, long, err := pullArgs(PullInput{Course: "ELA7", Kind: "discussion", Target: "12", GroupID: 3})
+	if err != nil || !long || strings.Join(args, " ") != "pull discussion ELA7 12 --group 3" {
+		t.Fatalf("discussion: %v %v %v", args, long, err)
 	}
-	path := filepath.Join(root, "courses", "quiz.json")
-	content := `{"title":"Synthetic","items":[{"id":"q1","type":"ESSAY","prompt":"Explain your reasoning.","points":5}]}`
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
-		t.Fatal(err)
+	if args, long, err = pullArgs(PullInput{Course: "ELA7", Kind: "page", Target: "my-page"}); err != nil || long || strings.Join(args, " ") != "pull page ELA7 my-page" {
+		t.Fatalf("page: %v %v %v", args, long, err)
 	}
-	s := &Server{root: root}
-	if _, err := s.validateQuiz("courses/quiz.json"); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(strings.Replace(content, `"title":"Synthetic"`, `"title":"Synthetic","metadata":{"canvas":{"allowed_atempts":2}}`, 1)), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.validateQuiz("courses/quiz.json"); err == nil || !strings.Contains(err.Error(), "allowed_atempts") {
-		t.Fatalf("setting typo passed local validation: %v", err)
-	}
-	if err := os.WriteFile(path, []byte(strings.Replace(content, `"points":5`, `"points":5,"guessed_key":true`, 1)), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if result, err := s.validateQuiz("courses/quiz.json"); err != nil || !strings.Contains(result.Text, "Warning:") || !strings.Contains(result.Text, "guessed_key") {
-		t.Fatalf("unknown item key warning missing: %+v %v", result, err)
-	}
-	if err := os.WriteFile(path, []byte(`{"title":"Invalid","items":[]}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.validateQuiz("courses/quiz.json"); err == nil {
-		t.Fatal("accepted quiz without items")
-	}
-	if _, err := s.validateQuiz(".cse/quiz.json"); err == nil {
-		t.Fatal("accepted hidden file")
+	for _, bad := range []PullInput{
+		{Course: "ELA7", Kind: "rubric", Target: "0"},
+		{Course: "ELA7", Kind: "group_set", Target: "abc"},
+		{Course: "ELA7", Kind: "page", Target: "p", GroupID: -1},
+		{Course: "ELA7", Kind: "quiz", Target: "5", GroupID: 2},
+		{Course: "ELA7", Kind: "nope", Target: "5"},
+		{Kind: "quiz", Target: "5"},
+	} {
+		if _, _, err := pullArgs(bad); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
 	}
 }
 

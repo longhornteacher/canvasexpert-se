@@ -20,7 +20,7 @@ published: true
 
 `editing_roles` is authored as a YAML list. The Canvas API accepts and returns this field as a comma-separated string (`teachers,members`); the Engine converts between the two forms. The Engine accepts only `teachers` and `members` for this group-Page workflow, rejects `members` without `group_id`, and defaults an omitted setting to `teachers` (never `public`).
 
-`pull-page COURSE PAGE_ID|LINK --group GROUP_ID` / extended `pull_page {course, query, group_id?}` returns exact live HTML, editing roles, group identity and baseline. Preserve the existing MCP `query` field; do not rename it to `page`. Recognize the actual `/groups/:id/pages/:slug` route; never rewrite it into a course Page URL. Add read-only `page-history COURSE PAGE_ID --group ID` / `list_page_revisions {course, page_id, group_id?}` with optional revision selection for the body. No restore/revert write is required.
+`pull page COURSE PAGE_ID|LINK --group GROUP_ID` / extended `pull {course, kind: "page", target}` returns exact live HTML, editing roles, group identity and baseline. Preserve the existing MCP `query` field; do not rename it to `page`. Recognize the actual `/groups/:id/pages/:slug` route; never rewrite it into a course Page URL. Add read-only `page-history COURSE PAGE_ID --group ID` / `list_page_revisions {course, page_id, group_id?}` with optional revision selection for the body. No restore/revert write is required.
 
 Canvas's documented route family is `/api/v1/groups/:group_id/pages`, including `/:url_or_id`, `/revisions`, and `/revisions/:revision_id`. The read returns revision metadata; selecting a revision returns its historical body. Canvas requires update rights to read revision history.
 

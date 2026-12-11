@@ -4,7 +4,7 @@ Requires: [01](01-groups.md). **Delivered in two stages.** **05a** (Phase 1): un
 
 ## Surface and document
 
-Add `kind: discussion`, `operation: create|update` to validate/push. Use `pull-discussion` to obtain the editable baseline as well as evidence (slice 06 supplies full evidence). MCP uses `push_document`, `pull_discussion`, and `save_draft_pdf`.
+Add `kind: discussion`, `operation: create|update` to validate/push. Use `pull discussion` to obtain the editable baseline as well as evidence (slice 06 supplies full evidence). MCP uses `push_document`, `pull` (kind `discussion`), and `save_draft_pdf`.
 
 ```yaml
 schema: 1
@@ -44,7 +44,7 @@ Routes and topic fields: [Discussion Topics](https://developerdocs.instructure.c
 
 ## Code anchors (verified in Dev 2026-10-17)
 
-05b edits and rubric attachment on a linked discussion assignment cannot use the ordinary pull-for-edit path today: `PullItem` (`internal/workflow/workspace_reads.go:110`) calls `UnsupportedAssignment`, which rejects any submission type other than `online_text_entry`/`online_upload`, so a `discussion_topic` assignment is refused. Slice 08 relaxes that function (see its anchors); 05b depends on that change or must route through the discussion's own baseline (`pull-discussion`), which is the contract's intent. Do not widen `UnsupportedAssignment` here separately.
+05b edits and rubric attachment on a linked discussion assignment cannot use the ordinary pull-for-edit path today: `PullItem` (`internal/workflow/workspace_reads.go:110`) calls `UnsupportedAssignment`, which rejects any submission type other than `online_text_entry`/`online_upload`, so a `discussion_topic` assignment is refused. Slice 08 relaxes that function (see its anchors); 05b depends on that change or must route through the discussion's own baseline (`pull discussion`), which is the contract's intent. Do not widen `UnsupportedAssignment` here separately.
 
 ## Acceptance
 

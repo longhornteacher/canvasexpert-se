@@ -17,8 +17,8 @@ Retain `schema: 1` and old defaults. Existing course-only documents remain valid
 Add read commands/tools only as needed by each slice. The following common conventions are fixed:
 
 - `groups COURSE [--set ID] [--members GROUP_ID]` is read-only; flags cannot select an unrelated course/set. MCP `list_group_sets {course}` and `list_groups {course, group_set_id?, group_id?, include_members?}` return normalized summaries; all listing pagination is handled by the Engine.
-- `pull-group-set COURSE SET_ID` / `pull_group_set {course, group_set_id}` saves an editable exact-ID baseline.
-- `pull-discussion COURSE TOPIC_ID [--group GROUP_ID]` / `pull_discussion {course, topic_id, group_id?}` saves a thread packet and editable topic baseline.
+- `pull group_set COURSE SET_ID` / `pull {course, kind: "group_set", target}` saves an editable exact-ID baseline.
+- `pull discussion COURSE TOPIC_ID [--group GROUP_ID]` / `pull {course, kind: "discussion", target}` saves a thread packet and editable topic baseline.
 - `pull-work`/`pull_work` retain their individual defaults and gain the group/discussion behavior described in their slices; no silent all-course expansion when an explicit target was supplied.
 - A document's `group_id` always denotes the target Canvas collaboration group. `group_category_id` denotes its group set. `assignment_group_id` remains the gradebook category and never denotes a club.
 

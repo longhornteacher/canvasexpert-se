@@ -63,7 +63,7 @@ func writeCall(t *testing.T, root, path string) *mcp.CallToolResult {
 
 func TestGitInstallRefusesWritesToGitOwnedFiles(t *testing.T) {
 	root := installFixture(t, true)
-	for _, p := range []string{"playbooks/score.md", "AGENTS.md", "playbooks/extra/new.md", "agents.md"} {
+	for _, p := range []string{"playbooks/score.md", "score.md", "AGENTS.md", "playbooks/extra/new.md", "agents.md"} {
 		r := writeCall(t, root, p)
 		if !r.IsError || !strings.Contains(r.Content[0].(*mcp.TextContent).Text, "Teacher_Override.md") {
 			t.Errorf("%s was not refused with guidance: %v", p, r.Content)

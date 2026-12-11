@@ -41,24 +41,8 @@ func (s *Server) registerWorkspaceTools(server *mcp.Server) {
 	addReadTool(server, "list_workspace_files", "Discover allowed workspace files and directories. Hidden, private and Engine paths are excluded; results use logical workspace-relative paths and include UserInstall/rules authority metadata.", func(_ context.Context, _ *mcp.CallToolRequest, in ListFilesInput) (TextOutput, error) {
 		return s.listWorkspaceFiles(in)
 	})
-	addActionTool(server, "write_workspace_file", "Save teacher instructions, context or playbooks through the active authority with SHA-256 conflict protection. Returns authority metadata. Never writes to Canvas.", true, func(_ context.Context, _ *mcp.CallToolRequest, in WorkspaceWriteInput) (TextOutput, error) {
-		p, err := s.readablePath(in.Path)
-		if err != nil {
-			return TextOutput{}, err
-		}
-		if strings.EqualFold(firstComponent(in.Path), "courses") {
-			return TextOutput{}, errors.New("use write_draft or write_asset for courses files")
-		}
-		if workspace.IsGitOwnedPath(s.root, in.Path) {
-			return TextOutput{}, errors.New("this file is part of CanvasExpert and is replaced by updates; put the teacher's choice in Teacher_Override.md (or context/) instead")
-		}
-		if strings.EqualFold(firstComponent(in.Path), "shipped") {
-			return TextOutput{}, errors.New("shipped/ holds read-only reference copies of the shipped playbooks")
-		}
-		if len(in.Content) > maxWorkspaceFile {
-			return TextOutput{}, fmt.Errorf("file exceeds the %d-byte write limit", maxWorkspaceFile)
-		}
-		return s.writeWorkspaceBytes(p, []byte(in.Content), in.ExpectedSHA256)
+	addActionTool(server, "write_workspace_file", "Save a text file with SHA-256 conflict protection: a draft under courses/ (.md .yaml .yml .json .txt .vtt, always in this UserInstall), or teacher instructions, context and playbooks through the active authority (git-owned playbooks and shipped/ are refused; put the teacher's choice in Teacher_Override.md or context/). Returns authority metadata. Never writes to Canvas.", true, func(_ context.Context, _ *mcp.CallToolRequest, in WriteFileInput) (TextOutput, error) {
+		return s.writeWorkspaceFile(in)
 	})
 	addActionTool(server, "write_asset", "Save a base64 course attachment or authoring asset (20 MiB maximum) with SHA-256 conflict protection. Never uploads to Canvas.", true, func(_ context.Context, _ *mcp.CallToolRequest, in AssetWriteInput) (TextOutput, error) {
 		p, err := s.coursePath(in.Path)
@@ -359,7 +343,32 @@ func (s *Server) coursePath(relative string) (string, error) {
 	}
 	return p, nil
 }
-func (s *Server) writeDraft(in WriteFileInput) (TextOutput, error) {
+// writeWorkspaceFile dispatches by the path's top folder: courses/ keeps the
+// draft rules (course confinement, text-extension allowlist, always
+// UserInstall); everything else goes through the teacher-setup authority.
+func (s *Server) writeWorkspaceFile(in WriteFileInput) (TextOutput, error) {
+	p, err := s.readablePath(in.Path)
+	if err != nil {
+		return TextOutput{}, err
+	}
+	if strings.EqualFold(firstComponent(in.Path), "courses") {
+		return s.writeCourseFile(in)
+	}
+	// A bare name such as score.md can resolve to playbooks/score.md, so
+	// check ownership of the resolved path as well as the name given.
+	if workspace.IsGitOwnedPath(s.root, in.Path) || workspace.IsGitOwnedPath(s.root, s.relativePath(p)) {
+		return TextOutput{}, errors.New("this file is part of CanvasExpert and is replaced by updates; put the teacher's choice in Teacher_Override.md (or context/) instead")
+	}
+	if strings.EqualFold(firstComponent(in.Path), "shipped") {
+		return TextOutput{}, errors.New("shipped/ holds read-only reference copies of the shipped playbooks")
+	}
+	if len(in.Content) > maxWorkspaceFile {
+		return TextOutput{}, fmt.Errorf("file exceeds the %d-byte write limit", maxWorkspaceFile)
+	}
+	return s.writeWorkspaceBytes(p, []byte(in.Content), in.ExpectedSHA256)
+}
+
+func (s *Server) writeCourseFile(in WriteFileInput) (TextOutput, error) {
 	p, err := s.coursePath(in.Path)
 	if err != nil {
 		return TextOutput{}, err

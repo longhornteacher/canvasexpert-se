@@ -25,22 +25,19 @@ func TestWorkspaceBoundaries(t *testing.T) {
 		if _, err := s.readablePath(path); err == nil {
 			t.Errorf("readablePath accepted %q", path)
 		}
-		if _, err := s.writeDraft(WriteFileInput{Path: path, Content: "draft"}); err == nil {
-			t.Errorf("writeDraft accepted %q", path)
+		if _, err := s.writeWorkspaceFile(WriteFileInput{Path: path, Content: "draft"}); err == nil {
+			t.Errorf("writeWorkspaceFile accepted %q", path)
 		}
 	}
 	if _, err := s.coursePath("courses\\example\\draft.md"); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := s.writeDraft(WriteFileInput{Path: "context/outside.md", Content: "draft"}); err == nil {
-		t.Fatal("accepted context draft")
 	}
 }
 
 func TestQuizForgeDraftFormats(t *testing.T) {
 	s := &Server{root: t.TempDir()}
 	for _, ext := range []string{"json", "txt"} {
-		if _, err := s.writeDraft(WriteFileInput{Path: "courses/test/quiz." + ext, Content: "synthetic quiz"}); err != nil {
+		if _, err := s.writeWorkspaceFile(WriteFileInput{Path: "courses/test/quiz." + ext, Content: "synthetic quiz"}); err != nil {
 			t.Fatalf("%s draft: %v", ext, err)
 		}
 	}
@@ -87,7 +84,7 @@ func TestWorkspaceToolsRoundTrip(t *testing.T) {
 	call("write_workspace_file", map[string]any{"path": "Creation Taste.txt", "content": "updated preferences", "expected_sha256": fmt.Sprintf("%x", sha256.Sum256([]byte("teacher preferences")))}, false)
 	call("write_workspace_file", map[string]any{"path": "script.ps1", "content": "script"}, true)
 	call("write_workspace_file", map[string]any{"path": "context/teacher.md", "content": "unsolicited replacement"}, true)
-	call("write_workspace_file", map[string]any{"path": "courses/test/draft.md", "content": "wrong writer"}, true)
+	call("write_workspace_file", map[string]any{"path": "courses/test/draft.md", "content": "course draft"}, false)
 	b := []byte{0, 1, 2, 254, 255}
 	encoded := base64.StdEncoding.EncodeToString(b)
 	call("write_asset", map[string]any{"path": "courses/test/assets/example.bin", "base64": encoded}, false)
@@ -515,7 +512,7 @@ func TestWorkspaceLinkPrivacy(t *testing.T) {
 		if _, err = s.readablePath("courses/alias/private.md"); err == nil {
 			t.Fatal("accepted private linked read")
 		}
-		if _, err = s.writeDraft(WriteFileInput{Path: "courses/alias/new.md", Content: "draft"}); err == nil {
+		if _, err = s.writeWorkspaceFile(WriteFileInput{Path: "courses/alias/new.md", Content: "draft"}); err == nil {
 			t.Fatal("accepted linked write")
 		}
 		out, err := s.listWorkspaceFiles(ListFilesInput{Path: "courses", Recursive: true})
@@ -533,10 +530,10 @@ func TestWorkspaceLinkPrivacy(t *testing.T) {
 func TestWorkspaceDraftConcurrentReplacement(t *testing.T) {
 	s := &Server{root: t.TempDir()}
 	path := "courses/test/draft.md"
-	if _, err := s.writeDraft(WriteFileInput{Path: path, Content: "original"}); err != nil {
+	if _, err := s.writeWorkspaceFile(WriteFileInput{Path: path, Content: "original"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.writeDraft(WriteFileInput{Path: path, Content: "overwrite"}); err == nil {
+	if _, err := s.writeWorkspaceFile(WriteFileInput{Path: path, Content: "overwrite"}); err == nil {
 		t.Fatal("missing hash accepted")
 	}
 	hash := fmt.Sprintf("%x", sha256.Sum256([]byte("original")))
@@ -548,7 +545,7 @@ func TestWorkspaceDraftConcurrentReplacement(t *testing.T) {
 		go func(content string) {
 			defer wg.Done()
 			<-start
-			_, err := s.writeDraft(WriteFileInput{Path: path, Content: content, ExpectedSHA256: hash})
+			_, err := s.writeWorkspaceFile(WriteFileInput{Path: path, Content: content, ExpectedSHA256: hash})
 			results <- err
 		}(content)
 	}
@@ -605,7 +602,7 @@ func TestSeparateAdaptersCannotBothReplaceSameVersion(t *testing.T) {
 	}
 	a, b := &Server{root: root}, &Server{root: root}
 	start := []byte("teacher draft")
-	if _, err := a.writeDraft(WriteFileInput{Path: "courses/draft.md", Content: string(start)}); err != nil {
+	if _, err := a.writeWorkspaceFile(WriteFileInput{Path: "courses/draft.md", Content: string(start)}); err != nil {
 		t.Fatal(err)
 	}
 	oldHash := fmt.Sprintf("%x", sha256.Sum256(start))
@@ -622,7 +619,7 @@ func TestSeparateAdaptersCannotBothReplaceSameVersion(t *testing.T) {
 		go func(i int, s *Server) {
 			defer wg.Done()
 			content := fmt.Sprintf("edit %d\n%s", i, body)
-			if _, err := s.writeDraft(WriteFileInput{Path: "courses/draft.md", Content: content, ExpectedSHA256: oldHash}); err == nil {
+			if _, err := s.writeWorkspaceFile(WriteFileInput{Path: "courses/draft.md", Content: content, ExpectedSHA256: oldHash}); err == nil {
 				mu.Lock()
 				won = append(won, content)
 				mu.Unlock()

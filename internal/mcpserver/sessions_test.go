@@ -150,7 +150,7 @@ func TestDelayedReviewReadinessAndRevisionOutcome(t *testing.T) {
 		t.Fatalf("%+v %v", out, err)
 	}
 	var task *reviewTask
-	for _, task = range s.reviews {
+	for _, task = range s.sessions {
 	}
 	awaitSession(t, task, false)
 	if _, err := s.startReviewSession(context.Background(), filepath.Join(s.root, "courses", "results.md"), []string{"parent-review", "courses"}); err == nil || !strings.Contains(err.Error(), task.id) {
@@ -189,8 +189,8 @@ func TestDelayedReviewReadinessAndRevisionOutcome(t *testing.T) {
 	if _, err := s.startReviewSession(context.Background(), filepath.Join(s.root, "courses", "results.md"), []string{"parent-review", "courses"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, next := range s.reviews {
-		if next != task {
+	for _, next := range s.sessions {
+		if next != task && next.kind == "review" {
 			if !strings.Contains(awaitSession(t, next, true), "8/10") {
 				t.Fatal("posting outcome lost")
 			}
@@ -201,7 +201,7 @@ func TestDelayedReviewReadinessAndRevisionOutcome(t *testing.T) {
 func TestReviewStructuredStatusPreservesOutcomePathAndNotes(t *testing.T) {
 	task := &reviewTask{id: "review-test", kind: "review", url: "http://127.0.0.1:12345/review", done: make(chan struct{})}
 	pending, _ := task.status()
-	if pending.State != "pending" || pending.ReviewID != task.id || pending.URL != task.url {
+	if pending.State != "pending" || pending.SessionID != task.id || pending.URL != task.url {
 		t.Fatalf("%+v", pending)
 	}
 	task.stdout.WriteString("Review result: {\"outcome\":\"partial\",\"result_path\":\"archive/saved.md\",\"revision_notes\":[{\"ref\":\"s-a\",\"note\":\"clarify\"}]}\n")
@@ -227,7 +227,7 @@ func TestReviewSurvivesCallCancellationAndServerShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	var task *reviewTask
-	for _, task = range s.reviews {
+	for _, task = range s.sessions {
 	}
 	awaitSession(t, task, false)
 	cancel()
@@ -256,18 +256,18 @@ func TestStartReviewReconnectsToPageLeftOpenByEarlierAdapter(t *testing.T) {
 	if err != nil || out.State != "pending" || out.URL != pageURL+"/review" || !strings.Contains(out.Text, "Reconnected") {
 		t.Fatalf("%+v %v", out, err)
 	}
-	if status, _ := s.reviewStatus(out.ReviewID); status.State != "pending" || status.URL != pageURL+"/review" {
+	if status, _ := s.localUIStatus(out.SessionID); status.State != "pending" || status.URL != pageURL+"/review" {
 		t.Fatalf("open page status: %+v", status)
 	}
 	if err = workflow.SaveReviewState(results, workflow.ReviewState{Items: map[string]workflow.ReviewItem{"s-a": {Status: "revise", Note: "clarify"}, "s-b": {Status: "approved"}}}); err != nil {
 		t.Fatal(err)
 	}
 	_ = listener.Close()
-	status, _ := s.reviewStatus(out.ReviewID)
+	status, _ := s.localUIStatus(out.SessionID)
 	if status.State != "finished" || status.URL != "" || len(status.RevisionNotes) != 1 || status.RevisionNotes[0].Ref != "s-a" {
 		t.Fatalf("closed page status: %+v", status)
 	}
-	if _, err = s.reviewStatus("from-before-restart"); err == nil || !strings.Contains(err.Error(), "call start_parent_review") {
+	if _, err = s.localUIStatus("from-before-restart"); err == nil || !strings.Contains(err.Error(), "call start_local_ui") {
 		t.Fatalf("unknown id guidance: %v", err)
 	}
 }
@@ -335,7 +335,7 @@ func TestReconnectedFolderReviewKeepsRevisionNotes(t *testing.T) {
 				t.Fatalf("%+v %v", out, err)
 			}
 			_ = listener.Close()
-			status, _ := s.reviewStatus(out.ReviewID)
+			status, _ := s.localUIStatus(out.SessionID)
 			if status.State != "finished" || len(status.RevisionNotes) != 1 || status.RevisionNotes[0].Note != "shorter" {
 				t.Fatalf("closed page status: %+v", status)
 			}
@@ -343,5 +343,20 @@ func TestReconnectedFolderReviewKeepsRevisionNotes(t *testing.T) {
 				t.Fatalf("result path %s", status.ResultPath)
 			}
 		})
+	}
+}
+
+func TestStartLocalUIFolderRules(t *testing.T) {
+	s := &Server{root: t.TempDir()}
+	if _, err := s.startLocalUI(context.Background(), LocalUIInput{Page: "family_review"}); err == nil || !strings.Contains(err.Error(), "requires folder") {
+		t.Fatalf("family_review without a folder: %v", err)
+	}
+	for _, page := range []string{"hub", "setup", "students"} {
+		if _, err := s.startLocalUI(context.Background(), LocalUIInput{Page: page, Folder: "courses/x"}); err == nil || !strings.Contains(err.Error(), "only to the family_review") {
+			t.Fatalf("%s accepted a folder: %v", page, err)
+		}
+	}
+	if _, err := s.startLocalUI(context.Background(), LocalUIInput{Page: "family_review", Folder: "context"}); err == nil {
+		t.Fatal("family_review accepted a folder outside courses/")
 	}
 }

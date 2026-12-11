@@ -6,7 +6,7 @@ Implementation contract, reviewed 2026-10-20. Family Contact extends the existin
 
 The existing `LoadParentRun` reads `report.json` and `drafts.json`; `BuildParentReview` renders a card per student and privately resolves To/CC. `SendParentUpdates` loads that same run and sends one fresh Outlook item per student. The CLI supplied `drafts.json` as the review source. These assumptions need dispatch at run loading, review construction, rendering and sending, rather than another session or delivery system.
 
-`start_parent_review` and `cse parent-review RUN_FOLDER` accept both run types. `ParentReviewSource` selects `contact.json` for a free-form run and `drafts.json` for a grade update. The existing loopback review lifecycle, teacher selections, Drafts only action and `review_status` remain shared. A separate review-start tool would duplicate the same private page lifecycle without providing a distinct teacher action.
+`start_local_ui` (page `family_review`) and `cse parent-review RUN_FOLDER` accept both run types. `ParentReviewSource` selects `contact.json` for a free-form run and `drafts.json` for a grade update. The existing loopback review lifecycle, teacher selections, Drafts only action and `local_ui_status` remain shared. A separate review-start tool would duplicate the same private page lifecycle without providing a distinct teacher action.
 
 `outcomes.json` reuses schema 2 and its per-`student_ref` delivery records. Accepted sends are never replayed; uncertain sends hold for teacher resolution. Preparation never deletes outcomes. Recipient routing reuses the existing private contact lookup, adding only the explicit `parents_only` choice. Student identity resolves from the configured Canvas instance and stable ref inside the Engine; real names, addresses and Canvas user IDs never appear in the agent-facing audience or outcomes.
 
@@ -45,8 +45,8 @@ Body `format` defaults to Markdown; `"format": "html"` permits authored HTML. Sa
 ## Prepare, review, deliver
 
 1. `prepare_family_contact {folder}` / `cse family-contact-prepare RUN_FOLDER` resolves current Canvas audiences, writes a pseudonymized `audience.json`, and returns message counts, audience rows, warnings and blocking problems. Re-run after editing contact content or fixing an audience. Changed assets require a fresh review. Existing outcomes remain intact.
-2. `start_parent_review {folder}` / `cse parent-review RUN_FOLDER` opens the private loopback page. The teacher sees message previews, one row per student and actual To/CC, then chooses skips, Send approved emails, or Fill Outlook Drafts only. The agent presents the URL and never reads this private page. Starting a review does not send.
-3. `review_status` returns only the existing session outcome and pseudonymized delivery details. An accepted send is finished; an uncertain send is held. A changed contact digest or current membership compared with preparation holds sending and asks for a fresh preparation and review. The agent cannot send through a CLI or MCP operation.
+2. `start_local_ui {page: "family_review", folder}` / `cse parent-review RUN_FOLDER` opens the private loopback page. The teacher sees message previews, one row per student and actual To/CC, then chooses skips, Send approved emails, or Fill Outlook Drafts only. The agent presents the URL and never reads this private page. Starting a review does not send.
+3. `local_ui_status` returns only the existing session outcome and pseudonymized delivery details. An accepted send is finished; an uncertain send is held. A changed contact digest or current membership compared with preparation holds sending and asks for a fresh preparation and review. The agent cannot send through a CLI or MCP operation.
 
 Family Contact has no automated self-test send. Drafts only is the route for an authorized local Outlook inspection. There is no scheduling, Canvas Inbox/Announcements write, texting, reply handling or grade modification in this flow.
 

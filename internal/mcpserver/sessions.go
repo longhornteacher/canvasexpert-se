@@ -36,17 +36,18 @@ type reviewTask struct {
 }
 
 type LocalUIInput struct {
-	Page string `json:"page" jsonschema:"Teacher-only local page: hub, setup, or students,enum=hub,enum=setup,enum=students"`
+	Page   string `json:"page" jsonschema:"Teacher-only local page: hub, setup, students or family_review,enum=hub,enum=setup,enum=students,enum=family_review"`
+	Folder string `json:"folder,omitempty" jsonschema:"family_review only: the run folder under courses/ that prepare_family_contact or pull_parent_report made"`
 }
 type LocalUIStatusInput struct {
-	SessionID string `json:"session_id" jsonschema:"ID returned by start_local_ui"`
+	SessionID string `json:"session_id" jsonschema:"session_id returned by start_local_ui"`
 }
 
 func (s *Server) registerSessionTools(server *mcp.Server) {
-	addActionTool(server, "start_local_ui", "Open a private teacher browser page for the CE-SE hub, Canvas credentials, or student alias/settings editor. Return only the loopback URL and session status. Credentials and real student identities remain in the private browser page; never fetch its contents through MCP.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in LocalUIInput) (TextOutput, error) {
+	addActionTool(server, "start_local_ui", "Open a private teacher browser page: the CE-SE hub, Canvas credentials (setup), the student alias/settings editor (students), or family_review, where the teacher reviews grade-update or free-form family-contact emails with their real recipients and chooses Send or Drafts only through Outlook (folder is the run folder from prepare_family_contact or pull_parent_report). Opening a page writes nothing; families are emailed only when the teacher presses Send on the review page. Returns only the loopback URL and a session_id; credentials, real student identities and page contents stay in the private page and are never fetched through MCP. Reopening family_review for a folder whose page is still open reconnects to it.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in LocalUIInput) (TextOutput, error) {
 		return s.startLocalUI(ctx, in)
 	})
-	addReadTool(server, "local_ui_status", "Check whether a private teacher browser session is ready or finished. Private page contents are never returned.", func(_ context.Context, _ *mcp.CallToolRequest, in LocalUIStatusInput) (TextOutput, error) {
+	addReadTool(server, "local_ui_status", "Check whether a private teacher browser session is pending, finished or failed; the URL is returned only while pending. For family_review it also returns the outcome, result_path and revision notes once the teacher finishes. For hub and setup it returns the setup status fields. Private page contents are never returned.", func(_ context.Context, _ *mcp.CallToolRequest, in LocalUIStatusInput) (TextOutput, error) {
 		return s.localUIStatus(in.SessionID)
 	})
 }
@@ -63,21 +64,34 @@ func (s *Server) startReviewSession(ctx context.Context, subject string, args []
 		}
 		task := &reviewTask{id: hex.EncodeToString(nonce[:]), kind: "review", url: pageURL, subject: rec.Subject, done: make(chan struct{}), external: true}
 		s.mu.Lock()
-		if s.reviews == nil {
-			s.reviews = make(map[string]*reviewTask)
+		if s.sessions == nil {
+			s.sessions = make(map[string]*reviewTask)
 		}
-		s.reviews[task.id] = task
+		s.sessions[task.id] = task
 		s.mu.Unlock()
-		return TextOutput{State: "pending", ReviewID: task.id, URL: pageURL, Text: "Reconnected to the review page that is still open for this file: " + pageURL + ". review_id: " + task.id + ". Family messages are sent only when the teacher chooses Send on the private page."}, nil
+		return TextOutput{State: "pending", SessionID: task.id, URL: pageURL, Text: "Reconnected to the review page that is still open for this file: " + pageURL + ". session_id: " + task.id + ". Family messages are sent only when the teacher chooses Send on the private page."}, nil
 	}
 	return s.startSession(ctx, "review", args)
 }
 
 func (s *Server) startLocalUI(ctx context.Context, in LocalUIInput) (TextOutput, error) {
-	commands := map[string]string{"hub": "ui", "setup": "setup", "students": "students"}
+	commands := map[string]string{"hub": "ui", "setup": "setup", "students": "students", "family_review": "parent-review"}
 	command, ok := commands[in.Page]
 	if !ok {
-		return TextOutput{}, errors.New("page must be hub, setup, or students")
+		return TextOutput{}, errors.New("page must be hub, setup, students, or family_review")
+	}
+	if in.Page == "family_review" {
+		if in.Folder == "" {
+			return TextOutput{}, errors.New("family_review requires folder: the run folder under courses/ from prepare_family_contact or pull_parent_report")
+		}
+		dir, err := s.coursePath(in.Folder)
+		if err != nil {
+			return TextOutput{}, err
+		}
+		return s.startReviewSession(ctx, dir, []string{command, dir})
+	}
+	if in.Folder != "" {
+		return TextOutput{}, errors.New("folder applies only to the family_review page")
 	}
 	if in.Page == "hub" {
 		if loc, found := hubcoord.Find(s.root); found {
@@ -133,16 +147,9 @@ func (s *Server) startSession(ctx context.Context, kind string, args []string) (
 	task := &reviewTask{id: hex.EncodeToString(nonce[:]), kind: kind, done: make(chan struct{})}
 	s.mu.Lock()
 	tasks := s.sessions
-	if kind == "review" {
-		tasks = s.reviews
-	}
 	if tasks == nil {
 		tasks = make(map[string]*reviewTask)
-		if kind == "review" {
-			s.reviews = tasks
-		} else {
-			s.sessions = tasks
-		}
+		s.sessions = tasks
 	}
 	for _, current := range tasks {
 		if current.kind != kind {
@@ -152,11 +159,7 @@ func (s *Server) startSession(ctx context.Context, kind string, args []string) (
 		case <-current.done:
 		default:
 			s.mu.Unlock()
-			idKey := "session_id"
-			if kind == "review" {
-				idKey = "review_id"
-			}
-			return TextOutput{}, fmt.Errorf("a CE-SE %s session is already running; %s: %s; check its status", kind, idKey, current.id)
+			return TextOutput{}, fmt.Errorf("a CE-SE %s session is already running; session_id: %s; check its status", kind, current.id)
 		}
 	}
 	if err = cmd.Start(); err != nil {
@@ -262,17 +265,8 @@ func sessionURL(kind, line string) string {
 func (t *reviewTask) status() (TextOutput, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	idKey := "session_id"
-	if t.kind == "review" {
-		idKey = "review_id"
-	}
-	identity := fmt.Sprintf("%s: %s", idKey, t.id)
-	result := TextOutput{State: "pending"}
-	if t.kind == "review" {
-		result.ReviewID = t.id
-	} else {
-		result.SessionID = t.id
-	}
+	identity := fmt.Sprintf("session_id: %s", t.id)
+	result := TextOutput{State: "pending", SessionID: t.id}
 	select {
 	case <-t.done:
 		if t.external && t.kind == "hub" {
@@ -349,24 +343,15 @@ func (t *reviewTask) status() (TextOutput, error) {
 	}
 }
 
-func (s *Server) reviewStatus(id string) (TextOutput, error) {
-	s.mu.Lock()
-	task := s.reviews[id]
-	s.mu.Unlock()
-	if task == nil {
-		return TextOutput{}, errors.New("unknown review_id; if the app restarted, call start_parent_review again for the same file: it reconnects to a page that is still open, and a closed page has already saved its outcomes in the results file")
-	}
-	if task.external {
-		return s.externalReviewStatus(task)
-	}
-	return task.status()
-}
 func (s *Server) localUIStatus(id string) (TextOutput, error) {
 	s.mu.Lock()
 	task := s.sessions[id]
 	s.mu.Unlock()
 	if task == nil {
-		return TextOutput{}, errors.New("unknown session_id")
+		return TextOutput{}, errors.New("unknown session_id; if the app restarted, call start_local_ui again: a family_review page that is still open for the same folder is reconnected, and a closed page has already saved its outcomes in the results file")
+	}
+	if task.kind == "review" && task.external {
+		return s.externalReviewStatus(task)
 	}
 	if task.kind == "hub" && task.external {
 		if _, ok := hubcoord.Find(s.root); !ok {
@@ -450,7 +435,7 @@ func fetchHubSetupStatus(pageURL string) (hubSetupStatus, error) {
 func (s *Server) stopSessions() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, tasks := range []map[string]*reviewTask{s.reviews, s.sessions} {
+	for _, tasks := range []map[string]*reviewTask{s.sessions} {
 		for _, task := range tasks {
 			select {
 			case <-task.done:
@@ -468,9 +453,9 @@ func (s *Server) stopSessions() {
 // outcomes.json beside the reviewed file and revision notes in
 // <reviewed file>.review.json.
 func (s *Server) externalReviewStatus(task *reviewTask) (TextOutput, error) {
-	result := TextOutput{State: "pending", ReviewID: task.id, URL: task.url}
+	result := TextOutput{State: "pending", SessionID: task.id, URL: task.url}
 	if hubcoord.PageOpen(s.root, task.url) {
-		result.Text = "The review page is still open at " + task.url + ". review_id: " + task.id + ". Family messages are sent only when the teacher chooses Send on the private page."
+		result.Text = "The review page is still open at " + task.url + ". session_id: " + task.id + ". Family messages are sent only when the teacher chooses Send on the private page."
 		return result, nil
 	}
 	result.State, result.URL = "finished", ""
@@ -484,6 +469,6 @@ func (s *Server) externalReviewStatus(task *reviewTask) (TextOutput, error) {
 			}
 		}
 	}
-	result.Text = "The review page that outlived the previous connection has closed. review_id: " + task.id + ". Read the outcomes saved in " + result.ResultPath + " for what was approved and posted; revision notes, if any, are listed here."
+	result.Text = "The review page that outlived the previous connection has closed. session_id: " + task.id + ". Read the outcomes saved in " + result.ResultPath + " for what was approved and posted; revision notes, if any, are listed here."
 	return result, nil
 }

@@ -272,18 +272,6 @@ targets:
 ---
 `
 
-func TestAssignModulesByPattern(t *testing.T) {
-	c := &tagCanvas{moduleRows: map[int64][]map[string]any{}}
-	s, _ := workflowFixture(t, c.handler(t))
-	report, err := s.AssignModulesByTag(context.Background(), "TEST", AssignModulesOptions{Pattern: "Book Club: {tag}", TagSet: "Book Clubs"})
-	if err != nil || report.Status != "completed" || len(report.Results) != 1 || len(c.moduleRows[10]) != 1 {
-		t.Fatalf("%v %#v", err, report)
-	}
-	if _, err := os.Stat(report.Path); err != nil {
-		t.Fatalf("assign-to record was not saved: %v", err)
-	}
-}
-
 func TestSetFileAccessSendsMinimalPayloadAndReadsBack(t *testing.T) {
 	s, path, state := uploadWorkflowFixture(t)
 	_ = path

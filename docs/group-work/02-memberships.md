@@ -6,7 +6,7 @@ Requires: [01](01-groups.md). Result: assign named students to clubs, show unass
 
 `groups COURSE --set ID --members GROUP_ID` and MCP member reads return stable refs/aliases, membership state, group identity, and roster completeness. Extend set reads to expose unassigned course students. Use `kind: group-memberships` through existing validate/push adapters.
 
-`pull-group-memberships COURSE SET_ID` saves the read as an editable exact-set baseline. The pulled update document initially has no `changes`; add explicit rows before requesting membership writes. A set read includes each club's stable-ref/alias memberships and state, active unassigned students, pending join requests with `student_ref`, `group_id`, and `state: requested`, and whether every observed membership resolved to the current course roster. Student names, Canvas user IDs, SIS/login identifiers, and contact fields never enter the read packet or document. An unresolved pending requester makes the roster incomplete and prevents saving an editable plan.
+`pull group_memberships COURSE SET_ID` saves the read as an editable exact-set baseline. The pulled update document initially has no `changes`; add explicit rows before requesting membership writes. A set read includes each club's stable-ref/alias memberships and state, active unassigned students, pending join requests with `student_ref`, `group_id`, and `state: requested`, and whether every observed membership resolved to the current course roster. Student names, Canvas user IDs, SIS/login identifiers, and contact fields never enter the read packet or document. An unresolved pending requester makes the roster incomplete and prevents saving an editable plan.
 
 ```yaml
 schema: 1

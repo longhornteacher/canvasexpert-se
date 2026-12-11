@@ -67,29 +67,21 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
                                 Set selected conversation state after the teacher's go-ahead
   groups COURSE [--set ID] [--members GROUP_ID] [--groups] [--group ID]
                                 List collaborative group sets/clubs; memberships require an exact group
-  pull-group-set COURSE ID      Pull a collaborative group set and its editable baseline
-  pull-group-memberships COURSE ID  Pull an exact group set's membership baseline
   push FILE                     Create/resume assignments, date overrides, Pages, discussions/replies, modules, group sets or membership plans
-  pull-page COURSE ID|LINK       Pull exact Page HTML and baseline for editing
-  pull-quiz COURSE ASSIGNMENT_ID Pull New Quiz content, settings and exact item baselines
   rubrics COURSE [--include-account] List course rubrics and optional school rubrics
-  pull-rubric COURSE RUBRIC_ID   Pull a portable rubric definition into a fresh draft
   replace-text COURSE page ID|LINK|assignment ID --find TEXT --replace TEXT [--all] ...
                [--expect-updated-at TIME] [--expect-sha256 HASH] [--push]
                                 Exact find/replace in a live Page body or assignment description;
                                 each find must match once unless --all; saves an edit of only the body
-  pull-discussion COURSE TOPIC_ID Pull topic.md plus full/partial discussion packet (optional --group ID)
   page-history COURSE PAGE_ID   Read Page revisions (optional --group ID --revision ID)
   upload-file COURSE FILE --access course|hidden|locked [--folder ID] [--receipt PATH] [--new-upload]
                                 Upload a course asset and save a reusable receipt
-  pull-item COURSE TITLE|ID|LINK Pull actual assignment HTML for editing
+  pull KIND COURSE TARGET [--group ID]  Pull an exact baseline for editing: KIND is assignment (title, ID or link), assignment_dates, quiz, page (slug, ID or link), discussion, rubric, group_set or group_memberships; --group applies to page and discussion
   prepare-audience COURSE FILE [--refresh] Prepare individual club audience without Canvas writes
-  pull-assignment-dates COURSE ASSIGNMENT_ID Pull exact audience override baselines for editing
   tags COURSE                   List differentiation tag sets and tags with member counts (no students)
   quiz-accommodations COURSE QUIZ_ID REQUEST.json|--from-saved [--preview]  Quiz accommodations
   set-tags FILE [--preview]     Create/rename/delete tags and set explicit memberships
   assign-to FILE [--preview]    Set Assign To (module, page, quiz, assignment, discussion) to tags from an assign-to document; --preview shows current -> new audience
-  assign-modules COURSE (--pattern "Book Club: {tag}" | --map "Module=Tag" ...) [--tag-set NAME] [--preview]
                                 Assign each module to its same-named tag
   audience-report COURSE [--module TITLE|ID] Show who can see each module and item; flags items in several modules
   set-file-access COURSE FILE_ID --access course|hidden|locked Change an existing course file's access
@@ -553,7 +545,7 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		return 0
 	}
-	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull-group-set": true, "pull-group-memberships": true, "push": true, "pull-page": true, "pull-quiz": true, "rubrics": true, "pull-rubric": true, "pull-discussion": true, "page-history": true, "upload-file": true, "pull-item": true, "pull-assignment-dates": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "work-habits": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "assign-modules": true, "audience-report": true, "set-file-access": true, "replace-text": true}
+	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull": true, "push": true, "rubrics": true, "page-history": true, "upload-file": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "work-habits": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "audience-report": true, "set-file-access": true, "replace-text": true}
 	if !known[cmd] {
 		return fail(inputError(fmt.Errorf("unknown command %q; run cse help", cmd)), progress)
 	}
@@ -604,6 +596,19 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		p, e := documentPath(root, args[0])
 		if e == nil {
+			if q, isQuiz, qerr := readQuizForgeByContent(p); isQuiz {
+				if qerr != nil {
+					return fail(inputError(qerr), progress)
+				}
+				if show != "" {
+					return fail(inputError(fmt.Errorf("--show applies to results files only")), progress)
+				}
+				fmt.Fprintf(out, "Valid QuizForge quiz: %s\nTitle: %s\nItems: %d\n", args[0], q.Title, len(q.Items))
+				for _, warning := range q.Warnings {
+					fmt.Fprintf(out, "Warning: %s\n", warning)
+				}
+				return 0
+			}
 			e = validateDocument(p, root)
 		}
 		if e != nil {
@@ -734,6 +739,25 @@ func lateText(t domain.LateTiming) string {
 	hours := t.SecondsLate / 3600
 	return fmt.Sprintf("%dd %dh", hours/24, hours%24)
 }
+// readQuizForgeByContent recognises a QuizForge quiz by its content, not its
+// extension: an envelope, or JSON that decodes as QuizForge.
+func readQuizForgeByContent(path string) (workflow.QuizForge, bool, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return workflow.QuizForge{}, false, nil
+	}
+	text := string(b)
+	envelope := strings.Contains(text, "<QUIZFORGE_JSON>")
+	if !envelope && !strings.HasPrefix(strings.TrimSpace(text), "{") {
+		return workflow.QuizForge{}, false, nil
+	}
+	q, err := workflow.ReadQuizForge(path)
+	if err != nil {
+		return workflow.QuizForge{}, true, err // JSON under courses/ is a quiz or nothing: report why it is not one
+	}
+	return q, true, nil
+}
+
 func validateDocument(path string, roots ...string) error {
 	b, e := os.ReadFile(path)
 	if e != nil {

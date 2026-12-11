@@ -26,7 +26,7 @@ func (s *Service) pushRubricAttachment(ctx context.Context, path string, d *doma
 	if d.Created != nil && d.Created.Complete {
 		report.Status = "completed"
 		report.URL = d.Created.URL
-		report.Message = "rubric attachment already completed; pull-item before another operation"
+		report.Message = "rubric attachment already completed; pull assignment before another operation"
 		return report, nil
 	}
 	live, e := GetAssignment(ctx, s.Client, d.CourseID, d.AssignmentID)

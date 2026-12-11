@@ -4,7 +4,7 @@ Requires: [01](01-groups.md), [05](05-discussion-authoring.md) contracts. Existi
 
 ## Read contract
 
-`pull-discussion COURSE TOPIC_ID [--group GROUP_ID]` / `pull_discussion` saves an editable `topic.md` plus `kind: discussion-packet` in a new local pull folder. A distributed parent expands only its verified child topics within the selected set/course; a direct group request reads only that club.
+`pull discussion COURSE TOPIC_ID [--group GROUP_ID]` / `pull` (kind `discussion`) saves an editable `topic.md` plus `kind: discussion-packet` in a new local pull folder. A distributed parent expands only its verified child topics within the selected set/course; a direct group request reads only that club.
 
 The packet includes origin/course, parent topic ID, actual source context/topic IDs, linked assignment ID when any, pull timestamp, complete/partial status per child, and normalized entries. Entries carry `entry_id`, parent reference, author kind, stable `student_ref`/alias when resolvable, created/updated timestamps, exact HTML/readable text, deleted state, and attachment status. Map student authors only through existing private student references for the same Canvas origin; never read the whole course roster to enrich a packet. Unmapped authors stay unknown. Identify a source entry by context + topic + entry ID, not by entry ID alone. Teacher-only analysis is stored separately from publishable text.
 

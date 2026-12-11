@@ -14,11 +14,11 @@ func TestResultTextKeepsEveryPopulatedField(t *testing.T) {
 		t.Fatalf("a result with no metadata must be its body alone: %q", got)
 	}
 	got := resultText(TextOutput{
-		Text: "body", State: "incomplete", Outcome: "partial", ReviewID: "r1", SessionID: "s1", URL: "http://127.0.0.1:1/x",
+		Text: "body", State: "incomplete", Outcome: "partial", SessionID: "s1", URL: "http://127.0.0.1:1/x",
 		ResultPath: "courses/C/results.md", RevisionNotes: []ReviewRevision{{Ref: "ref-1", Note: "shorter"}},
 		SetupStatusAvailable: true, CredentialSaved: &no, ValidationSucceeded: &yes, ConnectionTested: &no, SetupOutcome: "held",
 	})
-	for _, want := range []string{"state: incomplete", "outcome: partial", "review_id: r1", "session_id: s1", "url: http://127.0.0.1:1/x", "result_path: courses/C/results.md", "revision_note: ref-1: shorter", "setup_status_available: true", "credential_saved: false", "validation_succeeded: true", "connection_tested: false", "setup_outcome: held"} {
+	for _, want := range []string{"state: incomplete", "outcome: partial", "session_id: s1", "url: http://127.0.0.1:1/x", "result_path: courses/C/results.md", "revision_note: ref-1: shorter", "setup_status_available: true", "credential_saved: false", "validation_succeeded: true", "connection_tested: false", "setup_outcome: held"} {
 		if !strings.Contains(got, want+"\n") {
 			t.Errorf("metadata lacks %q:\n%s", want, got)
 		}

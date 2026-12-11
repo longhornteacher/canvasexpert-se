@@ -106,7 +106,7 @@ func (s *Service) CopyAssignment(ctx context.Context, sourceCourse, query, targe
 			return report, fmt.Errorf("assignment copy receipt is unreadable; preserve it and inspect the existing copy before continuing")
 		}
 		if rec.Instance != dst.Client.Origin() || rec.SourceCourse != source.ID || rec.SourceID != a.ID || rec.TargetCourse != target.ID || rec.Options != opts {
-			return report, fmt.Errorf("assignment copy receipt target or options differ; edit the existing copy through pull_assignment rather than creating another")
+			return report, fmt.Errorf("assignment copy receipt target or options differ; edit the existing copy through pull (kind assignment) rather than creating another")
 		}
 		if rec.Status == "completed" {
 			report.Status, report.Message, report.AssignmentID, report.URL, report.FilesCopied = "completed", "already copied; no writes made", rec.AssignmentID, rec.URL, len(rec.Files)

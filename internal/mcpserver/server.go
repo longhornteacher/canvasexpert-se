@@ -38,7 +38,6 @@ type Server struct {
 	root              string
 	ctx               context.Context
 	mu                sync.Mutex
-	reviews           map[string]*reviewTask
 	sessions          map[string]*reviewTask
 	newSessionCommand func([]string) *exec.Cmd
 	sessionReadyWait  time.Duration
@@ -50,7 +49,6 @@ type Server struct {
 type TextOutput struct {
 	Text                 string           `json:"text" jsonschema:"Result text"`
 	State                string           `json:"state,omitempty" jsonschema:"Local session state: pending, finished, or failed"`
-	ReviewID             string           `json:"review_id,omitempty"`
 	SessionID            string           `json:"session_id,omitempty"`
 	URL                  string           `json:"url,omitempty" jsonschema:"Local page URL; returned only while the session is pending"`
 	Outcome              string           `json:"outcome,omitempty" jsonschema:"Review write outcome: completed, partial, or held"`
@@ -239,28 +237,12 @@ type WorkHabitsInput struct {
 	Students []string `json:"students,omitempty" jsonschema:"Optional student refs; omit for every active student"`
 }
 
-type ParentReviewInput struct {
-	Folder string `json:"folder" jsonschema:"Workspace-relative run folder under courses/ holding report.json and drafts.json for grade updates, or contact.json and prepared audience.json for family contact"`
+type StudentReportsInput struct {
+	Folder string `json:"folder" jsonschema:"Workspace-relative parent-update run folder under courses/ holding report.json (drafts.json adds optional intros)"`
 }
 
 type FamilyContactInput struct {
 	Folder string `json:"folder" jsonschema:"Workspace-relative family-contact run folder under courses/ holding contact.json and local assets/"`
-}
-
-type CourseQueryInput struct {
-	Course string `json:"course" jsonschema:"Configured course nickname"`
-	Query  string `json:"query" jsonschema:"Assignment title or ID, or Page ID or Canvas link"`
-}
-
-type PullQuizInput struct {
-	Course       string `json:"course" jsonschema:"Configured course nickname"`
-	AssignmentID int64  `json:"assignment_id" jsonschema:"Exact positive New Quiz assignment ID"`
-}
-
-type PageQueryInput struct {
-	Course  string `json:"course" jsonschema:"Configured course nickname"`
-	Query   string `json:"query" jsonschema:"Exact Page ID or Canvas Page link; preserve this field name"`
-	GroupID int64  `json:"group_id,omitempty" jsonschema:"Optional exact collaborative group ID for a group Page"`
 }
 
 type ReplaceTextInput struct {
@@ -280,10 +262,16 @@ type PageRevisionsInput struct {
 	RevisionID int64  `json:"revision_id,omitempty" jsonschema:"Optional revision ID; selected revision includes its historical body"`
 }
 
-type DiscussionQueryInput struct {
+type PullInput struct {
 	Course  string `json:"course" jsonschema:"Configured course nickname"`
-	TopicID int64  `json:"topic_id" jsonschema:"Exact Canvas discussion topic ID"`
-	GroupID int64  `json:"group_id,omitempty" jsonschema:"Optional exact collaborative group ID for a direct group topic"`
+	Kind    string `json:"kind" jsonschema:"assignment, assignment_dates, quiz, page, discussion, rubric, group_set or group_memberships"`
+	Target  string `json:"target" jsonschema:"assignment: exact title, ID or Canvas link; assignment_dates, quiz, discussion, rubric, group_set, group_memberships: the positive Canvas ID (quiz: the New Quiz's assignment ID; discussion: the topic ID; group_memberships: the group set ID); page: the page URL slug, ID or Canvas link"`
+	GroupID int64  `json:"group_id,omitempty" jsonschema:"page and discussion only: a collaborative group's own page or discussion"`
+}
+
+type ValidateInput struct {
+	Path string `json:"path" jsonschema:"Workspace-relative file under courses/: an Engine document, results file or QuizForge quiz (envelope or bare JSON), or one of the named context files"`
+	Show string `json:"show,omitempty" jsonschema:"results files only: a student_ref or alias whose exact rendered feedback to preview"`
 }
 
 type CourseInput struct {
@@ -299,20 +287,6 @@ type GroupsInput struct {
 	GroupID        int64  `json:"group_id,omitempty" jsonschema:"Optional exact collaborative group ID"`
 	IncludeMembers bool   `json:"include_members,omitempty" jsonschema:"Return stable student refs and aliases for this exact group only"`
 }
-type PullGroupSetInput struct {
-	Course     string `json:"course" jsonschema:"Configured course nickname"`
-	GroupSetID int64  `json:"group_set_id" jsonschema:"Exact collaborative group-set ID"`
-}
-type PullGroupMembershipsInput struct {
-	Course          string `json:"course" jsonschema:"Configured course nickname"`
-	GroupCategoryID int64  `json:"group_category_id" jsonschema:"Exact collaborative group-set ID"`
-}
-
-type PullAssignmentDatesInput struct {
-	Course       string `json:"course" jsonschema:"Configured course nickname"`
-	AssignmentID int64  `json:"assignment_id" jsonschema:"Exact numeric Canvas assignment ID"`
-}
-
 type PathInput struct {
 	Path string `json:"path" jsonschema:"Workspace-relative document path"`
 }
@@ -322,11 +296,6 @@ type CheckReadingInput struct {
 	Passage string `json:"passage" jsonschema:"Workspace-relative .txt or .md file holding the passage exactly as assigned"`
 }
 
-type ValidateDocumentInput struct {
-	Path string `json:"path" jsonschema:"Workspace-relative document path"`
-	Show string `json:"show,omitempty" jsonschema:"Optional student_ref in a results file; return only their exact rendered feedback sample or hold reason"`
-}
-
 type HelpInput struct {
 	Topic string `json:"topic,omitempty" jsonschema:"Optional reference topic: formats, formats-assignment, formats-page, formats-module, formats-quiz, formats-inbox, formats-results, fields, examples, or examples/NAME for one example (such as examples/synthetic-results-two)"`
 }
@@ -334,10 +303,6 @@ type HelpInput struct {
 type DraftPDFInput struct {
 	Path    string `json:"path" jsonschema:"Workspace-relative assignment, Page, QuizForge quiz or results file"`
 	Handout bool   `json:"handout,omitempty" jsonschema:"Keep only what students see (directions, questions, posted feedback) for printed copies"`
-}
-
-type ReviewStatusInput struct {
-	ReviewID string `json:"review_id" jsonschema:"ID returned by start_parent_review"`
 }
 
 func Run(ctx context.Context, root string) error {
@@ -353,7 +318,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 	if _, err := workspace.Scaffold(root, embedded.WorkspaceTemplate, "workspace-template"); err != nil {
 		fmt.Fprintf(os.Stderr, "Could not add some CE-SE starter files: %v\n", err)
 	}
-	s := &Server{root: root, ctx: ctx, reviews: map[string]*reviewTask{}}
+	s := &Server{root: root, ctx: ctx}
 	server := mcp.NewServer(&mcp.Implementation{Name: "canvasexpert-se", Version: AdapterVersion()}, &mcp.ServerOptions{Instructions: "Before any teacher task, read AGENTS.md using read_workspace_file, then read the relevant playbook. Commands and grading/planning session files remain in UserInstall. Reusable teacher setup, including course configuration, student settings/notes, instructions, playbooks, guides and preferences, uses UserInstall by default or the explicitly configured UserSync authority. Private roster and contact files also use that authority but are never model context; UserSync is a provider-synchronized local directory, and reads always use its current contents. Check engine_info operation rules-location if the active authority is unclear. Read list_courses with its default configured source for saved nicknames and current selections; request source canvas only for connection testing or additional course discovery. Treat the structured courses list as setup status and ignore obsolete starter text in a preserved document body. Use engine_reference for Engine commands and file contracts. Keep .cse files and private teacher-only browser pages out of model context. Students appear as a stable student_ref and a saved alias (a Pokemon name) while the teacher has student names hidden; refer to students by alias and ask the teacher for the alias rather than searching Canvas for a real name. Preserve honest computed grades, unsent work, and the teacher's requested scope. Before posting scores, creating assignments or quizzes, or editing assignments, report the work in the conversation and wait for the teacher's go-ahead there, unless the request already included the write."})
 	addReadTool(server, "list_courses", "Read saved course nicknames, IDs, current selections and timezone locally (default source configured); source canvas discovers the authorized Canvas catalog using the saved connection.", func(ctx context.Context, _ *mcp.CallToolRequest, in ListCoursesInput) (TextOutput, error) {
 		return s.listCourses(ctx, in)
@@ -502,14 +467,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, "family-contact-prepare", dir)
 	})
-	addActionTool(server, "start_parent_review", "Open the private page where the teacher reviews grade-update or free-form family-contact emails with their real recipients and chooses Send or Drafts only through Outlook. Family contact requires prepare_family_contact first. Returns only the loopback URL; call review_status afterward for counts and outcomes by student reference. This tool never sends and never exposes addresses.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReviewInput) (TextOutput, error) {
-		dir, err := s.coursePath(in.Folder)
-		if err != nil {
-			return TextOutput{}, err
-		}
-		return s.startReviewSession(ctx, dir, []string{"parent-review", dir})
-	})
-	addActionTool(server, "print_student_reports", "Save one PDF of student reports from a parent-update run folder (only report.json is needed; drafts.json adds optional intros), one student per page: assignment, due date and current grade, with a check box for work not yet due, in the teacher's Downloads folder, and open it for printing. Every student gets a page. Returns the file path and count only; the PDF holds student names and is outside the workspace. Nothing is sent or written to Canvas.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReviewInput) (TextOutput, error) {
+	addActionTool(server, "print_student_reports", "Save one PDF of student reports from a parent-update run folder (only report.json is needed; drafts.json adds optional intros), one student per page: assignment, due date and current grade, with a check box for work not yet due, in the teacher's Downloads folder, and open it for printing. Every student gets a page. Returns the file path and count only; the PDF holds student names and is outside the workspace. Nothing is sent or written to Canvas.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in StudentReportsInput) (TextOutput, error) {
 		dir, err := s.coursePath(in.Folder)
 		if err != nil {
 			return TextOutput{}, err
@@ -545,47 +503,6 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 			args = append(args, flag, strconv.FormatInt(in.GroupID, 10))
 		}
 		return s.command(ctx, args...)
-	})
-	addActionTool(server, "pull_group_set", "Save an editable baseline for an exact collaborative group set under courses/.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullGroupSetInput) (TextOutput, error) {
-		return s.longCommand(ctx, "pull-group-set", in.Course, strconv.FormatInt(in.GroupSetID, 10))
-	})
-	addActionTool(server, "pull_group_memberships", "Save an exact group-set membership baseline with stable student refs, aliases, membership states and the unassigned roster. The returned path can be edited with explicit changes or allocate-unassigned and pushed through push_document.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullGroupMembershipsInput) (TextOutput, error) {
-		return s.longCommand(ctx, "pull-group-memberships", in.Course, strconv.FormatInt(in.GroupCategoryID, 10))
-	})
-	addActionTool(server, "pull_assignment_dates", "Pull the exact assignment override IDs, targets, date baselines and per-student effective dates into an editable assignment-dates document. Student targets appear only through existing private student refs.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullAssignmentDatesInput) (TextOutput, error) {
-		if in.AssignmentID <= 0 {
-			return TextOutput{}, errors.New("assignment_id must be positive")
-		}
-		return s.command(ctx, "pull-assignment-dates", in.Course, strconv.FormatInt(in.AssignmentID, 10))
-	})
-	addActionTool(server, "pull_assignment", "Pull an exact Canvas assignment and its edit baseline through the CE-SE Engine. Pass the assignment title, ID, or Canvas link in query (not assignment or assignment_id).", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CourseQueryInput) (TextOutput, error) {
-		return s.command(ctx, "pull-item", in.Course, in.Query)
-	})
-	addActionTool(server, "pull_quiz", "Pull a New Quiz's exact rich HTML, settings and paginated items into a fresh new-quiz-edit draft. Edit changes maps (text, or quiz settings such as allowed_attempts under changes.settings), validate_document, then push_document. Stimulus and bank content stays read-only; this does not pull student work.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullQuizInput) (TextOutput, error) {
-		if in.AssignmentID <= 0 {
-			return TextOutput{}, errors.New("assignment_id must be positive")
-		}
-		return s.command(ctx, "pull-quiz", in.Course, strconv.FormatInt(in.AssignmentID, 10))
-	})
-	addActionTool(server, "pull_page", "Pull an exact Canvas Page and its edit baseline through the CE-SE Engine. Use group_id for a group Page; query remains the exact Page ID or link.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PageQueryInput) (TextOutput, error) {
-		args := []string{"pull-page", in.Course, in.Query}
-		if in.GroupID != 0 {
-			if in.GroupID < 0 {
-				return TextOutput{}, errors.New("group_id must be positive")
-			}
-			args = append(args, "--group", strconv.FormatInt(in.GroupID, 10))
-		}
-		return s.command(ctx, args...)
-	})
-	addActionTool(server, "pull_discussion", "Pull an exact course, distributed club, or direct group discussion. Saves topic.md plus an as-of discussion-packet with complete/partial entry coverage, stable-ref attribution, and attachment status. A long pull returns pending; call again with the same inputs to wait on the same run.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in DiscussionQueryInput) (TextOutput, error) {
-		args := []string{"pull-discussion", in.Course, strconv.FormatInt(in.TopicID, 10)}
-		if in.GroupID != 0 {
-			if in.GroupID < 0 {
-				return TextOutput{}, errors.New("group_id must be positive")
-			}
-			args = append(args, "--group", strconv.FormatInt(in.GroupID, 10))
-		}
-		return s.longCommand(ctx, args...)
 	})
 	addActionTool(server, "replace_text", "Make a small exact correction in an existing course Page body or assignment description without regenerating it. Reads the live item into a fresh pulled file, holds if the optional baseline no longer matches or any find text matches zero or several places (unless all), and saves an edit of only the body. With push, the existing Page/assignment push sends it and keeps the edit if Canvas changed again; without push, the returned path waits for push_document after the teacher's go-ahead. Report held outcomes and their fresh version honestly.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ReplaceTextInput) (TextOutput, error) {
 		args, err := replaceTextArgs(in)
@@ -623,35 +540,19 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return TextOutput{Text: fmt.Sprintf("path: %s\nmode: %s\ninstall_root: %s\nrules_root: %s\nauthority_root: %s\nsha256: %x\n\n%s", filepath.ToSlash(in.Path), location.Mode, location.InstallRoot, location.RulesRoot, authority, h, string(b))}, nil
 	})
-	addActionTool(server, "write_draft", "Create or update a draft under courses/. Existing files require their current SHA-256 to prevent overwriting newer unsent work. This tool never writes to Canvas.", true, func(_ context.Context, _ *mcp.CallToolRequest, in WriteFileInput) (TextOutput, error) {
-		return s.writeDraft(in)
-	})
 	addActionTool(server, "init_results", "Start a results file for a pulled individual packet under its assignment's scoring/ folder: the packet path and assignment snapshot, component/criterion field examples, each student's work-file path, exact current attempt, allowed operation and any discussion-evidence digest. An earlier interpretation and scoring_basis are reused; remaining judgment is blank and must be filled. For feedback without scores use comment-only with header none and omit components. Never writes to Canvas.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PathInput) (TextOutput, error) {
 		if _, err := s.coursePath(in.Path); err != nil {
 			return TextOutput{}, err
 		}
 		return s.command(ctx, "results-init", in.Path)
 	})
-	addActionTool(server, "check_reading", "Check student read-aloud recordings for completion. For each attempt in a pull_work packet that has a verbatim transcript saved beside its recording (attachments/<student_ref>/attempt-N/transcript.vtt or transcript.txt, written with write_draft and a first-line source note), align it with the passage file and write reading-check.yaml: coverage, skipped and extra stretches with timestamps (VTT), reading pace, a count of isolated word differences, and flags (stopped_early, wrong_passage, no_speech). Attempts without a transcript are listed as not checked. It measures whether the passage was read in full, not word accuracy. Never writes to Canvas.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CheckReadingInput) (TextOutput, error) {
+	addActionTool(server, "check_reading", "Check student read-aloud recordings for completion. For each attempt in a pull_work packet that has a verbatim transcript saved beside its recording (attachments/<student_ref>/attempt-N/transcript.vtt or transcript.txt, written with write_workspace_file and a first-line source note), align it with the passage file and write reading-check.yaml: coverage, skipped and extra stretches with timestamps (VTT), reading pace, a count of isolated word differences, and flags (stopped_early, wrong_passage, no_speech). Attempts without a transcript are listed as not checked. It measures whether the passage was read in full, not word accuracy. Never writes to Canvas.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CheckReadingInput) (TextOutput, error) {
 		for _, p := range []string{in.Packet, in.Passage} {
 			if _, err := s.coursePath(p); err != nil {
 				return TextOutput{}, err
 			}
 		}
 		return s.command(ctx, "check-reading", in.Packet, "--passage", in.Passage)
-	})
-	addReadTool(server, "validate_document", "Validate a CE-SE document offline. Optional show returns only one selected student's ref, alias, hold status and exact rendered comment; no submission or private teacher notes.", func(ctx context.Context, _ *mcp.CallToolRequest, in ValidateDocumentInput) (TextOutput, error) {
-		if _, err := s.coursePath(in.Path); err != nil {
-			return TextOutput{}, err
-		}
-		args := []string{"validate", in.Path}
-		if in.Show != "" {
-			args = append(args, "--show", in.Show)
-		}
-		return s.command(ctx, args...)
-	})
-	addReadTool(server, "review_status", "Check whether the teacher finished private family review; returns delivery outcomes or revision notes.", func(_ context.Context, _ *mcp.CallToolRequest, in ReviewStatusInput) (TextOutput, error) {
-		return s.reviewStatus(in.ReviewID)
 	})
 	s.registerOperationTools(server)
 	s.registerWorkspaceTools(server)
@@ -670,7 +571,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
 		return true
 	default:
 		return false
@@ -719,7 +620,7 @@ func (s *Server) command(ctx context.Context, args ...string) (TextOutput, error
 	full := append([]string{"--workspace", s.root}, args...)
 	// A stalled Canvas call must not hold the client's tool call forever.
 	timeout := commandTimeout
-	if len(args) > 0 && (args[0] == "pull-work" || args[0] == "pull-discussion") && pullCommandTimeout > timeout {
+	if len(args) > 0 && (args[0] == "pull-work" || (args[0] == "pull" && len(args) > 1 && args[1] == "discussion")) && pullCommandTimeout > timeout {
 		timeout = pullCommandTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -819,7 +720,7 @@ func runGraceful(ctx context.Context, cmd *exec.Cmd) error {
 func exit3Outcome(args []string) string {
 	if len(args) > 0 {
 		switch args[0] {
-		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "assign-modules", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result":
+		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result":
 			return "partial"
 		}
 	}

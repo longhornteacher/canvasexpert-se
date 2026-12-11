@@ -4,7 +4,7 @@ Requires: existing Engine. Read [shared contracts](contracts.md). Result: the te
 
 ## Surface and document
 
-Implement the three group-read surfaces in shared contracts. Add `kind: group-set` to `validate`, `push`, and `push_document`; `pull-group-set` returns the update baseline. Read results include course/set/group identity, collaboration state, signup mode, configured size limit, and membership counts; memberships are returned only when requested.
+Implement the three group-read surfaces in shared contracts. Add `kind: group-set` to `validate`, `push`, and `push_document`; `pull group_set` returns the update baseline. Read results include course/set/group identity, collaboration state, signup mode, configured size limit, and membership counts; memberships are returned only when requested.
 
 ```yaml
 schema: 1

@@ -24,7 +24,14 @@ import (
 )
 
 func runRemote(ctx context.Context, root, cmd string, args []string, out, progress io.Writer) int {
-	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "pull-group-set": {2, 2}, "pull-group-memberships": {2, 2}, "push": {1, 1}, "pull-page": {2, 4}, "pull-quiz": {2, 2}, "rubrics": {1, 2}, "pull-rubric": {2, 2}, "page-history": {2, 6}, "pull-discussion": {2, 4}, "upload-file": {3, 12}, "pull-item": {2, 2}, "pull-assignment-dates": {2, 2}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "parent-report": {1, 200}, "work-habits": {1, 200}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "assign-modules": {1, 24}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	if cmd == "pull" {
+		var e error
+		cmd, args, e = pullDispatch(args)
+		if e != nil {
+			return fail(inputError(e), progress)
+		}
+	}
+	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 1}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "parent-report": {1, 200}, "work-habits": {1, 200}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -250,13 +257,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			report, e = service.PushAssignTo(ctx, file)
 		}
 		return finishAssignTo(report, e, out, progress)
-	case "assign-modules":
-		opts, e := parseAssignModules(args[1:])
-		if e != nil {
-			return fail(inputError(e), progress)
-		}
-		report, e := service.AssignModulesByTag(ctx, args[0], opts)
-		return finishAssignTo(report, e, out, progress)
 	case "audience-report":
 		module := ""
 		if len(args) > 1 {
@@ -338,7 +338,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		b, _ := json.MarshalIndent(groups, "", "  ")
 		fmt.Fprintln(out, string(b))
 		return 0
-	case "pull-group-set":
+	case "pull:group_set":
 		id, e := strconv.ParseInt(args[1], 10, 64)
 		if e != nil || id <= 0 {
 			return fail(inputError(fmt.Errorf("group-set ID must be a positive integer")), progress)
@@ -348,7 +348,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(workflowError(e), progress)
 		}
 		fmt.Fprintln(out, p)
-	case "pull-group-memberships":
+	case "pull:group_memberships":
 		id, e := strconv.ParseInt(args[1], 10, 64)
 		if e != nil || id <= 0 {
 			return fail(inputError(fmt.Errorf("group-set ID must be a positive integer")), progress)
@@ -429,7 +429,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if r.Status != "completed" && r.Status != "preview" {
 			return 3
 		}
-	case "pull-quiz":
+	case "pull:quiz":
 		id, e := strconv.ParseInt(args[1], 10, 64)
 		if e != nil || id <= 0 {
 			return fail(inputError(fmt.Errorf("assignment ID must be a positive integer")), progress)
@@ -461,7 +461,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		for _, limitation := range r.Limitations {
 			fmt.Fprintln(out, limitation)
 		}
-	case "pull-rubric":
+	case "pull:rubric":
 		id, e := strconv.ParseInt(args[1], 10, 64)
 		if e != nil || id <= 0 {
 			return fail(inputError(fmt.Errorf("rubric ID must be a positive integer")), progress)
@@ -505,7 +505,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if report.Status != "completed" && report.Status != "succeeded" && report.Status != "prepared" {
 			return 3
 		}
-	case "pull-page":
+	case "pull:page":
 		groupID, err := parseOptionalPageGroup(args[2:])
 		if err != nil {
 			return fail(inputError(err), progress)
@@ -515,7 +515,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(workflowError(e), progress)
 		}
 		fmt.Fprintln(out, p)
-	case "pull-discussion":
+	case "pull:discussion":
 		groupID, err := parseOptionalPageGroup(args[2:])
 		if err != nil {
 			return fail(inputError(err), progress)
@@ -615,13 +615,13 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		}
 		b, _ := json.MarshalIndent(report, "", "  ")
 		fmt.Fprintln(out, string(b))
-	case "pull-item":
+	case "pull:assignment":
 		p, e := service.PullItem(ctx, args[0], args[1])
 		if e != nil {
-			return fail(e, progress)
+			return fail(workflowError(e), progress)
 		}
 		fmt.Fprintln(out, p)
-	case "pull-assignment-dates":
+	case "pull:assignment_dates":
 		id, parseErr := strconv.ParseInt(args[1], 10, 64)
 		if parseErr != nil || id <= 0 {
 			return fail(inputError(fmt.Errorf("assignment ID must be positive")), progress)
@@ -1660,35 +1660,6 @@ func finishAssignTo(report workflow.AssignToReport, e error, out, progress io.Wr
 	return 0
 }
 
-type mapFlag map[string]string
-
-func (m mapFlag) String() string { return "" }
-func (m mapFlag) Set(v string) error {
-	module, tag, ok := strings.Cut(v, "=")
-	if !ok || strings.TrimSpace(module) == "" || strings.TrimSpace(tag) == "" {
-		return fmt.Errorf("--map looks like \"Module title=Tag\"")
-	}
-	m[strings.TrimSpace(module)] = strings.TrimSpace(tag)
-	return nil
-}
-
-func parseAssignModules(args []string) (workflow.AssignModulesOptions, error) {
-	opts := workflow.AssignModulesOptions{Map: map[string]string{}}
-	flags := flag.NewFlagSet("assign-modules", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	flags.StringVar(&opts.Pattern, "pattern", "", "module title pattern containing {tag}")
-	flags.StringVar(&opts.TagSet, "tag-set", "", "restrict tags to this tag set")
-	flags.BoolVar(&opts.Preview, "preview", false, "show the changes without writing")
-	flags.Var(mapFlag(opts.Map), "map", "module title=tag (repeatable)")
-	if e := flags.Parse(args); e != nil {
-		return opts, e
-	}
-	if flags.NArg() != 0 {
-		return opts, fmt.Errorf("usage: assign-modules COURSE (--pattern \"Book Club: {tag}\" | --map \"Module=Tag\" ...) [--tag-set NAME] [--preview]")
-	}
-	return opts, nil
-}
-
 func parseSetFileAccess(args []string) (int64, string, error) {
 	flags := flag.NewFlagSet("set-file-access", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -1712,4 +1683,34 @@ func parseSetFileAccess(args []string) (int64, string, error) {
 func mustJSON(v any) string {
 	b, _ := json.MarshalIndent(v, "", "  ")
 	return string(b)
+}
+
+// pullDispatch turns `pull KIND COURSE TARGET [--group ID]` into the kind's
+// internal command and arguments, checking the target before anything runs.
+func pullDispatch(args []string) (string, []string, error) {
+	usage := fmt.Errorf("usage: pull KIND COURSE TARGET [--group ID]; KIND is assignment, assignment_dates, quiz, page, discussion, rubric, group_set or group_memberships")
+	if len(args) != 3 && len(args) != 5 {
+		return "", nil, usage
+	}
+	kind, course, target := args[0], args[1], args[2]
+	switch kind {
+	case "assignment", "page":
+	case "assignment_dates", "quiz", "discussion", "rubric", "group_set", "group_memberships":
+		if id, e := strconv.ParseInt(target, 10, 64); e != nil || id <= 0 {
+			return "", nil, fmt.Errorf("target for %s must be a positive integer ID", kind)
+		}
+	default:
+		return "", nil, usage
+	}
+	rest := []string{course, target}
+	if len(args) == 5 {
+		if args[3] != "--group" || (kind != "page" && kind != "discussion") {
+			return "", nil, fmt.Errorf("--group ID applies only to page and discussion")
+		}
+		if id, e := strconv.ParseInt(args[4], 10, 64); e != nil || id <= 0 {
+			return "", nil, fmt.Errorf("group ID must be a positive integer")
+		}
+		rest = append(rest, "--group", args[4])
+	}
+	return "pull:" + kind, rest, nil
 }

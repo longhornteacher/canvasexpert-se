@@ -136,7 +136,7 @@ func (s *Service) PullPageScoped(ctx context.Context, nickname, query string, gr
 	} else {
 		u, err := url.Parse(query)
 		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme+"://"+u.Host != s.Client.Origin() {
-			return "", fmt.Errorf("pull-page requires a positive page ID or a Page link in this Canvas origin/course")
+			return "", fmt.Errorf("pull page requires a positive page ID or a Page link in this Canvas origin/course")
 		}
 		prefix := fmt.Sprintf("/courses/%d/pages/", course.ID)
 		if groupID > 0 {
@@ -366,7 +366,7 @@ func (s *Service) PushPage(ctx context.Context, path string) (report PagePushRep
 		}
 	}
 	if c.Complete {
-		report.Status, report.Message = "completed", "already created; pull-page before editing"
+		report.Status, report.Message = "completed", "already created; pull page before editing"
 		return report, nil
 	}
 	// Restrict the Page before module placement and publication. A failed or
@@ -554,7 +554,7 @@ func pagePatchMatches(p NativePage, title, html string, published bool, patch ma
 func (s *Service) pushPageUpdate(ctx context.Context, path string, course domain.Course, d *domain.PageDocument, body string) (PagePushReport, error) {
 	r := PagePushReport{Path: path, PageID: d.PageID, URL: d.URL}
 	if definite(d.UpdateOutcome) && d.Audience == nil && !pageDatesChanged(d) {
-		r.Status, r.Message = "completed", "update already completed; pull-page before another edit"
+		r.Status, r.Message = "completed", "update already completed; pull page before another edit"
 		return r, nil
 	}
 	html, e := render.TeachingHTML(body, d.BodyFormat)

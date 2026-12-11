@@ -25,7 +25,6 @@ func resultText(out TextOutput) string {
 	}
 	add("state", out.State)
 	add("outcome", out.Outcome)
-	add("review_id", out.ReviewID)
 	add("session_id", out.SessionID)
 	add("url", out.URL)
 	add("result_path", out.ResultPath)

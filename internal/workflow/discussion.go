@@ -160,7 +160,7 @@ func (s *Service) PushDiscussion(ctx context.Context, path string) (report Discu
 		report.Status = "completed"
 		report.TopicID = created.TopicID
 		report.URL = created.URL
-		report.Message = "already created; pull-discussion before editing"
+		report.Message = "already created; pull discussion before editing"
 		return report, nil
 	}
 	if d.Assignment != nil && (domain.IsRubricReference(d.Assignment.Rubric) || created.RubricSelection != nil) {
@@ -391,7 +391,7 @@ func (s *Service) updateDiscussion(ctx context.Context, path string, c domain.Co
 	r.URL = d.Observed.URL
 	if definite(d.UpdateOutcome) {
 		r.Status = "completed"
-		r.Message = "update already completed; pull-discussion before another edit"
+		r.Message = "update already completed; pull discussion before another edit"
 		return r, nil
 	}
 	if (d.IsAnnouncement != nil && *d.IsAnnouncement) != d.Observed.IsAnnouncement && d.IsAnnouncement != nil {
