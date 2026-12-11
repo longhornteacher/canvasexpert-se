@@ -34,9 +34,6 @@ type GroupPostReport struct {
 	Groups   []GroupRowReport
 	Requests int64
 	Elapsed  time.Duration
-	// Set for a teammate's course; see PostReport.
-	Owner, Course, Assignment string
-	Hidden                    bool
 	// StoppedBefore counts groups not started because the operation was asked to stop.
 	StoppedBefore int
 }
@@ -205,9 +202,9 @@ func groupReport(r domain.GroupResult) GroupRowReport {
 func (s *Service) PostGroupResults(ctx context.Context, path string) (report GroupPostReport, err error) {
 	start := time.Now()
 	outer := s // requests are counted across whichever key each course used
-	requests := outer.requestCount()
+	requests := outer.Client.Requests()
 	report.Path = path
-	defer func() { report.Elapsed = time.Since(start); report.Requests = outer.requestCount() - requests }()
+	defer func() { report.Elapsed = time.Since(start); report.Requests = outer.Client.Requests() - requests }()
 	var doc domain.GroupResultsDocument
 	body, err := ReadResultsDocument(s.Root, path, &doc)
 	if err != nil {
@@ -228,25 +225,13 @@ func (s *Service) PostGroupResults(ctx context.Context, path string) (report Gro
 		return report, fmt.Errorf("group results target a different Canvas instance")
 	}
 	configured := false
-	var course domain.Course
 	for _, c := range s.Config.Courses {
 		if c.ID == doc.Assignment.CourseID {
-			configured, course = true, c
+			configured = true
 		}
 	}
 	if !configured {
 		return report, fmt.Errorf("group results course is not configured")
-	}
-	owner, owned, err := s.Owned(course)
-	if err != nil {
-		return report, err
-	}
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return report, err
-	}
-	if owned {
-		s = s.forScoring(owner)
-		report.Owner, report.Course, report.Assignment = owner.Name, course.Nickname, doc.Assignment.Title
 	}
 	allComplete := true
 	for _, r := range doc.Groups {
@@ -255,7 +240,6 @@ func (s *Service) PostGroupResults(ctx context.Context, path string) (report Gro
 		}
 	}
 	if allComplete {
-		report.Hidden = owned // nothing needed writing
 		return report, nil
 	}
 	// Resolve the packet, work files and identities before the first Canvas write.
@@ -292,28 +276,6 @@ func (s *Service) PostGroupResults(ctx context.Context, path string) (report Gro
 	}
 	coupledRubric := liveBasis.Rubric != nil && liveBasis.Rubric.UseForGradingKnown && liveBasis.Rubric.UseForGrading
 	save := func() error { return workspace.WriteDocument(path, &doc, body) }
-	if owned {
-		// See Post: tagged (CE) right now, and Canvas confirmed to hide the grades.
-		locks, err := workspace.ReadScoringLocks(s.Root)
-		if err != nil {
-			return report, err
-		}
-		hold := ""
-		if !domain.HasConsentTag(liveAssignment.Name) {
-			hold = notTaggedHold
-		} else if s.hasUnlockedGroupAction(doc, sources, locks) {
-			if e := s.hideGrades(ctx, doc.Assignment.AssignmentID); e != nil {
-				hold = cantHideHold
-			}
-			report.Hidden = hold == ""
-		} else {
-			hold = scoringLockedReason
-		}
-		if hold != "" {
-			s.holdAllGroups(&doc, hold)
-			return report, save()
-		}
-	}
 	for i := range doc.Groups {
 		row := &doc.Groups[i]
 		v := validated[i]
@@ -376,48 +338,6 @@ func (s *Service) PostGroupResults(ctx context.Context, path string) (report Gro
 		}
 	}
 	return report, nil
-}
-
-// hasUnlockedGroupAction avoids changing Canvas's posting policy when every
-// outstanding group action was skipped or would reach a locked student.
-func (s *Service) hasUnlockedGroupAction(doc domain.GroupResultsDocument, sources map[int64]groupSource, locks workspace.ScoringLocks) bool {
-	a := doc.Assignment
-	for _, row := range doc.Groups {
-		if groupComplete(row) {
-			continue
-		}
-		src := sources[row.GroupID]
-		locked := func(ref string) bool {
-			return locks.Match(a.Instance, a.CourseID, a.AssignmentID, src.students[ref].UserID, src.members[ref].Attempt)
-		}
-		if row.Operation == "individual" {
-			for _, r := range row.Students {
-				if !resultComplete(r) && !s.Skip[GroupStudentRef(row.GroupID, r.StudentRef)] && !locked(r.StudentRef) {
-					return true
-				}
-			}
-		} else {
-			for _, f := range row.IndividualFeedback {
-				if !definite(f.Outcome) && !s.Skip[GroupPrivateRef(row.GroupID, f.StudentRef)] && !locked(f.StudentRef) {
-					return true
-				}
-			}
-		}
-		if s.Skip[GroupCardRef(row.GroupID)] || groupSharedComplete(row) {
-			continue
-		}
-		anyLocked := false
-		for _, ref := range row.MemberRefs {
-			if locked(ref) {
-				anyLocked = true
-				break
-			}
-		}
-		if !anyLocked {
-			return true
-		}
-	}
-	return false
 }
 
 // groupPostSources reads the exact packet and group-work files a results file
@@ -705,9 +625,6 @@ func (s *Service) groupPreflight(ctx context.Context, doc domain.GroupResultsDoc
 			hold = s.checkGroupMember(ctx, a, row, src, ref, &live)
 		}
 		if hold != "" {
-			if s.scoring != nil && strings.Contains(hold, visibleMarker) {
-				hold = fmt.Sprintf(groupVisibleMsg, s.scoring.Name)
-			}
 			return live, hold, nil
 		}
 	}
@@ -721,42 +638,6 @@ func (s *Service) groupPreflight(ctx context.Context, doc domain.GroupResultsDoc
 		}
 	}
 	return live, "", nil
-}
-
-// holdAllGroups holds every unfinished action in every group, keeping all
-// scoring text in the results file.
-func (s *Service) holdAllGroups(doc *domain.GroupResultsDocument, reason string) {
-	for i := range doc.Groups {
-		row := &doc.Groups[i]
-		if row.Operation == "individual" {
-			for j := range row.Students {
-				if r := &row.Students[j]; !resultComplete(*r) && !s.Skip[GroupStudentRef(row.GroupID, r.StudentRef)] {
-					holdStudentResult(r, reason)
-				}
-			}
-			if sf := row.SharedFeedback; sf != nil && !definite(sf.Outcome) && !s.Skip[GroupCardRef(row.GroupID)] {
-				holdOutcome(&sf.Outcome, reason)
-			}
-		} else if !groupSharedComplete(*row) && !s.Skip[GroupCardRef(row.GroupID)] {
-			holdGroupShared(row, reason)
-		}
-		for j := range row.IndividualFeedback {
-			if f := &row.IndividualFeedback[j]; !definite(f.Outcome) && !s.Skip[GroupPrivateRef(row.GroupID, f.StudentRef)] {
-				holdOutcome(&f.Outcome, reason)
-			}
-		}
-	}
-}
-
-// groupVisibleHold holds a member whose grade Canvas shows to the student.
-func (s *Service) groupVisibleHold(ref string, sub Submission) string {
-	if s.scoring == nil {
-		return ""
-	}
-	if gradeVisibleHold(*s.scoring, sub) == "" {
-		return ""
-	}
-	return fmt.Sprintf("grade for %s is %s to the student; %s can change it in SpeedGrader", ref, visibleMarker, s.scoring.Name)
 }
 
 func groupTimingSnapshot(a Assignment, origin string, timingOnly bool) (domain.AssignmentSnapshot, error) {
@@ -796,9 +677,6 @@ func (s *Service) checkGroupMember(ctx context.Context, a domain.AssignmentSnaps
 	if submissionFingerprint(sub) != expected.Fingerprint {
 		return "submitted work for " + ref + " changed since pull"
 	}
-	if hold := s.groupVisibleHold(ref, sub); hold != "" {
-		return hold
-	}
 	if sub.Excused {
 		return "member " + ref + " is excused; shared grade would reach them"
 	}
@@ -825,9 +703,6 @@ func (s *Service) checkGroupTimingMember(ctx context.Context, a domain.Assignmen
 	}
 	if submissionGroupID(sub) != row.GroupID || sub.ID != m.SubmissionID || !sameAttempt(domain.AttemptRef{Attempt: m.Attempt}, attemptRef(sub)) {
 		return "submission attempt or group changed for " + ref + "; pull-work before adjusting timing"
-	}
-	if hold := s.groupVisibleHold(ref, sub); hold != "" {
-		return hold
 	}
 	if sub.Excused || (sub.AssignmentVisible != nil && !*sub.AssignmentVisible) {
 		return "member " + ref + " is excused or cannot see the assignment; timing would reach them"
@@ -1306,9 +1181,6 @@ func buildGroupResultsReview(root, path string) (ReviewModel, error) {
 	}
 	store, _ := workspace.OpenStudents(root)
 	m := ReviewModel{Kind: "Shared group assessment", Title: doc.Assignment.Title, Notice: "A shared grade and rubric reach every member of the group together, so each group card is approved or revised as a whole. Private comments are separate cards."}
-	if n := ownerReviewNotice(root, doc.Assignment); n != "" {
-		m.Notice = n + " " + m.Notice
-	}
 	for i, row := range doc.Groups {
 		v := validated[i]
 		if row.Operation == "individual" {

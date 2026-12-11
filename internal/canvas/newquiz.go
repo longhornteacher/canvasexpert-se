@@ -223,7 +223,7 @@ type nqNative struct {
 	client *Client
 }
 
-// mapped applies the client's error mapping (teammate-named key errors).
+// mapped applies the client's error mapping.
 func (n *nqNative) mapped(err error) error {
 	if err != nil && n.client != nil && n.client.MapError != nil {
 		return n.client.MapError(err)

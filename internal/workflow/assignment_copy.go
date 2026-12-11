@@ -73,14 +73,7 @@ func (s *Service) CopyAssignment(ctx context.Context, sourceCourse, query, targe
 	if source.ID == target.ID {
 		return report, fmt.Errorf("copy_assignment requires different source and target courses")
 	}
-	src, err := s.ForCourse(ctx, source)
-	if err != nil {
-		return report, err
-	}
-	dst, err := s.ForCourse(ctx, target)
-	if err != nil {
-		return report, err
-	}
+	src, dst := s, s
 	a, err := FindAssignment(ctx, src.Client, source.ID, query)
 	if err != nil {
 		return report, err
@@ -122,11 +115,6 @@ func (s *Service) CopyAssignment(ctx context.Context, sourceCourse, query, targe
 	} else {
 		if reason := UnsupportedAssignment(a); reason != "" || a.NewQuiz || a.GroupCategoryID != nil && *a.GroupCategoryID > 0 || a.DiscussionTopicID != nil || a.DiscussionTopic != nil {
 			return report, fmt.Errorf("copy_assignment supports ordinary individual assignments only; use the quiz/group/discussion authoring flow for this source (%s)", reason)
-		}
-		if _, owned, e := s.Owned(target); e != nil {
-			return report, e
-		} else if owned && domain.HasConsentTag(a.Name) {
-			return report, fmt.Errorf("remove (CE) from the source title before copying into a teammate's course; that teacher adds their own scoring consent")
 		}
 		snapshot, e := Snapshot(a, src.Client.Origin())
 		if e != nil {

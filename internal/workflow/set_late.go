@@ -58,9 +58,6 @@ func (s *Service) SetLate(ctx context.Context, nickname string, assignmentID int
 		return report, err
 	}
 	report.Course = course.Nickname
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return report, err
-	}
 	assignment, err := GetAssignment(ctx, s.Client, course.ID, assignmentID)
 	if err != nil {
 		return report, err

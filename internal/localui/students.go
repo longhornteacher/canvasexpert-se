@@ -457,7 +457,7 @@ func (h *Hub) fetchTags(ctx context.Context, courseID int64, userIDs ...int64) (
 	if h.tagsFn != nil {
 		return h.tagsFn(ctx, courseID)
 	}
-	c, err := h.clientForCourse(ctx, courseID)
+	c, err := h.canvasClient()
 	if err != nil {
 		return nil, "", err
 	}

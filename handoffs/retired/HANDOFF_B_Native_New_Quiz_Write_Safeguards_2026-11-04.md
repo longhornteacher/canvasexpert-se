@@ -4,13 +4,13 @@
 
 Date: 2026-11-04. Slice B of the [unified architecture review](Unified%20Architecture%20Review.md). Layer: **Engine** (`internal/canvas`, `internal/workflow`). No playbook change expected.
 
-Before starting: `git fetch`, bring `dev` up to date, read root `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/SCORING-RULES.md`, [docs/team/README.md](../../docs/team/README.md) and the [shared execution notes](../README.md#execution-notes-for-the-active-handoffs). Facts below were mapped at `2818e36`; line numbers are hints, so find the symbols with `rg`.
+Before starting: `git fetch`, bring `dev` up to date, read root `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/SCORING-RULES.md`, [docs/team/README.md](team-1.2b1/PRODUCT-README.md) and the [shared execution notes](../README.md#execution-notes-for-the-active-handoffs). Facts below were mapped at `2818e36`; line numbers are hints, so find the symbols with `rg`.
 
 ## Why
 
 Engine-written New Quiz item scores go through a separate "native" HTTP path. It keeps request counting but skips three things every ordinary Canvas write gets:
 
-1. **Teammate audit.** [docs/team/README.md](../../docs/team/README.md) row 14 promises: "Every Canvas write made with a teammate's key is logged to `.cse/team-log.jsonl`". Item-score writes on a teammate's course are not logged.
+1. **Teammate audit.** [docs/team/README.md](team-1.2b1/PRODUCT-README.md) row 14 promises: "Every Canvas write made with a teammate's key is logged to `.cse/team-log.jsonl`". Item-score writes on a teammate's course are not logged.
 2. **Uncertain-outcome classification.** Some ambiguous responses are recorded as plain `failed` instead of `uncertain`, which tells the agent it is safe to try again when the write may have landed.
 3. **Teammate error naming and throttling.** A rejected teammate key is not named; 429s do not slow the client.
 

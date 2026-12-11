@@ -4,6 +4,7 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+- Team teaching was removed; courses use the teacher's key, legacy course and review data remain usable, and old teammate keys are deleted when the WebUI starts. ZIP installs may delete `playbooks/team.md` themselves; git installs remove it on update. Local tests only.
 - Classroom team points (STAD) and its tools were removed; existing teacher data is left untouched. ZIP installs may delete `playbooks/stad.md` themselves; git installs remove it on update. Local tests only.
 - `set-late COURSE ASSIGNMENT_ID REF=DAYS ... [--preview]` (MCP `set_late`) enters the gradebook's Days Late for named students on an assignment or graded discussion when the teacher asks (decimal 24-hour days; `0` or `none` marks the work on time). It sends only the late status and seconds, and Canvas applies its own late policy. A teacher's explicit request is not stopped by scoring locks, excused status or team rules; only an unknown, duplicate or negative entry, or no submission, is held. Local tests only.
 - `set-grade COURSE ASSIGNMENT_ID REF=POINTS ... [--preview]` (MCP `set_grade`) enters a teacher-directed grade, such as a replacement score, on an ordinary assignment or graded discussion. It sends only the grade, before late deduction: the rubric assessment and comments stay, and Canvas applies its own late policy. New Quizzes keep using `set_fudge_points`. Local tests only.

@@ -103,10 +103,6 @@ func (s *Service) SetQuizAccommodations(ctx context.Context, nickname string, qu
 	if err != nil {
 		return report, err
 	}
-	s, err = s.ForCourse(ctx, course)
-	if err != nil {
-		return report, err
-	}
 	var quiz struct {
 		ID       json.Number    `json:"id"`
 		CourseID json.Number    `json:"course_id"`

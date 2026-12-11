@@ -8,7 +8,49 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"canvasexpertse/internal/domain"
 )
+
+func TestLegacyOwnerDiscoveryAndNamedUntaggedPull(t *testing.T) {
+	var paths []string
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/enrollments"),
+			strings.HasSuffix(r.URL.Path, "/assignment_groups"),
+			strings.HasSuffix(r.URL.Path, "/submissions"),
+			r.URL.Path == "/api/v1/courses/2/assignments":
+			_, _ = w.Write([]byte(`[]`))
+		case r.URL.Path == "/api/v1/courses/1/assignments/10":
+			_ = json.NewEncoder(w).Encode(fixtureAssignment())
+		default:
+			t.Errorf("unexpected request: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+	s.Config.Courses[0].Owner = "former"
+	s.Config.Courses = append(s.Config.Courses, domain.Course{Nickname: "MINE", ID: 2, Current: true})
+	if _, err := s.PullWorkWithOptions(context.Background(), "", "", PullWorkOptions{Session: true, List: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.Contains(path, "/courses/1/") {
+			t.Fatalf("automatic discovery reached legacy course: %s", path)
+		}
+	}
+	paths = nil
+	if _, err := s.PullWork(context.Background(), "TEST", "10"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if path == "/api/v1/courses/1/assignments/10/submissions" {
+			return
+		}
+	}
+	t.Fatalf("named untagged assignment did not reach submissions: %v", paths)
+}
 
 func TestListSessionReportsAssignmentsWithoutFetchingWork(t *testing.T) {
 	zero, two := 0, 2

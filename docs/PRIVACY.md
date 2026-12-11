@@ -20,9 +20,7 @@ This policy explains where information goes when a teacher uses CE-SE. [SECURITY
 | Student identity map, roster and parent/student contacts | The private `.cse/` folder in UserInstall (or UserSync, if configured). Excluded from the AI tools CE-SE provides. |
 | Pulled student work, attachments, drafts and grading or planning sessions | UserInstall on the local computer. |
 | Teacher setup: course selections, preferences, playbooks, student aliases and notes | UserInstall by default, or UserSync if the teacher configures it. |
-| Teammates' Canvas keys (team PC only) | Windows Credential Manager on the team PC. Never written to CE-SE files, client settings or agent output. |
-| Team list and teammate preferences | `context/team.md` and `context/team/<label>.md`: UserInstall by default, or UserSync if the teacher configures it. The list holds no keys. |
-| Team action log | `.cse/team-log.jsonl` in UserInstall. Records each write made with a teammate's key, without student names, comments or grades. |
+| Legacy team files | Existing `context/team.md`, `context/team/` and `.cse/team-log.jsonl` are left untouched. Legacy teammate keys listed in the active team file are deleted from this PC when the WebUI starts. |
 
 Uninstalling is deleting the UserInstall folder (and UserSync, if used) and removing the CE-SE entry from Windows Credential Manager. Revoking the PAT in Canvas ends CE-SE's access.
 
@@ -34,8 +32,6 @@ CE-SE only sends data to places the teacher has set up:
 2. **The teacher's AI assistant** (for example Claude Code or Codex). Anything an assistant reads for a task enters that provider's context: assignment content, student writing, rubric results, teacher notes and, when the teacher asks, Canvas Inbox message bodies. Student names are replaced with pseudonyms in ordinary work packets, but **this is not full anonymization**: student writing, Inbox messages, attachments and some Canvas responses can contain real names or other identifying details. The AI provider's privacy policy and account settings (including data retention and training) apply. Use an AI account your school approves for student data.
 3. **Optional cloud storage (UserSync).** If the teacher points UserSync at OneDrive, Google Drive or a similar folder, that provider synchronizes those files, including the private roster and contact records. CE-SE does not upload anything itself; the provider's sync client does.
 4. **Optional parent emails.** When the teacher approves parent updates on the local review page, CE-SE hands each message to the teacher's own classic Outlook, which sends it or saves it as a draft. CE-SE does not send email through any other service.
-5. **Teammates' courses on the team PC.** On a team PC, CE-SE reads and writes teammates' courses with each teammate's own key. That teammate's students' work and contacts are stored on the team PC like the teacher's own. A teammate can end access at any time by deleting the token in Canvas. Family emails for those students are sent from the team PC's Outlook, with replies routed to the teammate.
-
 CE-SE's local setup and review pages run only on the teacher's computer (`127.0.0.1`) and are not reachable from other machines.
 
 ## Children's and student information

@@ -128,10 +128,7 @@ func (s *Service) PullBuiltinTestStudent(ctx context.Context, nickname string, a
 	if e != nil {
 		return PullReport{}, e
 	}
-	if s, e = s.ForCourse(ctx, course); e != nil {
-		return PullReport{}, e
-	}
-	requests := s.requestCount()
+	requests := s.Client.Requests()
 	if assignmentID <= 0 || builtinID <= 0 {
 		return PullReport{}, fmt.Errorf("positive explicit probe assignment and built-in student IDs required")
 	}
@@ -149,35 +146,24 @@ func (s *Service) PullBuiltinTestStudent(ctx context.Context, nickname string, a
 	if !strings.HasPrefix(a.Name, "[CSE 0.1b DISPOSABLE]") && !strings.HasPrefix(a.Name, "[CSE UNATTENDED] ") {
 		return PullReport{}, fmt.Errorf("developer pull requires conspicuously disposable assignment prefix")
 	}
-	if owner, owned, e := s.Owned(course); e != nil {
-		return PullReport{}, e
-	} else if owned && !domain.HasConsentTag(a.Name) {
-		return PullReport{}, untaggedError(a.Name, course, owner)
-	}
 	probeElapsed := time.Since(start)
-	probeRequests := s.requestCount() - requests
+	probeRequests := s.Client.Requests() - requests
 	report, e := s.pullWork(ctx, course.Nickname, fmt.Sprint(assignmentID), &user, nil, PullWorkOptions{})
 	report.DiscoveryElapsed += probeElapsed
 	report.DiscoveryRequests += probeRequests
 	report.Elapsed = time.Since(start)
-	report.Requests = s.requestCount() - requests
+	report.Requests = s.Client.Requests() - requests
 	return report, e
-}
-
-// untaggedError is the refusal for work in a teammate's course that the
-// teammate hasn't opted in with (CE) in the assignment name.
-func untaggedError(name string, course domain.Course, owner workspace.Teammate) error {
-	return fmt.Errorf("%s in %s isn't tagged (CE), so %s hasn't opted it in to CE-SE scoring. Ask %s to add (CE) to its name in Canvas.", name, course.Nickname, owner.Name, owner.Name)
 }
 
 func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin *CanvasUser, groupFilter *int64, options PullWorkOptions) (report PullReport, err error) {
 	s = s.withResultsIndex()
 	start := time.Now()
-	requests := s.requestCount()
+	requests := s.Client.Requests()
 	stopPhase := "setup"
 	defer func() {
 		report.Elapsed = time.Since(start)
-		report.Requests = s.requestCount() - requests
+		report.Requests = s.Client.Requests() - requests
 		// A single explicit group has no independent assignment to continue.
 		// Preserve its precise existing scope rejection when nothing was pulled.
 		if err != nil && groupFilter != nil && len(report.Packets) == 0 {
@@ -203,7 +189,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 	}()
 	phase, phaseStart, phaseRequests := "discovery", start, requests
 	setPhase := func(next string) {
-		now, count := time.Now(), s.requestCount()
+		now, count := time.Now(), s.Client.Requests()
 		if phase == "discovery" {
 			report.DiscoveryElapsed += now.Sub(phaseStart)
 			report.DiscoveryRequests += count - phaseRequests
@@ -232,7 +218,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 		courses = []domain.Course{c}
 	} else {
 		for _, c := range s.Config.Courses {
-			// A teammate's courses are pulled only when named.
+			// Legacy-owned courses are pulled only when named.
 			if c.Current && c.Owner == "" {
 				courses = append(courses, c)
 			}
@@ -268,15 +254,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 	for _, course := range courses {
 		stopPhase = course.Nickname + ": course setup"
 		setPhase("discovery")
-		scoped, scopeErr := outer.ForCourse(ctx, course)
-		if scopeErr != nil {
-			return report, scopeErr
-		}
-		s := scoped
-		owner, owned, ownErr := outer.Owned(course)
-		if ownErr != nil {
-			return report, ownErr
-		}
+		s := outer
 		stopPhase = course.Nickname + ": enrollment discovery"
 		var enrollments []Enrollment
 		var e error
@@ -318,26 +296,11 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 			if e != nil {
 				return report, e
 			}
-			if owned && !domain.HasConsentTag(a.Name) {
-				return report, untaggedError(a.Name, course, owner)
-			}
 			assignments = []Assignment{a}
 		} else {
 			assignments, err = Assignments(ctx, s.Client, course.ID)
 			if err != nil {
 				return report, err
-			}
-			if owned {
-				tagged := assignments[:0:0]
-				for _, a := range assignments {
-					if domain.HasConsentTag(a.Name) {
-						tagged = append(tagged, a)
-					}
-				}
-				if n := len(assignments) - len(tagged); n > 0 {
-					report.Warnings = append(report.Warnings, fmt.Sprintf("%s: %d assignments not tagged (CE) were skipped.", course.Nickname, n))
-				}
-				assignments = tagged
 			}
 		}
 		groups := map[int64]AssignmentGroup{}
@@ -542,14 +505,6 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				a, e = GetAssignment(ctx, s.Client, course.ID, a.ID)
 				if e != nil {
 					return e
-				}
-				if owned && !domain.HasConsentTag(a.Name) {
-					if query != "" {
-						return untaggedError(a.Name, course, owner)
-					}
-					summary.SkipReason = "not tagged (CE)"
-					report.Skipped = append(report.Skipped, fmt.Sprintf("%s assignment %d: %s", course.Nickname, a.ID, untaggedError(a.Name, course, owner)))
-					return nil
 				}
 				if reason := unpullableAssignment(a); reason != "" {
 					summary.SkipReason = reason

@@ -42,7 +42,6 @@ func (s *Service) rubricCourse(ctx context.Context, nickname string) (*Service, 
 	if err != nil {
 		return s, course, err
 	}
-	s, err = s.ForCourse(ctx, course)
 	return s, course, err
 }
 

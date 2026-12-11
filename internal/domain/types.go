@@ -16,7 +16,7 @@ type Course struct {
 	ID       int64  `yaml:"id" json:"id"`
 	Current  bool   `yaml:"current" json:"current"`
 	Timezone string `yaml:"timezone,omitempty" json:"timezone,omitempty"`
-	// Owner is the label of the teammate whose course this is; empty means yours.
+	// Owner is legacy data, preserved on save and not used for routing.
 	Owner string `yaml:"owner,omitempty" json:"owner,omitempty"`
 	// EffortFloor is the lowest grade the teacher enters for an honest attempt,
 	// as a percent of the assignment's points; nil means no floor.
@@ -831,7 +831,3 @@ func discussionDigest(entries []DiscussionEntry, sign func(DiscussionEntry) stri
 	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
 	return hex.EncodeToString(sum[:])
 }
-
-// HasConsentTag reports whether an assignment name carries (CE), the mark a
-// teammate adds to opt that assignment in to CE-SE scoring.
-func HasConsentTag(name string) bool { return strings.Contains(strings.ToLower(name), "(ce)") }

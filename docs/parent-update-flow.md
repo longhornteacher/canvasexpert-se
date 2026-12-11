@@ -17,7 +17,7 @@ Rule (developer, 2026-11-07): "Engine keeps factual/deterministic things. Playbo
 | Submission evidence independent of the grade | Words for each submission status and for an empty list |
 | Drawing the assignment table so a draft cannot misstate a score, date or link | Grade-portal and tutoring links, course headings |
 | Holding a student whose evidence is incomplete; refusing wording with aliases, refs or addresses | When to send (`send_when`, per-student overrides), recipients (`parents_only`) |
-| Real-name substitution, recipient routing, teammate reply-to note, Outlook delivery, outcomes and no-resend | Anything else a family reads |
+| Real-name substitution, recipient routing, Outlook delivery, outcomes and no-resend | Anything else a family reads |
 
 Before 2026-11-07 the Engine also wrote the subject, section headings, an AI disclaimer, the weekly email's sentences, and the correction, Due Soon and skip policies. Those are gone from the Engine; the [handoff](../handoffs/retired/HANDOFF_Parent_Email_Content_to_Playbook_2026-11-07.md) records the audit.
 
@@ -37,7 +37,7 @@ A positive teacher-entered grade resolves a stale missing flag. A recorded zero 
 
 ## Draft (`drafts.json`, schema 3) and rendering
 
-The draft carries the subject and Markdown body with `{{student_name}}` and one standalone `{{assignment_table}}`, plus the table settings and decisions. The Engine renders the body with the Family Contact renderer (sanitizing, private name substitution, teammate reply note, saved sign-off), then replaces the placeholder paragraph with its own table. Older schema 1/2 drafts are refused with a re-draft message; their reports and outcomes are preserved.
+The draft carries the subject and Markdown body with `{{student_name}}` and one standalone `{{assignment_table}}`, plus the table settings and decisions. The Engine renders the body with the Family Contact renderer (sanitizing, private name substitution, saved sign-off), then replaces the placeholder paragraph with its own table. Older schema 1/2 drafts are refused with a re-draft message; their reports and outcomes are preserved.
 
 Decisions: `send_when: "rows"` sends to students with at least one row and skips the rest; `"all"` sends to everyone; `students` entries override. Any send for a student whose course has `flags`, or a row with an invalid date, link or score, becomes a `flag` hold with the reason.
 

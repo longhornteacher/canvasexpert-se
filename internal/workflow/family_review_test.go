@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -56,6 +57,40 @@ func familyReviewSkipExcept(f *familyAudienceFixture, keep string) map[string]bo
 		skip[ref] = ref != keep
 	}
 	return skip
+}
+
+func TestFamilyReviewOpensRunForLegacyOwner(t *testing.T) {
+	f := newFamilyAudienceFixture(t)
+	f.service.Config.Courses[0].Owner = "former"
+	familyReviewContacts(t, f)
+	prepareFamilyReview(t, f)
+	path := filepath.Join(f.dir, "audience.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var oldRun map[string]any
+	if err := json.Unmarshal(data, &oldRun); err != nil {
+		t.Fatal(err)
+	}
+	oldRun["reply_notes"] = map[string]string{f.refs[100]: "legacy teammate reply note"}
+	data, err = json.Marshal(oldRun)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.privateError = true
+	model, err := f.service.BuildParentReview(f.dir)
+	if err != nil || len(model.Cards) == 0 {
+		t.Fatalf("legacy course review: %v, %+v", err, model)
+	}
+	for _, frame := range model.Frames {
+		if strings.Contains(frame.HTML, "legacy teammate reply note") {
+			t.Fatal("legacy reply note should be ignored")
+		}
+	}
 }
 
 func TestFamilyReviewSharedPreviewsPrivateRecipientsAndMissingParentHold(t *testing.T) {

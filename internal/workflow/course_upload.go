@@ -131,10 +131,6 @@ func (s *Service) SetFileAccess(ctx context.Context, nickname string, fileID int
 	if err != nil {
 		return report, err
 	}
-	s, err = s.ForCourse(ctx, course)
-	if err != nil {
-		return report, err
-	}
 	live, err := s.readCourseAsset(ctx, course.ID, fileID)
 	if err != nil {
 		return report, err
@@ -196,10 +192,6 @@ func (s *Service) UploadCourseFile(ctx context.Context, nickname, sourcePath str
 		return report, fmt.Errorf("folder ID must be positive")
 	}
 	course, err := s.Course(nickname)
-	if err != nil {
-		return report, err
-	}
-	s, err = s.ForCourse(ctx, course)
 	if err != nil {
 		return report, err
 	}

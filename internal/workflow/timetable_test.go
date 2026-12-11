@@ -13,6 +13,15 @@ import (
 	"canvasexpertse/internal/workspace"
 )
 
+func mustTime(t *testing.T, s string) time.Time {
+	t.Helper()
+	v, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
 func timetableCalendar(closures ...string) workspace.SchoolCalendar {
 	return workspace.SchoolCalendar{Schema: 1, Timezone: "America/Chicago", StartDate: "2026-08-19", EndDate: "2027-05-27", NonSchoolDates: closures}
 }

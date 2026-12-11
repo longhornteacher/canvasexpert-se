@@ -112,15 +112,7 @@ func (outer *Service) openQuizTarget(ctx context.Context, nickname string, assig
 		return nil, err
 	}
 	*courseName = course.Nickname
-	s, err := outer.ForCourse(ctx, course)
-	if err != nil {
-		return nil, err
-	}
-	if _, owned, e := outer.Owned(course); e != nil {
-		return nil, e
-	} else if owned {
-		return nil, fmt.Errorf("this course is team-taught (owner set); changing %s is not supported there yet, so nothing was written", what)
-	}
+	s := outer
 	assignment, err := GetAssignment(ctx, s.Client, course.ID, assignmentID)
 	if err != nil {
 		return nil, err

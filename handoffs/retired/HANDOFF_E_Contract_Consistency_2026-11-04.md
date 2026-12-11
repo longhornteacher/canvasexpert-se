@@ -6,7 +6,7 @@ Date: 2026-11-04. Slice E of the [unified architecture review](Unified%20Archite
 
 Developer decision 6: correct behavior-affecting contracts first. Preserve live consumers and unresolved evidence. Retire whole handoffs only when all parts are complete or explicitly carried forward. Decision 12: make concrete low-cost corrections; keep useful redacted test evidence; a numeric Canvas ID is not a credential.
 
-Before starting: `git fetch`, bring `dev` up to date, read root `AGENTS.md` (especially the WebUI Capabilities rule), `docs/ARCHITECTURE.md`, `docs/SCORING-RULES.md`, [docs/group-work/README.md](../../docs/group-work/README.md), [docs/team/README.md](../../docs/team/README.md) and the [shared execution notes](../README.md#execution-notes-for-the-active-handoffs). Every item below was confirmed still true at `2818e36`. Find the current line with `rg` before editing.
+Before starting: `git fetch`, bring `dev` up to date, read root `AGENTS.md` (especially the WebUI Capabilities rule), `docs/ARCHITECTURE.md`, `docs/SCORING-RULES.md`, [docs/group-work/README.md](../../docs/group-work/README.md), [docs/team/README.md](team-1.2b1/PRODUCT-README.md) and the [shared execution notes](../README.md#execution-notes-for-the-active-handoffs). Every item below was confirmed still true at `2818e36`. Find the current line with `rg` before editing.
 
 **Why it matters.** Agents read MCP tool descriptions, schema hints, seed playbooks and the capabilities page to decide what to try. A description saying "New Quizzes take only a comment" makes an agent skip item scores that work. A capabilities page calling book clubs "Future" undersells live features. These are behavior bugs, not wording polish.
 

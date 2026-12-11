@@ -120,8 +120,7 @@ type ParentRun struct {
 	Config   ParentConfig
 	Root     string
 	students map[string]ParentReportStudent
-	// ReplyNotes holds each student's reply-to note (HTML) for the email footer;
-	// set by the Service for students in teammates' courses. Never printed.
+	// ReplyNotes is retained for compatibility with older runs and ignored.
 	ReplyNotes map[string]string
 }
 
@@ -556,7 +555,7 @@ const (
 // assignment table in place of {{assignment_table}}.
 func (r *ParentRun) Render(sd ParentStudentDraft, student workspace.Student) (Rendered, error) {
 	msg := FamilyMessage{Subject: r.Drafts.Subject, Body: r.Drafts.Body}
-	out, _, err := renderFamily(r.Dir, msg, student.FirstName, "", r.Config.SignOff, r.ReplyNotes[sd.Ref])
+	out, _, err := renderFamily(r.Dir, msg, student.FirstName, "", r.Config.SignOff)
 	if err != nil {
 		return Rendered{}, err
 	}

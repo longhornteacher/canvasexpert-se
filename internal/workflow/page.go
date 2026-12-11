@@ -80,13 +80,13 @@ func normalizeEditingRoles(roles string) string {
 }
 
 // verifyPageGroup resolves the course and, when groupID is set, checks the group
-// belongs to it. It also returns the Service scoped to that course's key.
+// belongs to it.
 func (s *Service) verifyPageGroup(ctx context.Context, nickname string, groupID int64) (*Service, domain.Course, error) {
 	course, err := s.Course(nickname)
 	if err != nil {
 		return s, course, err
 	}
-	if s, err = s.ForCourse(ctx, course); err != nil || groupID == 0 {
+	if groupID == 0 {
 		return s, course, err
 	}
 	var g canvasGroup

@@ -74,15 +74,6 @@ func (s *Service) CarryGrades(ctx context.Context, nickname string, targetID int
 		return report, err
 	}
 	report.Course = course.Nickname
-	outer := s
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return report, err
-	}
-	if _, owned, e := outer.Owned(course); e != nil {
-		return report, e
-	} else if owned {
-		return report, fmt.Errorf("this course is team-taught (owner set); carrying grades is not supported there yet, so nothing was written")
-	}
 	if len(sourceIDs) == 0 {
 		return report, fmt.Errorf("name at least one source assignment")
 	}

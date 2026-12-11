@@ -909,15 +909,11 @@ func (s *Service) newAssignSession(ctx context.Context, nickname string) (*assig
 	if err != nil {
 		return nil, err
 	}
-	routed, err := s.ForCourse(ctx, course)
+	cat, err := s.readTagCatalog(ctx, course.ID, course.Nickname)
 	if err != nil {
 		return nil, err
 	}
-	cat, err := routed.readTagCatalog(ctx, course.ID, course.Nickname)
-	if err != nil {
-		return nil, err
-	}
-	return &assignSession{s: routed, course: course, cat: cat}, nil
+	return &assignSession{s: s, course: course, cat: cat}, nil
 }
 
 // PreviewAssignTo resolves every name read-only and returns the audience each

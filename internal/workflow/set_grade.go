@@ -55,15 +55,6 @@ func (s *Service) SetGrade(ctx context.Context, nickname string, assignmentID in
 		return report, err
 	}
 	report.Course = course.Nickname
-	outer := s
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return report, err
-	}
-	if _, owned, e := outer.Owned(course); e != nil {
-		return report, e
-	} else if owned {
-		return report, fmt.Errorf("this course is team-taught (owner set); entering a grade directly is not supported there yet, so nothing was written")
-	}
 	assignment, err := GetAssignment(ctx, s.Client, course.ID, assignmentID)
 	if err != nil {
 		return report, err

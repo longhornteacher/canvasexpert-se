@@ -110,6 +110,26 @@ func TestCoursePickerSavesOnlyActiveCourses(t *testing.T) {
 	_ = root
 }
 
+func TestCoursePickerPreservesLegacyOwner(t *testing.T) {
+	h, root := studentsHub(t)
+	config := domain.CourseConfig{Schema: 1, Instance: "https://school.example", Courses: []domain.Course{{ID: 11, Nickname: "CS8", Current: true, Owner: "former"}}}
+	if err := workspace.WriteDocument(filepath.Join(root, "context", "courses.md"), config, ""); err != nil {
+		t.Fatal(err)
+	}
+	page := hubGet(h, "/courses")
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Former teammate course: scored only when named") {
+		t.Fatalf("legacy course notice missing: %d", page.Code)
+	}
+	form := url.Values{"request_secret": {"nonce"}, "id": {"11"}, "nick_11": {"CS8"}, "active_11": {"on"}}
+	if w := hubPost(h, "/courses", form, h.origin); w.Code != http.StatusSeeOther {
+		t.Fatalf("save: %d", w.Code)
+	}
+	saved, _, err := h.readConfig()
+	if err != nil || len(saved.Courses) != 1 || saved.Courses[0].Owner != "former" {
+		t.Fatalf("legacy owner lost: %+v %v", saved.Courses, err)
+	}
+}
+
 func TestStudentsCourseTabsAndScopedSaves(t *testing.T) {
 	h, root := studentsHub(t)
 	config := domain.CourseConfig{Schema: 1, Instance: "https://school.example", Aliases: true, Courses: []domain.Course{{ID: 11, Nickname: "CS8", Current: true}, {ID: 22, Nickname: "ELA7", Current: true}, {ID: 33, Nickname: "OLD"}}}

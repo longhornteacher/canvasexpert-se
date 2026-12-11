@@ -19,9 +19,6 @@ func DeleteCredential() error         { return errors.New("SE credential storage
 func LoadTeammateCredential(int64) (Credential, error) {
 	return Credential{}, errors.New("SE credentials require Windows; run cse setup on the Windows machine")
 }
-func SaveTeammateCredential(int64, Credential) error {
-	return errors.New("SE credential storage requires Windows")
-}
 func DeleteTeammateCredential(int64) error {
 	return errors.New("SE credential storage requires Windows")
 }

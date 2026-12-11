@@ -107,15 +107,6 @@ func (s *Service) RetakeApply(ctx context.Context, nickname string, originalID i
 		return report, err
 	}
 	report.Course = course.Nickname
-	outer := s
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return report, err
-	}
-	if _, owned, e := outer.Owned(course); e != nil {
-		return report, e
-	} else if owned {
-		return report, fmt.Errorf("this course is team-taught (owner set); tutorial retakes are not supported there yet, so nothing was applied")
-	}
 	policy, err := LoadRetakePolicy(s.Root)
 	if err != nil {
 		return report, err

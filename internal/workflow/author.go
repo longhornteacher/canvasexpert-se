@@ -81,9 +81,9 @@ func (s *Service) deliverHub(ctx context.Context, path string, doc *domain.Assig
 func (s *Service) Push(ctx context.Context, path string) (report PushReport, err error) {
 	start := time.Now()
 	outer := s // requests are counted across whichever key each course used
-	requests := outer.requestCount()
+	requests := outer.Client.Requests()
 	report.Path = path
-	defer func() { report.Elapsed = time.Since(start); report.Requests = outer.requestCount() - requests }()
+	defer func() { report.Elapsed = time.Since(start); report.Requests = outer.Client.Requests() - requests }()
 	var doc domain.AssignmentDocument
 	body, err := workspace.ReadDocument(path, &doc)
 	if err != nil {
@@ -108,10 +108,6 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 		}
 	}()
 	course, err := s.Course(doc.Course)
-	if err != nil {
-		return report, err
-	}
-	s, err = s.ForCourse(ctx, course)
 	if err != nil {
 		return report, err
 	}

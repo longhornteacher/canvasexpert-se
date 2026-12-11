@@ -57,9 +57,6 @@ func (s *Service) verifyDiscussionScope(ctx context.Context, nickname string, se
 	if err != nil {
 		return s, c, err
 	}
-	if s, err = s.ForCourse(ctx, c); err != nil {
-		return s, c, err
-	}
 	if setID > 0 {
 		_, err = s.groupCategory(ctx, c.ID, setID)
 	}

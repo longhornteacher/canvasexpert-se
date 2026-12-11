@@ -53,12 +53,6 @@ type Hub struct {
 	forgetFn          func() error
 	pickFolderFn      func(context.Context) (string, error)
 	desktopShortcutFn func(string) (string, error)
-	// Team page seams; nil means Credential Manager and Canvas.
-	loadTeammateFn     func(int64) (platform.Credential, error)
-	saveTeammateFn     func(int64, platform.Credential) error
-	deleteTeammateFn   func(int64) error
-	teammateIdentityFn func(context.Context, platform.Credential) (teamIdentity, error)
-	teammateCoursesFn  func(context.Context, platform.Credential) ([]workflow.Course, error)
 	// canvasUser is the account name from the last successful connection test.
 	canvasUser                                              string
 	setupValidated                                          bool
@@ -110,6 +104,22 @@ func seedAdoptionNotice(root string) string {
 		}
 	}
 	return ""
+}
+
+func retiredTeammateKeysNotice(root string, retire func(string) ([]string, error)) string {
+	names, err := retire(root)
+	var notice string
+	if len(names) > 0 {
+		list := names[0]
+		if len(names) > 1 {
+			list = strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+		}
+		notice = "Team teaching was removed in 3.0. The saved Canvas keys for " + list + " were deleted from this PC. Your own key is unchanged."
+	}
+	if err != nil {
+		notice += " Could not remove all saved teammate keys: " + err.Error()
+	}
+	return strings.TrimSpace(notice)
 }
 
 func (h *Hub) headers(w http.ResponseWriter, r *http.Request) {
@@ -276,7 +286,7 @@ func RunHubWithOptions(ctx context.Context, root, version string, output io.Writ
 	wireSetupCallbacks(hub, version, output)
 	hub.root = root
 	if root != "" {
-		hub.seedNotice = strings.TrimSpace(strings.Join([]string{addMissingSeed(root), seedAdoptionNotice(root)}, " "))
+		hub.seedNotice = strings.TrimSpace(strings.Join([]string{addMissingSeed(root), seedAdoptionNotice(root), retiredTeammateKeysNotice(root, workspace.RetireTeammateKeys)}, " "))
 	}
 	server := &http.Server{Handler: hub, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	serveErr := make(chan error, 1)

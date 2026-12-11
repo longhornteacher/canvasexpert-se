@@ -43,7 +43,7 @@ The Engine owns anything that should come out the same every time from the same 
 - **Exact decimals:** `domain.Decimal`, and `percentRat` in the parent report.
 - **Identity:** student_ref and alias from `internal/workspace/students.go`. Every STAD file keys students by student_ref.
 
-Nothing named points, standings or STAD teams exists yet. **"Team" already means team teaching** ([docs/team/](../../../docs/team/README.md)), so code and files use **`stad`** (for example `stad_teams`) and never a bare `team`. Teacher-facing words can still say "teams."
+Nothing named points, standings or STAD teams exists yet. **"Team" already means team teaching** ([docs/team/](../team-1.2b1/PRODUCT-README.md)), so code and files use **`stad`** (for example `stad_teams`) and never a bare `team`. Teacher-facing words can still say "teams."
 
 ## Files
 

@@ -119,8 +119,27 @@ func TestHomeShowsResolvedLocalLocations(t *testing.T) {
 	if !strings.Contains(page, "This PC only") || !strings.Contains(page, "Your settings are saved on this PC. To use them on another PC") {
 		t.Fatal("home summary missing local rules status")
 	}
+
 	if strings.Contains(page, `action="/rules-location"`) {
 		t.Fatal("home summary must not duplicate editable Settings controls")
+	}
+}
+
+func TestRetiredTeammateKeysNoticeAppearsOnce(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	h.seedNotice = retiredTeammateKeysNotice(h.root, func(string) ([]string, error) {
+		return []string{"Ms. Turner", "Mr. Diaz"}, nil
+	})
+	first := hubGet(h, "/").Body.String()
+	if !strings.Contains(first, "The saved Canvas keys for Ms. Turner and Mr. Diaz were deleted from this PC. Your own key is unchanged.") {
+		t.Fatal("home did not report retired keys")
+	}
+	if strings.Contains(hubGet(h, "/").Body.String(), "Team teaching was removed") {
+		t.Fatal("retirement notice appeared twice")
+	}
+	if got := retiredTeammateKeysNotice(h.root, func(string) ([]string, error) { return nil, nil }); got != "" {
+		t.Fatalf("unexpected notice when no keys were deleted: %s", got)
 	}
 }
 

@@ -53,7 +53,7 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
                                 Explicitly archive and replace one seed-managed file (HASH may be 'missing')
   setup                         Connect Canvas privately on this machine
   students                      Edit student aliases and monitored status
-  courses [--as TEAMMATE]       Discover authorized teacher courses (a teammate's with --as)
+  courses                       Discover authorized teacher courses
   modules COURSE                List a configured course's modules
   external-resources COURSE [--group ID]  Read collaboration and conference metadata
   inbox-list [--scope inbox|archived|sent] [--unread] [--course NICK]
@@ -107,7 +107,7 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   parent-report COURSE [REF ...] [--from DATE --through DATE | --period NAME] [--timezone IANA] Read assignment facts into courses/COURSE/parent-updates/ (default: current term)
   work-habits COURSE [--from DATE] [--to DATE] [REF ...] Read each student's weekly turn-in record (on time, late, missing, excused) into courses/COURSE/work-habits/; default last four weeks
   copy-assignment SOURCE QUERY TARGET [--module-id ID] [--assignment-group-id ID] [--published] Copy with destination files; unpublished by default
-  copy-module SOURCE "MODULE" COURSE [COURSE ...] Copy one module by exact title, once, into each course (each teacher's own key); never re-copies
+  copy-module SOURCE "MODULE" COURSE [COURSE ...] Copy one module by exact title into each named course
   family-contact-prepare RUN_FOLDER Resolve a free-form contact.json audience against Canvas
   parent-review RUN_FOLDER      Open the private page to review and send a grade-update or family-contact run (Outlook)
   student-report RUN_FOLDER     Save one PDF of student reports (one per page) from a parent-update run and open it

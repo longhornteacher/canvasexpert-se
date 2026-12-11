@@ -1,6 +1,6 @@
 # 07: Live checks
 
-Read [00-BRIEF.md](00-BRIEF.md) first. The **developer** drives these checks, with an agent assisting. They run after 01–06 are built and committed. Each check names its Canvas writes, and the developer approves each one in chat before it runs. Results go into the Status table in [docs/team/README.md](../../../docs/team/README.md), into `capabilities.go` / `docs/engine-capabilities.md`, and into the CHANGELOG notes. Record dates, course nicknames, counts and Canvas IDs only, never student names.
+Read [00-BRIEF.md](00-BRIEF.md) first. The **developer** drives these checks, with an agent assisting. They run after 01–06 are built and committed. Each check names its Canvas writes, and the developer approves each one in chat before it runs. Results go into the Status table in [docs/team/README.md](PRODUCT-README.md), into `capabilities.go` / `docs/engine-capabilities.md`, and into the CHANGELOG notes. Record dates, course nicknames, counts and Canvas IDs only, never student names.
 
 All checks use the **Test Student** (every course has one) and **disposable** objects:
 - Title prefix `[CSE DISPOSABLE]`, plus `(CE)` where needed.

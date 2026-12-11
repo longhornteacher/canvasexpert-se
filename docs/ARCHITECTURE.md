@@ -109,7 +109,7 @@ Windows 11, standard user, no installer/admin/runtime requirement for teachers. 
 
 PAT and Canvas origin live in per-machine Windows Credential Manager. Never expose the PAT in files, logs, output or agent context. Private student mapping stays in the active authority’s .cse/students.csv and out of ordinary agent reads; private contact JSON has the same exclusion. Stable student references target persisted work; aliases decorate filenames/metadata and remain editable. Real names are allowed in student writing and teacher notes; do not scrub writing. Expand intentional name placeholders only, and keep teacher-only notes out of student feedback.
 
-**Team courses (1.2.0-beta.1).** A teammate's Canvas key is a named Credential Manager entry, `CanvasExpert-SE/Canvas/v1/teammate/<canvas_user_id>`, on the team PC only; the team list is `context/team.md` (labels, names, emails, key expiry, no secrets), each teammate's preferences are `context/team/<label>.md`, and every write made with a teammate's key is appended to `.cse/team-log.jsonl` in UserInstall. A course with an `owner` in `courses.md` routes to the owner's key unless the operator is an active teacher in that course, in which case the operator's key is used; a transient Canvas error never switches the key. Consent (only `(CE)` assignments are scored) and hiding (grades go in with manual posting for the teammate to post) attach to **ownership**, not to whichever key was routed, so the rules hold even when the operator's key does the work.
+All courses use the teacher's own Canvas key. A legacy `owner` field is preserved but excluded from automatic course-less scoring discovery; the course can still be named explicitly. On WebUI startup, old teammate credentials listed in the active `context/team.md` are removed from this PC. Existing team files and copy records are left in place.
 
 Workspace context maps course nicknames (CS8, ELA7PAP, ELA7), grading preferences and student notes. Plain files support authoring/resumption; pulled data is disposable, while unsent work and ordinary returned IDs/outcomes are preserved. One teacher uses one machine at a time; no cross-PC locks, sync merge system, backup ledger or permanent gradebook. The one exception is a short same-PC commit guard: a compare-and-replace of one file is exclusive across local Engine processes (connected apps), and the Students page refuses a save when the student table changed after the page opened. Neither coordinates other PCs or resumes an interrupted session elsewhere.
 
@@ -124,14 +124,13 @@ Anything meant to outlive a session is stored in its durable home and can be fou
 | Course rosters | `.cse/rosters.json` |
 | Courses, student notes | `context/courses.md`, `context/students.md` |
 | Course notes, assignment expectations, reteach, grading rules, parent-update settings, school calendar | `context/…` |
-| Team list and teammate notes | `context/team.md`, `context/team/<label>.md` |
 | Teacher choices and the teacher's own root guides | `Teacher_Override.md`, root `.md`/`.txt` |
 
 | Local by design (UserInstall) | Why |
 |---|---|
 | Grading and planning session files, results and their posting receipts, review state (`<file>.review.json`) | One PC works a session at a time; sessions are not durable across PCs |
 | Family-contact and parent-update runs (`contact.json`, `drafts.json`, `outcomes.json`, `assets/` under `courses/<course>/…`) | A run is session work; it holds the record of what was sent, on the PC that sent it |
-| Team log `.cse/team-log.jsonl`, Collab copy records `courses/_team-copies` | Per-PC audit and copy state |
+| Module copy records `courses/_team-copies` | Per-PC copy state |
 | Credentials, Engine, machine integration, `playbook-old/`, `shipped/` | Per machine |
 
 The routing and first-connect behavior are covered by `internal/workspace/durable_routing_test.go`. See also the [unified architecture review](../handoffs/retired/Unified%20Architecture%20Review.md).

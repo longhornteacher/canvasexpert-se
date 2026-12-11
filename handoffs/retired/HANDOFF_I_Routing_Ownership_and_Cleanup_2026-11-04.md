@@ -9,7 +9,7 @@ Date: 2026-11-04. Slice I of the [unified architecture review](Unified%20Archite
 
 CLI help and MCP annotation drift moved to [HANDOFF E](HANDOFF_E_Contract_Consistency_2026-11-04.md) pass 1.
 
-Before starting: `git fetch`, bring `dev` up to date, read root `AGENTS.md`, `docs/ARCHITECTURE.md`, [docs/team/README.md](../../docs/team/README.md) (for I1) and the [shared execution notes](../README.md#execution-notes-for-the-active-handoffs). Facts mapped at `2818e36`.
+Before starting: `git fetch`, bring `dev` up to date, read root `AGENTS.md`, `docs/ARCHITECTURE.md`, [docs/team/README.md](team-1.2b1/PRODUCT-README.md) (for I1) and the [shared execution notes](../README.md#execution-notes-for-the-active-handoffs). Facts mapped at `2818e36`.
 
 ---
 

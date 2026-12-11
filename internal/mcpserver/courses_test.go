@@ -30,8 +30,8 @@ func TestConfiguredCoursesEmptyAndInvalidSource(t *testing.T) {
 		if saved.Courses == nil || len(saved.Courses) != 0 || saved.Source != "configured" || saved.Root != root {
 			t.Fatalf("empty courses: %+v", saved)
 		}
-		if saved.Team == nil || len(saved.Team) != 0 || !strings.Contains(result.Text, `"team":[]`) {
-			t.Fatalf("an empty team must be []: %s", result.Text)
+		if strings.Contains(result.Text, `"team":`) {
+			t.Fatalf("retired team details must not be listed: %s", result.Text)
 		}
 	}
 	if _, err := s.listCourses(context.Background(), ListCoursesInput{Source: "unknown"}); err == nil {
@@ -65,7 +65,7 @@ func TestMCPFirstLaunchAddsSeedWithoutOverwritingTeacherFiles(t *testing.T) {
 	}
 }
 
-func TestListCoursesShowsOwnerAndTeamWithoutKeys(t *testing.T) {
+func TestListCoursesPreservesLegacyOwnerWithoutTeam(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "context"), 0700); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ teammates:
 	if err := json.Unmarshal([]byte(result.Text), &saved); err != nil {
 		t.Fatal(err)
 	}
-	if len(saved.Courses) != 1 || saved.Courses[0].Owner != "turner" || len(saved.Team) != 1 || saved.Team[0].Label != "turner" || !saved.Team[0].ExpiresSoon || saved.Team[0].KeyOnThisPC {
+	if len(saved.Courses) != 1 || saved.Courses[0].Owner != "turner" || strings.Contains(result.Text, `"team":`) {
 		t.Fatalf("unexpected listing: %s", result.Text)
 	}
 	if strings.Contains(strings.ToLower(result.Text), "token") {

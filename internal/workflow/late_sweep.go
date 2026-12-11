@@ -124,10 +124,6 @@ func (s *Service) LateSweep(ctx context.Context, nickname, periodName string, no
 	if err != nil {
 		return LateSweepReport{}, err
 	}
-	outer := s
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return LateSweepReport{}, err
-	}
 	s = s.withResultsIndex()
 	report := LateSweepReport{Course: course.Nickname}
 	calendar, err := workspace.ReadSchoolCalendar(s.Root)
@@ -164,10 +160,6 @@ func (s *Service) LateSweep(ctx context.Context, nickname, periodName string, no
 	if policy != nil {
 		generalDays = policy.ExtraTimeSchoolDays
 	}
-	_, owned, err := outer.Owned(course)
-	if err != nil {
-		return report, err
-	}
 	students, err := workspace.OpenStudents(s.Root)
 	if err != nil {
 		return report, err
@@ -201,13 +193,8 @@ func (s *Service) LateSweep(ctx context.Context, nickname, periodName string, no
 	}
 	stamp := now.UTC().Format("20060102T150405")
 	sweepDir := filepath.Join("courses", course.Nickname, "late-sweeps", stamp)
-	untagged := 0
 	for _, a := range assignments {
 		if !a.Published || !dueInWindow(a, start, end) {
-			continue
-		}
-		if owned && !domain.HasConsentTag(a.Name) {
-			untagged++
 			continue
 		}
 		if a.CourseID == 0 {
@@ -332,9 +319,6 @@ func (s *Service) LateSweep(ctx context.Context, nickname, periodName string, no
 			entry.Results = filepath.ToSlash(filepath.Join(relDir, "results.md"))
 		}
 		report.Assignments = append(report.Assignments, entry)
-	}
-	if untagged > 0 {
-		report.Skipped = append(report.Skipped, fmt.Sprintf("%d assignments not tagged (CE) were skipped.", untagged))
 	}
 	if report.Proposed > 0 {
 		report.Folder = filepath.ToSlash(sweepDir)

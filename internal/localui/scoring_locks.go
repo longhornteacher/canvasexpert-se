@@ -161,7 +161,7 @@ func (h *Hub) scoringLockAssignment(config domain.CourseConfig, data *scoringLoc
 }
 
 func (h *Hub) loadScoringLockAssignment(ctx context.Context, instance string, course domain.Course, assignmentID int64) (*canvas.Client, workflow.Assignment, error) {
-	client, err := h.clientForCourse(ctx, course.ID)
+	client, err := h.canvasClient()
 	if err != nil {
 		return nil, workflow.Assignment{}, err
 	}
@@ -172,9 +172,6 @@ func (h *Hub) loadScoringLockAssignment(ctx context.Context, instance string, co
 	assignment, err := workflow.GetAssignment(ctx, client, course.ID, assignmentID)
 	if err != nil || assignment.ID != assignmentID || assignment.CourseID != course.ID {
 		return nil, assignment, fmt.Errorf("Canvas could not confirm this assignment in the selected course")
-	}
-	if course.Owner != "" && !domain.HasConsentTag(assignment.Name) {
-		return nil, assignment, fmt.Errorf("the assignment needs a (CE) tag before its scoring locks can be managed here")
 	}
 	if assignment.Anonymous || assignment.Moderated {
 		return nil, assignment, fmt.Errorf("scoring locks cannot be added here for anonymous or moderated grading")

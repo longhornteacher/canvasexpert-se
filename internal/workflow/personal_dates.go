@@ -110,10 +110,6 @@ func (s *Service) PersonalDates(ctx context.Context, nickname string, assignment
 	if err != nil {
 		return PersonalDatesReport{}, err
 	}
-	outer := s
-	if s, err = s.ForCourse(ctx, course); err != nil {
-		return PersonalDatesReport{}, err
-	}
 	report := PersonalDatesReport{Course: course.Nickname, Preview: preview}
 	cal, err := workspace.ReadSchoolCalendar(s.Root)
 	if err == nil {
@@ -128,10 +124,6 @@ func (s *Service) PersonalDates(ctx context.Context, nickname string, assignment
 	}
 	if policy == nil {
 		policy = &domain.LateWorkPolicy{}
-	}
-	_, owned, err := outer.Owned(course)
-	if err != nil {
-		return report, err
 	}
 	students, err := workspace.OpenStudents(s.Root)
 	if err != nil {
@@ -194,7 +186,6 @@ func (s *Service) PersonalDates(ctx context.Context, nickname string, assignment
 	} else if assignmentID > 0 {
 		return report, e
 	}
-	untagged := 0
 	for _, a := range assignments {
 		if isRetake(a) {
 			continue
@@ -202,10 +193,6 @@ func (s *Service) PersonalDates(ctx context.Context, nickname string, assignment
 		aPolicy := *policy
 		if retaken[a.ID] || correctionsLeftOut(a.Description) {
 			aPolicy.CorrectionSchoolDays = nil
-		}
-		if owned && !domain.HasConsentTag(a.Name) {
-			untagged++
-			continue
 		}
 		if a.GroupCategoryID != nil && *a.GroupCategoryID > 0 {
 			report.Skipped = append(report.Skipped, fmt.Sprintf("%s: group assignments get no personal dates", a.Name))
@@ -218,9 +205,6 @@ func (s *Service) PersonalDates(ctx context.Context, nickname string, assignment
 		if len(entry.Rows) > 0 {
 			report.Assignments = append(report.Assignments, entry)
 		}
-	}
-	if untagged > 0 {
-		report.Skipped = append(report.Skipped, fmt.Sprintf("%d assignments not tagged (CE) were skipped.", untagged))
 	}
 	return report, nil
 }

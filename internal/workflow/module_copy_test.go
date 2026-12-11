@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"canvasexpertse/internal/domain"
-	"canvasexpertse/internal/workspace"
 )
 
 // copyFake is a small Canvas for module copies: Collab is course 1 (yours),
@@ -30,6 +29,7 @@ type copyFake struct {
 	failedState map[int64]bool
 	puts        map[int64]string
 	posts       map[int64]string
+	postCount   map[int64]int
 	selected    map[int64]bool
 	onPost      func(dest int64)
 	destItems   string            // items of the copied module in every destination
@@ -48,6 +48,7 @@ func newCopyFake() *copyFake {
 		failedState: map[int64]bool{},
 		puts:        map[int64]string{},
 		posts:       map[int64]string{},
+		postCount:   map[int64]int{},
 		selected:    map[int64]bool{},
 		reads:       map[string]string{},
 	}
@@ -96,6 +97,8 @@ func (f *copyFake) handle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == "POST" && m[2] == "":
 		f.posts[dest] = body.String()
+		f.postCount[dest]++
+		delete(f.selected, dest)
 		if f.onPost != nil {
 			f.onPost(dest)
 		}
@@ -126,18 +129,39 @@ func (f *copyFake) handle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func copyKit(t *testing.T, f *copyFake, turnerKey bool) *teamKit {
+type copyRequest struct{ path string }
+
+type copyTestKit struct {
+	*Service
+	mu       sync.Mutex
+	requests []copyRequest
+}
+
+func (k *copyTestKit) seen() []copyRequest {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return append([]copyRequest(nil), k.requests...)
+}
+
+func copyKit(t *testing.T, f *copyFake, _ bool) *copyTestKit {
 	t.Helper()
-	k := newTeamKit(t, f.handle, []domain.Course{
+	k := &copyTestKit{}
+	k.Service, _ = workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		k.mu.Lock()
+		k.requests = append(k.requests, copyRequest{path: r.URL.Path})
+		k.mu.Unlock()
+		f.handle(w, r)
+	})
+	k.Config.Courses = []domain.Course{
 		{Nickname: "Collab", ID: 1, Current: true},
 		{Nickname: "Turner P2", ID: 2, Current: true, Owner: "turner"},
 		{Nickname: "MINE P1", ID: 3, Current: true},
-	}, 2, turnerKey)
+	}
 	k.copyTiming = copyTiming{every: func(time.Duration) time.Duration { return time.Millisecond }, selectDeadline: 60 * time.Millisecond, doneDeadline: 60 * time.Millisecond}
 	return k
 }
 
-func readCopyRecord(t *testing.T, k *teamKit) CopyRecord {
+func readCopyRecord(t *testing.T, k *copyTestKit) CopyRecord {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(k.Root, "courses", "_team-copies", "course-1-module-10.json"))
 	if err != nil {
@@ -170,6 +194,7 @@ func statusOf(out []CopyOutcome, nickname string) string {
 
 func TestCopyModuleHappyPath(t *testing.T) {
 	f := newCopyFake()
+	f.items = `[{"title":"Reading"},{"title":"Essay (CE)"}]`
 	k := copyKit(t, f, true)
 	out, err := k.CopyModule(context.Background(), "Collab", "Unit 3: Argument", []string{"Turner P2", "MINE P1", "mine p1"})
 	if err != nil {
@@ -178,7 +203,7 @@ func TestCopyModuleHappyPath(t *testing.T) {
 	if len(out) != 2 || statusOf(out, "Turner P2") != "succeeded" || statusOf(out, "MINE P1") != "succeeded" {
 		t.Fatalf("outcomes: %+v", out)
 	}
-	if out[0].Teacher != "Ms. Turner" || out[1].Teacher != "You" || out[0].Issues != 1 {
+	if out[0].Issues != 1 {
 		t.Fatalf("outcomes: %+v", out)
 	}
 	wantPost := `{"migration_type":"course_copy_importer","selective_import":true,"settings":{"source_course_id":"1"}}`
@@ -191,47 +216,19 @@ func TestCopyModuleHappyPath(t *testing.T) {
 			t.Errorf("PUT to %d: %s", dest, f.puts[dest])
 		}
 	}
-	for _, r := range k.seen() {
-		isOwned := strings.Contains(r.path, "/courses/2/")
-		if isOwned && r.token != turnerToken {
-			t.Errorf("owned course request used the wrong key: %+v", r)
-		}
-		if strings.Contains(r.path, "/courses/3/") && r.token != opToken {
-			t.Errorf("your course request used the wrong key: %+v", r)
-		}
-	}
 	rec := readCopyRecord(t, k)
 	if rec.Source.ModuleID != 10 || rec.Source.CourseID != 1 {
 		t.Fatalf("source: %+v", rec.Source)
 	}
 	turner := entryFor(rec, 2)
-	if turner == nil || turner.Status != "succeeded" || turner.MigrationID != 902 || turner.DestModuleID != 7788 || turner.Teammate != "turner" || turner.FinishedAt == "" {
+	if turner == nil || turner.Status != "succeeded" || turner.MigrationID != 902 || turner.DestModuleID != 7788 || turner.FinishedAt == "" {
 		t.Fatalf("turner entry: %+v", turner)
 	}
 	if len(turner.Issues) != 1 || len([]rune(turner.Issues[0])) != 200 {
 		t.Fatalf("issues: %v", turner.Issues)
 	}
-	if mine := entryFor(rec, 3); mine == nil || mine.Teammate != "" {
+	if mine := entryFor(rec, 3); mine == nil {
 		t.Fatalf("mine entry: %+v", mine)
-	}
-	log, _ := workspace.ReadTeamLog(k.Root, "turner", 0)
-	var posts, puts int
-	for _, e := range log {
-		if e.CourseID != 2 {
-			t.Errorf("log entry for another course: %+v", e)
-		}
-		if e.Method == "POST" {
-			posts++
-		}
-		if e.Method == "PUT" {
-			puts++
-		}
-	}
-	if posts != 1 || puts != 1 {
-		t.Fatalf("teammate log: %+v", log)
-	}
-	if all, _ := workspace.ReadTeamLog(k.Root, "", 0); len(all) != len(log) {
-		t.Fatalf("your own writes must not be logged: %+v", all)
 	}
 }
 
@@ -246,7 +243,6 @@ func TestCopyModulePreflightStopsBeforeAnyDestinationRequest(t *testing.T) {
 			f.modules = `[{"id":10,"name":"Unit 3: Argument"},{"id":12,"name":"Unit 3: Argument"}]`
 		}, []string{"MINE P1"}, `Collab has 2 modules titled "Unit 3: Argument"; rename one first.`},
 		"empty module":   {func(f *copyFake) { f.items = `[]` }, []string{"MINE P1"}, `"Unit 3: Argument" in Collab has no items yet.`},
-		"consent tag":    {func(f *copyFake) { f.items = `[{"title":"Reading"},{"title":"Essay 3 (CE)"}]` }, []string{"MINE P1", "Turner P2"}, `Remove (CE) from "Essay 3 (CE)" in Collab first. Each teacher adds (CE) in their own course.`},
 		"source as dest": {func(*copyFake) {}, []string{"MINE P1", "Collab"}, "is the source"},
 		"no destination": {func(*copyFake) {}, []string{"Collab"}, "is the source"},
 	}
@@ -271,7 +267,7 @@ func TestCopyModulePreflightStopsBeforeAnyDestinationRequest(t *testing.T) {
 	}
 }
 
-func TestCopyModuleCopiesOnceForEveryPriorStatusAndSurvivesRename(t *testing.T) {
+func TestCopyModulePriorStatus(t *testing.T) {
 	for _, prior := range []string{"succeeded", "failed", "uncertain", "pending"} {
 		t.Run(prior, func(t *testing.T) {
 			f := newCopyFake()
@@ -289,21 +285,28 @@ func TestCopyModuleCopiesOnceForEveryPriorStatusAndSurvivesRename(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := `"Unit 3: Argument" was already sent to Turner P2 on 2026-10-22 (` + prior + `). CE-SE copies a module only once. Finish it in Canvas with Import Course Content, or edit that course's copy.`
-			if statusOf(out, "Turner P2") != "refused" || out[0].Message != want {
-				t.Fatalf("outcome: %+v", out[0])
-			}
 			if statusOf(out, "MINE P1") != "succeeded" {
 				t.Fatalf("a new destination still proceeds: %+v", out)
 			}
-			if _, posted := f.posts[2]; posted {
-				t.Fatal("refused destination was posted to")
+			switch prior {
+			case "uncertain", "pending":
+				if out[0].Status != "refused" || !strings.Contains(out[0].Message, "reconcile") || f.postCount[2] != 0 {
+					t.Fatalf("uncertain copy must be held: %+v", out[0])
+				}
+			case "succeeded":
+				if out[0].Status != "succeeded" || !strings.Contains(out[0].Message, "copied before on 2026-10-22; this made another copy") || f.postCount[2] != 1 {
+					t.Fatalf("repeat copy: %+v", out[0])
+				}
+			case "failed":
+				if out[0].Status != "succeeded" || f.postCount[2] != 1 {
+					t.Fatalf("copy after failure: %+v", out[0])
+				}
 			}
 		})
 	}
 }
 
-func TestCopyModuleRefusedAfterNicknameRename(t *testing.T) {
+func TestCopyModuleRepeatAfterNicknameRename(t *testing.T) {
 	f := newCopyFake()
 	k := copyKit(t, f, true)
 	if _, err := k.CopyModule(context.Background(), "Collab", "Unit 3: Argument", []string{"MINE P1"}); err != nil {
@@ -315,7 +318,7 @@ func TestCopyModuleRefusedAfterNicknameRename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if statusOf(out, "Period 1") != "refused" {
+	if statusOf(out, "Period 1") != "succeeded" || !strings.Contains(out[0].Message, "copied before") || f.postCount[3] != 2 {
 		t.Fatalf("outcome: %+v", out)
 	}
 }
@@ -379,24 +382,6 @@ func TestCopyModuleWritesPendingBeforeThePostAndNeverRetries(t *testing.T) {
 	}
 	if !sawPending || posts != 1 || out[0].Status != "uncertain" {
 		t.Fatalf("pending first: %v, posts: %d, outcome: %+v", sawPending, posts, out[0])
-	}
-}
-
-func TestCopyModuleMissingTeammateKeyGetsNoRecordEntry(t *testing.T) {
-	f := newCopyFake()
-	k := copyKit(t, f, false)
-	out, err := k.CopyModule(context.Background(), "Collab", "Unit 3: Argument", []string{"Turner P2", "MINE P1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out[0].Status != "failed" || out[0].Message != "Ms. Turner's Canvas key isn't on this PC. Add it on the Team page, or run this on the team PC." {
-		t.Fatalf("outcome: %+v", out[0])
-	}
-	if statusOf(out, "MINE P1") != "succeeded" {
-		t.Fatalf("outcomes: %+v", out)
-	}
-	if entryFor(readCopyRecord(t, k), 2) != nil {
-		t.Fatal("a destination that never started must have no record entry")
 	}
 }
 
@@ -519,14 +504,8 @@ func TestCopyModuleNoCheckWhenDestinationModuleNotUnique(t *testing.T) {
 	// Two same-titled modules in the destination: no unique module, no check.
 	f2 := newCopyFake()
 	f2.destItems = checkItems
-	k2 := newTeamKit(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v1/courses/3/modules" {
-			_, _ = w.Write([]byte(`[{"id":7788,"name":"Unit 3: Argument"},{"id":7789,"name":"Unit 3: Argument"}]`))
-			return
-		}
-		f2.handle(w, r)
-	}, []domain.Course{{Nickname: "Collab", ID: 1, Current: true}, {Nickname: "Turner P2", ID: 2, Current: true, Owner: "turner"}, {Nickname: "MINE P1", ID: 3, Current: true}}, 2, true)
-	k2.copyTiming = copyTiming{every: func(time.Duration) time.Duration { return time.Millisecond }, selectDeadline: 60 * time.Millisecond, doneDeadline: 60 * time.Millisecond}
+	f2.reads["/api/v1/courses/3/modules"] = `[{"id":7788,"name":"Unit 3: Argument"},{"id":7789,"name":"Unit 3: Argument"}]`
+	k2 := copyKit(t, f2, false)
 	out, err := k2.CopyModule(context.Background(), "Collab", "Unit 3: Argument", []string{"MINE P1"})
 	if err != nil {
 		t.Fatal(err)

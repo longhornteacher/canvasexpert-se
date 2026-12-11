@@ -97,17 +97,12 @@ func (s *Service) WorkHabits(ctx context.Context, nickname string, from, to time
 }
 
 // workHabitsPacket does the Canvas reads and classification without saving a
-// file, so other tallies (STAD standings) can reuse the same facts.
+// file.
 func (s *Service) workHabitsPacket(ctx context.Context, nickname string, from, to time.Time, refs []string, now time.Time) (WorkHabitsPacket, error) {
 	course, e := s.Course(nickname)
 	if e != nil {
 		return WorkHabitsPacket{}, e
 	}
-	scoped, e := s.ForCourse(ctx, course)
-	if e != nil {
-		return WorkHabitsPacket{}, e
-	}
-	s = scoped
 	zone := course.Timezone
 	if zone == "" {
 		zone = "America/Chicago"

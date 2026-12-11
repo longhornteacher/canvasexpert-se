@@ -18,7 +18,6 @@ import (
 
 	embedded "canvasexpertse"
 	"canvasexpertse/internal/domain"
-	"canvasexpertse/internal/platform"
 	"canvasexpertse/internal/workflow"
 	"canvasexpertse/internal/workspace"
 
@@ -355,7 +354,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 	}
 	s := &Server{root: root, ctx: ctx, reviews: map[string]*reviewTask{}}
 	server := mcp.NewServer(&mcp.Implementation{Name: "canvasexpert-se", Version: AdapterVersion()}, &mcp.ServerOptions{Instructions: "Before any teacher task, read AGENTS.md using read_workspace_file, then read the relevant playbook. Commands and grading/planning session files remain in UserInstall. Reusable teacher setup, including course configuration, student settings/notes, instructions, playbooks, guides and preferences, uses UserInstall by default or the explicitly configured UserSync authority. Private roster and contact files also use that authority but are never model context; UserSync is a provider-synchronized local directory, and reads always use its current contents. Check engine_info operation rules-location if the active authority is unclear. Read list_courses with its default configured source for saved nicknames and current selections; request source canvas only for connection testing or additional course discovery. Treat the structured courses list as setup status and ignore obsolete starter text in a preserved document body. Use engine_reference for Engine commands and file contracts. Keep .cse files and private teacher-only browser pages out of model context. Students appear as a stable student_ref and a saved alias (a Pokemon name) while the teacher has student names hidden; refer to students by alias and ask the teacher for the alias rather than searching Canvas for a real name. Preserve honest computed grades, unsent work, and the teacher's requested scope. Before posting scores, creating assignments or quizzes, or editing assignments, report the work in the conversation and wait for the teacher's go-ahead there, unless the request already included the write."})
-	addReadTool(server, "list_courses", "Read saved course nicknames, IDs, current selections and timezone locally (default source configured); source canvas discovers the authorized Canvas catalog using the saved connection. A course with an owner belongs to that teammate; the team list says whether their Canvas key is on this PC.", func(ctx context.Context, _ *mcp.CallToolRequest, in ListCoursesInput) (TextOutput, error) {
+	addReadTool(server, "list_courses", "Read saved course nicknames, IDs, current selections and timezone locally (default source configured); source canvas discovers the authorized Canvas catalog using the saved connection.", func(ctx context.Context, _ *mcp.CallToolRequest, in ListCoursesInput) (TextOutput, error) {
 		return s.listCourses(ctx, in)
 	})
 	addReadTool(server, "engine_reference", "Read CE-SE command help, document formats, Canvas field limits, or synthetic examples. Use formats-assignment, formats-page, formats-module, formats-quiz, formats-inbox or formats-results for a smaller focused contract, and examples/NAME for one example.", func(ctx context.Context, _ *mcp.CallToolRequest, in HelpInput) (TextOutput, error) {
@@ -406,7 +405,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "retake", "Tutorial retakes for Major assignments. Action assign, run after the Major's grades are posted: finds the protected retake quiz paired with the original (its hidden marker names the original), re-checks it is visible only to overrides, needs an access code and does not count, then gives every student whose entered grade (before any late deduction) is below the cap percent in context/grading.md `retakes` their own override with a deadline of retakes.school_days school days from the day their grade was posted (extra time is taken from that window), applies saved quiz accommodations, comments on the original, and publishes the retake. Students with no graded attempt or an unposted grade are listed and skipped; a rerun does only what is unfinished. Action apply, after retakes are scored: each student's original becomes max(original entered grade, original points x min(retake percent, cap) / 100), never lower; a student with a written retake you judged genuine (genuine) gets the course floor inside the retake percent. One comment per student says what the retake earned and what was entered, and the late deduction on the original still applies. The first apply run saves the reviewed values in the course drafts folder and writes nothing; the second writes exactly those, holding any student whose retake or original changed since. A New Quiz original is held with the number to enter in SpeedGrader. Team-taught courses and shared group grades are held. Use preview first, then write after the teacher's go-ahead. The teacher hands out the access code.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in RetakeInput) (TextOutput, error) {
+	addActionTool(server, "retake", "Tutorial retakes for Major assignments. Action assign, run after the Major's grades are posted: finds the protected retake quiz paired with the original (its hidden marker names the original), re-checks it is visible only to overrides, needs an access code and does not count, then gives every student whose entered grade (before any late deduction) is below the cap percent in context/grading.md `retakes` their own override with a deadline of retakes.school_days school days from the day their grade was posted (extra time is taken from that window), applies saved quiz accommodations, comments on the original, and publishes the retake. Students with no graded attempt or an unposted grade are listed and skipped; a rerun does only what is unfinished. Action apply, after retakes are scored: each student's original becomes max(original entered grade, original points x min(retake percent, cap) / 100), never lower; a student with a written retake you judged genuine (genuine) gets the course floor inside the retake percent. One comment per student says what the retake earned and what was entered, and the late deduction on the original still applies. The first apply run saves the reviewed values in the course drafts folder and writes nothing; the second writes exactly those, holding any student whose retake or original changed since. A New Quiz original is held with the number to enter in SpeedGrader. Shared group grades are held. Use preview first, then write after the teacher's go-ahead. The teacher hands out the access code.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in RetakeInput) (TextOutput, error) {
 		args := []string{"retake", in.Action, in.Course, strconv.FormatInt(in.OriginalID, 10)}
 		if in.Preview {
 			args = append(args, "--preview")
@@ -417,7 +416,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "carry_grades", "Carry scores from several assignments into one gradebook column (a bridge), for example five per-book quizzes into one \"Book Club Quiz 1\" column. Each active student's value is the score entered on the one source they have a score on, before any late deduction, scaled to the target's points when they differ. Held, with the reason and nothing entered: no source score, excused, an attempt not fully graded, different scores on more than one source, a target not assigned to the student, and a target grade already higher than the source (a grade is never lowered). The first run saves the reviewed values in the course drafts folder and writes nothing; the second writes exactly those, holds any student whose source score or target grade changed since, and reads the grades back. A rerun writes nothing new. It never enters a zero for missing work and does not change posting: grades stay hidden under a manual posting policy. The target must be an ordinary points assignment (on_paper or none), not a quiz; team-taught courses are refused. The sources still count toward the course grade until they are moved to a no-weight assignment group with an assignment update. Use preview first, then write after the teacher's go-ahead.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CarryGradesInput) (TextOutput, error) {
+	addActionTool(server, "carry_grades", "Carry scores from several assignments into one gradebook column (a bridge), for example five per-book quizzes into one \"Book Club Quiz 1\" column. Each active student's value is the score entered on the one source they have a score on, before any late deduction, scaled to the target's points when they differ. Held, with the reason and nothing entered: no source score, excused, an attempt not fully graded, different scores on more than one source, a target not assigned to the student, and a target grade already higher than the source (a grade is never lowered). The first run saves the reviewed values in the course drafts folder and writes nothing; the second writes exactly those, holds any student whose source score or target grade changed since, and reads the grades back. A rerun writes nothing new. It never enters a zero for missing work and does not change posting: grades stay hidden under a manual posting policy. The target must be an ordinary points assignment (on_paper or none), not a quiz. The sources still count toward the course grade until they are moved to a no-weight assignment group with an assignment update. Use preview first, then write after the teacher's go-ahead.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CarryGradesInput) (TextOutput, error) {
 		args := []string{"carry-grades", in.Course, strconv.FormatInt(in.TargetID, 10)}
 		for _, id := range in.SourceIDs {
 			args = append(args, strconv.FormatInt(id, 10))
@@ -427,7 +426,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "clear_work", "Remove the entered grades and/or the teacher's own comments from one assignment's submissions, so the gradebook and comments are empty again. Students' own comments, submitted work and files are never touched. Held, with the reason and nothing removed: an excused student, a student locked by a teacher-final scoring lock, an anonymous, moderated or group-graded assignment, a team-taught course, and a closed grading period. Preview first to see each student's grade and number of comments to delete; then write after the teacher's go-ahead. After writing it reads the submissions back and holds any student whose grade or comment is still present. A quiz's item points and fudge points are not changed, so check quizzes in SpeedGrader.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
+	addActionTool(server, "clear_work", "Remove the entered grades and/or the teacher's own comments from one assignment's submissions, so the gradebook and comments are empty again. Students' own comments, submitted work and files are never touched. Held, with the reason and nothing removed: an excused student, a student locked by a teacher-final scoring lock, an anonymous, moderated or group-graded assignment, and a closed grading period. Preview first to see each student's grade and number of comments to delete; then write after the teacher's go-ahead. After writing it reads the submissions back and holds any student whose grade or comment is still present. A quiz's item points and fudge points are not changed, so check quizzes in SpeedGrader.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
 		args := []string{"clear-work", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		if in.Grades {
 			args = append(args, "--grades")
@@ -440,7 +439,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "set_fudge_points", "Set, change or remove the fudge points on named students' New Quiz results, as the teacher would in SpeedGrader. Each value is the exact amount the result should hold (not an amount to add), in the quiz's own points; 0 removes them. Every item score and item comment stays as Canvas has it. Preview first to show each student's current and new fudge points and quiz total; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, no quiz attempt, an excused student, a teacher-final scoring lock, or a result that could not be read. Not for anonymous, moderated, closed-period or team-taught assignments. The honest-effort floor sets its own fudge points through post_results; use this only for an adjustment the teacher asked for.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in FudgePointsInput) (TextOutput, error) {
+	addActionTool(server, "set_fudge_points", "Set, change or remove the fudge points on named students' New Quiz results, as the teacher would in SpeedGrader. Each value is the exact amount the result should hold (not an amount to add), in the quiz's own points; 0 removes them. Every item score and item comment stays as Canvas has it. Preview first to show each student's current and new fudge points and quiz total; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, no quiz attempt, an excused student, a teacher-final scoring lock, or a result that could not be read. Not for anonymous, moderated, or closed-period assignments. The honest-effort floor sets its own fudge points through post_results; use this only for an adjustment the teacher asked for.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in FudgePointsInput) (TextOutput, error) {
 		args := []string{"fudge-points", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		for _, st := range in.Students {
 			args = append(args, st.Student+"="+st.Points)
@@ -450,7 +449,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "set_grade", "Enter a teacher-directed grade on named students' submissions to an ordinary assignment or graded discussion, as the teacher would type it in the gradebook: for a replacement or adjusted score the teacher asked for, not for scoring work (post_results does that). Each value is the exact grade in the assignment's points, before late deduction; Canvas applies its own late policy to it. Only the grade changes: the rubric assessment, comments and submitted work stay as they are. Preview first to show each student's current grade, late deduction and new grade; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, a negative grade, no submission (not assigned), an excused student, or a teacher-final scoring lock. Refused: New Quizzes (use set_fudge_points), anonymous, moderated, shared group-grade, closed-period, checkpointed-discussion, pass/fail and team-taught assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetGradeInput) (TextOutput, error) {
+	addActionTool(server, "set_grade", "Enter a teacher-directed grade on named students' submissions to an ordinary assignment or graded discussion, as the teacher would type it in the gradebook: for a replacement or adjusted score the teacher asked for, not for scoring work (post_results does that). Each value is the exact grade in the assignment's points, before late deduction; Canvas applies its own late policy to it. Only the grade changes: the rubric assessment, comments and submitted work stay as they are. Preview first to show each student's current grade, late deduction and new grade; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, a negative grade, no submission (not assigned), an excused student, or a teacher-final scoring lock. Refused: New Quizzes (use set_fudge_points), anonymous, moderated, shared group-grade, closed-period, checkpointed-discussion, and pass/fail assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetGradeInput) (TextOutput, error) {
 		args := []string{"set-grade", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		for _, st := range in.Students {
 			args = append(args, st.Student+"="+st.Points)
@@ -470,7 +469,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "set_item_score", "Set one New Quiz item's points and comment on named students' results, as the teacher would in SpeedGrader: the manual fallback when post_results holds a student's item scores. Each value is the exact points the item should hold (it does not change the item's maximum for the quiz; set_quiz_points does that). Several items for one student are saved together; every other item and the fudge points stay as Canvas has them. Preview first, write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown student, an item not in the student's result (a blank answer has no row and already counts 0), no quiz attempt, an excused student, a teacher-final scoring lock, or an unreadable result. Not for anonymous, moderated, closed-period or team-taught assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ItemScoreInput) (TextOutput, error) {
+	addActionTool(server, "set_item_score", "Set one New Quiz item's points and comment on named students' results, as the teacher would in SpeedGrader: the manual fallback when post_results holds a student's item scores. Each value is the exact points the item should hold (it does not change the item's maximum for the quiz; set_quiz_points does that). Several items for one student are saved together; every other item and the fudge points stay as Canvas has them. Preview first, write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown student, an item not in the student's result (a blank answer has no row and already counts 0), no quiz attempt, an excused student, a teacher-final scoring lock, or an unreadable result. Not for anonymous, moderated, or closed-period assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ItemScoreInput) (TextOutput, error) {
 		args := []string{"item-score", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		for _, sc := range in.Scores {
 			args = append(args, sc.Student+":"+sc.ItemID+"="+sc.Points)
@@ -505,7 +504,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, append(args, in.Students...)...)
 	})
-	addActionTool(server, "copy_module", "Copies one Collab module, by exact title, once into each listed course, using each course's teacher key. Never re-copies. State the module and the course list to the teacher before calling.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyModuleInput) (TextOutput, error) {
+	addActionTool(server, "copy_module", "Copies one module, by exact title, into each listed course using the teacher's key. A confirmed repeat proceeds with a note; an uncertain prior copy is held for reconciliation. State the module and the course list to the teacher before calling.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyModuleInput) (TextOutput, error) {
 		return s.longCommand(ctx, append([]string{"copy-module", in.SourceCourse, in.Module}, in.Courses...)...)
 	})
 	addActionTool(server, "copy_assignment", "Copy a plain assignment between configured courses, copying embedded Canvas files and preserving directions, points, dates and any rubric. Defaults unpublished. Optional module and assignment group IDs belong to the destination. Reuse the saved receipt to resume without duplicate assignments; no submissions, grades or overrides are copied.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyAssignmentInput) (TextOutput, error) {
@@ -867,43 +866,9 @@ type configuredCourses struct {
 	Mode        string          `json:"mode"`
 	Instance    string          `json:"instance"`
 	Courses     []domain.Course `json:"courses"`
-	Team        []teamStatus    `json:"team"`
 	// FoundSync lists shared folders this PC could use but doesn't yet.
 	FoundSync []string `json:"found_sync,omitempty"`
 	SyncNote  string   `json:"sync_note,omitempty"`
-}
-
-// teamStatus tells the agent who the teammates are and whether their keys are
-// saved here. It never carries a key.
-type teamStatus struct {
-	Label       string `json:"label"`
-	Name        string `json:"name"`
-	Email       string `json:"email,omitempty"`
-	KeyOnThisPC bool   `json:"key_on_this_pc"`
-	KeyExpires  string `json:"key_expires"`
-	ExpiresSoon bool   `json:"expires_soon"`
-}
-
-func (s *Server) teamStatuses() ([]teamStatus, error) {
-	out := []teamStatus{}
-	path, err := s.readablePath("context/team.md")
-	if err != nil {
-		return nil, err
-	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return out, nil
-	}
-	var team workspace.TeamConfig
-	if _, err := workspace.ReadDocument(path, &team); err != nil {
-		return nil, err
-	}
-	now := time.Now()
-	for _, t := range team.Teammates {
-		credential, keyErr := platform.LoadTeammateCredential(t.CanvasUserID)
-		credential.Token = ""
-		out = append(out, teamStatus{Label: t.Label, Name: t.Name, Email: t.Email, KeyOnThisPC: keyErr == nil, KeyExpires: t.KeyExpires, ExpiresSoon: t.ExpiryState(now) != workspace.KeyOK})
-	}
-	return out, nil
 }
 
 func (s *Server) listCourses(ctx context.Context, in ListCoursesInput) (TextOutput, error) {
@@ -922,13 +887,9 @@ func (s *Server) listCourses(ctx context.Context, in ListCoursesInput) (TextOutp
 		if config.Courses == nil {
 			config.Courses = []domain.Course{}
 		}
-		team, err := s.teamStatuses()
-		if err != nil {
-			return TextOutput{}, err
-		}
 		location, _ := workspace.GetRulesLocation(s.root)
 		found := workspace.DiscoverUserSync(s.root)
-		b, err := json.Marshal(configuredCourses{Source: "configured", Root: s.root, InstallRoot: location.InstallRoot, RulesRoot: location.RulesRoot, Mode: location.Mode, Instance: config.Instance, Courses: config.Courses, Team: team, FoundSync: found, SyncNote: workspace.UnconnectedSyncNote(found)})
+		b, err := json.Marshal(configuredCourses{Source: "configured", Root: s.root, InstallRoot: location.InstallRoot, RulesRoot: location.RulesRoot, Mode: location.Mode, Instance: config.Instance, Courses: config.Courses, FoundSync: found, SyncNote: workspace.UnconnectedSyncNote(found)})
 		return TextOutput{Text: string(b)}, err
 	default:
 		return TextOutput{}, errors.New("source must be configured or canvas")

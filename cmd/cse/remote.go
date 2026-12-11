@@ -24,7 +24,7 @@ import (
 )
 
 func runRemote(ctx context.Context, root, cmd string, args []string, out, progress io.Writer) int {
-	arities := map[string][2]int{"courses": {0, 2}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "pull-group-set": {2, 2}, "pull-group-memberships": {2, 2}, "push": {1, 1}, "pull-page": {2, 4}, "pull-quiz": {2, 2}, "rubrics": {1, 2}, "pull-rubric": {2, 2}, "page-history": {2, 6}, "pull-discussion": {2, 4}, "upload-file": {3, 12}, "pull-item": {2, 2}, "pull-assignment-dates": {2, 2}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "fudge-points": {3, 200}, "set-grade": {3, 200}, "set-late": {3, 200}, "item-score": {3, 200}, "parent-report": {1, 200}, "work-habits": {1, 200}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "assign-modules": {1, 24}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "pull-group-set": {2, 2}, "pull-group-memberships": {2, 2}, "push": {1, 1}, "pull-page": {2, 4}, "pull-quiz": {2, 2}, "rubrics": {1, 2}, "pull-rubric": {2, 2}, "page-history": {2, 6}, "pull-discussion": {2, 4}, "upload-file": {3, 12}, "pull-item": {2, 2}, "pull-assignment-dates": {2, 2}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "fudge-points": {3, 200}, "set-grade": {3, 200}, "set-late": {3, 200}, "item-score": {3, 200}, "parent-report": {1, 200}, "work-habits": {1, 200}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "assign-modules": {1, 24}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -131,13 +131,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 	if _, e := workspace.ReadTeacherDocument(root, "context/courses.md", &config); e != nil {
 		return fail(inputError(e), progress)
 	}
-	team, e := workspace.ReadTeam(root)
-	if e == nil {
-		e = workspace.CheckOwners(config, team)
-	}
-	if e != nil {
-		return fail(inputError(e), progress)
-	}
 	if cmd == "prepare-late-timing" {
 		prepared, e := (&workflow.Service{Root: root, Config: config}).PrepareLateTiming(args[0])
 		if e != nil {
@@ -164,10 +157,10 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		return fail(inputError(errors.New(workspace.OriginMismatchMessage(config.Instance, c.Origin()))), progress)
 	}
 	status := statusWriter(progress)
-	service := &workflow.Service{Root: root, Client: c, Config: config, Team: team, Keys: workflow.PlatformKeys(), InstallRoot: root, Status: status}
+	service := &workflow.Service{Root: root, Client: c, Config: config, Status: status}
 	start := time.Now()
 	defer func() {
-		fmt.Fprintf(status, "%s: %s, %d HTTP requests\n", cmd, time.Since(start).Round(time.Millisecond), c.Requests()+service.RoutedRequests())
+		fmt.Fprintf(status, "%s: %s, %d HTTP requests\n", cmd, time.Since(start).Round(time.Millisecond), c.Requests())
 	}()
 	fmt.Fprintf(status, "%s…\n", cmd)
 	table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
@@ -588,21 +581,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		}
 		return fail(apiGet(ctx, c, args[0], out, hide), progress)
 	case "courses":
-		client := c
-		if len(args) > 0 {
-			if len(args) != 2 || args[0] != "--as" {
-				return fail(inputError(fmt.Errorf("usage: cse courses [--as TEAMMATE]")), progress)
-			}
-			mate, ok := team.Find(args[1])
-			if !ok {
-				return fail(inputError(fmt.Errorf("%q isn't on the Team page", args[1])), progress)
-			}
-			var e error
-			if client, e = service.TeammateClient(mate); e != nil {
-				return fail(inputError(e), progress)
-			}
-		}
-		list, e := workflow.Courses(ctx, client)
+		list, e := workflow.Courses(ctx, c)
 		if e != nil {
 			return fail(e, progress)
 		}
@@ -616,11 +595,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if e != nil {
 			return fail(inputError(e), progress)
 		}
-		scoped, e := service.ForCourse(ctx, course)
-		if e != nil {
-			return fail(workflowError(e), progress)
-		}
-		list, e := workflow.Modules(ctx, scoped.Client, course.ID)
+		list, e := workflow.Modules(ctx, service.Client, course.ID)
 		if e != nil {
 			return fail(e, progress)
 		}
@@ -861,10 +836,10 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
-		fmt.Fprintln(table, "Course\tTeacher\tStatus\tIssues\tMessage")
+		fmt.Fprintln(table, "Course\tStatus\tIssues\tMessage")
 		code := 0
 		for _, o := range outcomes {
-			fmt.Fprintf(table, "%s\t%s\t%s\t%d\t%s\n", compact(o.Course), compact(o.Teacher), o.Status, o.Issues, compact(o.Message))
+			fmt.Fprintf(table, "%s\t%s\t%d\t%s\n", compact(o.Course), o.Status, o.Issues, compact(o.Message))
 			if o.Status != "succeeded" {
 				code = 3
 			}
@@ -1403,9 +1378,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 				}
 			}
 			_ = table.Flush()
-			if line := report.OwnerSummary(); line != "" {
-				fmt.Fprintln(out, line)
-			}
 			fmt.Fprintln(out, "Results:", report.Path)
 			if report.StoppedBefore > 0 {
 				fmt.Fprintf(out, "Stopped: "+workflow.StoppedMessage+"\n", report.StoppedBefore)
@@ -1433,9 +1405,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			}
 		}
 		_ = table.Flush()
-		if line := report.OwnerSummary(); line != "" {
-			fmt.Fprintln(out, line)
-		}
 		fmt.Fprintln(out, "Results:", report.Path)
 		if report.StoppedBefore > 0 {
 			fmt.Fprintf(out, "Stopped: "+workflow.StoppedMessage+"\n", report.StoppedBefore)

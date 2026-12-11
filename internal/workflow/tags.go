@@ -34,10 +34,6 @@ func (s *Service) ReadTags(ctx context.Context, nickname string) (TagCatalog, er
 	if err != nil {
 		return TagCatalog{}, err
 	}
-	s, err = s.ForCourse(ctx, course)
-	if err != nil {
-		return TagCatalog{}, err
-	}
 	return s.readTagCatalog(ctx, course.ID, course.Nickname)
 }
 

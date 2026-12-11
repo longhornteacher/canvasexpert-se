@@ -8,7 +8,7 @@ Use `pull_work` with `session: true` for ordinary scoring, including a single as
 - **“Score the Majors” or “score what's due.”** Use the same list to select the assignments matching the teacher's request and pull those assignments directly.
 - **A named assignment, assignments already selected, or “score everything.”** Pull the requested scope directly. Use an explicit assignment pull without `--session` only when the teacher requests reassessment.
 
-In a teammate's course (a course with an `owner`), read `team.md` first. Only assignments tagged `(CE)` can be scored, and scores go in hidden for the teammate to post. For a book-club unit, read `group-work.md` for shared products, discussion evidence and graded discussions. This playbook covers individual assessment.
+For a book-club unit, read `group-work.md` for shared products, discussion evidence and graded discussions. This playbook covers individual assessment.
 
 The Engine uses Canvas's needs-grading count to discover assignments and checks each submitted attempt when it pulls the selection. A score on work the student has yet to submit stays in the gradebook. Resubmissions after grading are ordinary work: when Canvas shows an earlier grade belongs to a previous attempt, score the newly submitted attempt normally, whatever the grade's value. Sessions include work that is late, due now or due later. Broad discovery skips closed-period assignments; an explicitly selected assignment can still be pulled.
 

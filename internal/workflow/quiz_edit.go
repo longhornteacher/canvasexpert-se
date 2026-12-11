@@ -124,10 +124,6 @@ func (s *Service) PullQuiz(ctx context.Context, nickname string, assignmentID in
 	if err != nil {
 		return "", err
 	}
-	s, err = s.ForCourse(ctx, course)
-	if err != nil {
-		return "", err
-	}
 	if err = s.checkQuizContentAssignment(ctx, course.ID, assignmentID); err != nil {
 		return "", err
 	}
@@ -226,10 +222,6 @@ func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditRepo
 		return r, err
 	}
 	course, err := s.Course(d.Course)
-	if err != nil {
-		return r, err
-	}
-	s, err = s.ForCourse(ctx, course)
 	if err != nil {
 		return r, err
 	}

@@ -95,7 +95,6 @@ type CopySource struct {
 type CopyDestination struct {
 	CourseID     int64    `json:"course_id"`
 	Nickname     string   `json:"nickname"`
-	Teammate     string   `json:"teammate"`
 	Status       string   `json:"status"`
 	MigrationID  int64    `json:"migration_id,omitempty"`
 	StartedAt    string   `json:"started_at"`
@@ -127,7 +126,6 @@ type CopyRecord struct {
 // CopyOutcome is one line of a copy-module result.
 type CopyOutcome struct {
 	Course  string
-	Teacher string
 	Status  string
 	Issues  int
 	Message string
@@ -179,8 +177,7 @@ type copyItem struct {
 }
 
 // CopyModule copies one module of the source course, matched by exact title,
-// once into each destination course. It never copies the same module into the
-// same course twice.
+// into each requested destination course.
 func (s *Service) CopyModule(ctx context.Context, source, moduleTitle string, destinations []string) ([]CopyOutcome, error) {
 	srcCourse, err := s.Course(source)
 	if err != nil {
@@ -217,10 +214,7 @@ func (s *Service) CopyModule(ctx context.Context, source, moduleTitle string, de
 	defer os.Remove(lock.Name())
 	defer lock.Close()
 
-	src, err := s.ForCourse(ctx, srcCourse)
-	if err != nil {
-		return nil, err
-	}
+	src := s
 	modules, err := Modules(ctx, src.Client, srcCourse.ID)
 	if err != nil {
 		return nil, err
@@ -246,12 +240,6 @@ func (s *Service) CopyModule(ctx context.Context, source, moduleTitle string, de
 	if len(items) == 0 {
 		return nil, fmt.Errorf("%q in %s has no items yet.", moduleTitle, srcCourse.Nickname)
 	}
-	for _, it := range items {
-		if domain.HasConsentTag(it.Title) {
-			return nil, fmt.Errorf("Remove (CE) from %q in %s first. Each teacher adds (CE) in their own course.", it.Title, srcCourse.Nickname)
-		}
-	}
-
 	recPath := filepath.Join(dir, fmt.Sprintf("course-%d-module-%d.json", srcCourse.ID, module.ID))
 	store := &copyStore{path: recPath, rec: CopyRecord{Schema: 1}, warn: func(e error) {
 		if s.Status != nil {
@@ -269,40 +257,29 @@ func (s *Service) CopyModule(ctx context.Context, source, moduleTitle string, de
 	store.rec.Source = CopySource{Nickname: srcCourse.Nickname, CourseID: srcCourse.ID, ModuleID: module.ID, ModuleTitle: moduleTitle}
 
 	type job struct {
-		course  domain.Course
-		scoped  *Service
-		teacher string
-		label   string
-		idx     int
+		course       domain.Course
+		previousDate string
+		idx          int
 	}
 	outcomes := make([]CopyOutcome, len(dests))
 	var jobs []job
 	for i, c := range dests {
-		owner, owned, e := s.Owned(c)
-		teacher, label := "You", ""
-		if owned {
-			teacher, label = owner.Name, owner.Label
-		}
-		outcomes[i] = CopyOutcome{Course: c.Nickname, Teacher: teacher}
-		if e != nil {
-			outcomes[i].Status, outcomes[i].Message = copyFailed, e.Error()
-			continue
-		}
+		outcomes[i] = CopyOutcome{Course: c.Nickname}
+		previousDate := ""
 		if prior := store.find(c.ID); prior != nil {
-			date := ""
-			if len(prior.StartedAt) >= 10 {
-				date = prior.StartedAt[:10]
+			if prior.Status == copyPending || prior.Status == copyUncertain {
+				outcomes[i].Status = "refused"
+				outcomes[i].Message = "A previous copy may have reached Canvas; reconcile it in Import Course Content before copying again."
+				continue
 			}
-			outcomes[i].Status = "refused"
-			outcomes[i].Message = fmt.Sprintf("%q was already sent to %s on %s (%s). CE-SE copies a module only once. Finish it in Canvas with Import Course Content, or edit that course's copy.", moduleTitle, c.Nickname, date, prior.Status)
-			continue
+			if prior.Status == copySucceeded {
+				previousDate = "an unknown date"
+				if len(prior.StartedAt) >= 10 {
+					previousDate = prior.StartedAt[:10]
+				}
+			}
 		}
-		scoped, e := s.ForCourse(ctx, c)
-		if e != nil {
-			outcomes[i].Status, outcomes[i].Message = copyFailed, e.Error()
-			continue
-		}
-		jobs = append(jobs, job{c, scoped, teacher, label, i})
+		jobs = append(jobs, job{c, previousDate, i})
 	}
 
 	timing := s.copyTiming.withDefaults()
@@ -314,7 +291,10 @@ func (s *Service) CopyModule(ctx context.Context, source, moduleTitle string, de
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			status, message, issues := j.scoped.copyOne(ctx, store, timing, srcCourse, module, moduleTitle, j.course, j.label)
+			status, message, issues := s.copyOne(ctx, store, timing, srcCourse, module, moduleTitle, j.course)
+			if status == copySucceeded && j.previousDate != "" {
+				message = strings.TrimSpace(message + " copied before on " + j.previousDate + "; this made another copy")
+			}
 			outcomes[j.idx].Status, outcomes[j.idx].Message, outcomes[j.idx].Issues = status, message, issues
 			store.mu.Lock()
 			if d := store.find(j.course.ID); d != nil {
@@ -327,8 +307,8 @@ func (s *Service) CopyModule(ctx context.Context, source, moduleTitle string, de
 	return outcomes, nil
 }
 
-// copyOne runs one destination. s is already routed for that course.
-func (s *Service) copyOne(ctx context.Context, store *copyStore, timing copyTiming, srcCourse domain.Course, module Module, title string, dest domain.Course, label string) (string, string, int) {
+// copyOne runs one destination.
+func (s *Service) copyOne(ctx context.Context, store *copyStore, timing copyTiming, srcCourse domain.Course, module Module, title string, dest domain.Course) (string, string, int) {
 	c := s.Client
 	id := dest.ID
 	base := fmt.Sprintf("/api/v1/courses/%d/content_migrations", id)
@@ -366,7 +346,7 @@ func (s *Service) copyOne(ctx context.Context, store *copyStore, timing copyTimi
 
 	// Pending is on disk before the migration is requested.
 	if err := store.update(id, func(d *CopyDestination) {
-		*d = CopyDestination{CourseID: id, Nickname: dest.Nickname, Teammate: label, Status: copyPending, StartedAt: time.Now().UTC().Format(time.RFC3339), Issues: []string{}}
+		*d = CopyDestination{CourseID: id, Nickname: dest.Nickname, Status: copyPending, StartedAt: time.Now().UTC().Format(time.RFC3339), Issues: []string{}}
 	}); err != nil {
 		return copyFailed, "The copy record couldn't be saved, so nothing was copied: " + err.Error(), 0
 	}
