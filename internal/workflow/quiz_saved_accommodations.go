@@ -195,6 +195,7 @@ func (s *Service) planSavedQuizAccommodations(ctx context.Context, courseID, qui
 			StudentIDs []json.Number `json:"student_ids"`
 			SectionID  int64         `json:"course_section_id"`
 			GroupID    int64         `json:"group_id"`
+			Unassign   bool          `json:"unassign_item"`
 		} `json:"overrides"`
 	}
 	if err := s.Client.Get(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments/%d?include[]=assignment_visibility&include[]=overrides", courseID, quizID), &assignment); err != nil {
@@ -222,23 +223,63 @@ func (s *Service) planSavedQuizAccommodations(ctx context.Context, courseID, qui
 	if !assignment.Published {
 		// assignment_visibility omits unpublished recipients, so read the
 		// audience the Engine's own audience stage wrote: unrestricted means
-		// every active student, restricted means its individual overrides.
+		// every active student. Expand restricted overrides before publication.
 		if !assignment.OnlyOverrides {
 			for _, st := range students {
 				visible[st.UserID] = true
 			}
 		} else {
+			var enrollments []Enrollment
+			excluded := map[int64]bool{}
 			for _, o := range assignment.Overrides {
-				if o.SectionID != 0 || o.GroupID != 0 || len(o.StudentIDs) == 0 {
-					return plan, fmt.Errorf("quiz's effective student audience is unavailable before publication; it has a section, group or empty override")
+				targets := visible
+				if o.Unassign {
+					targets = excluded
+				}
+				switch {
+				case o.SectionID != 0:
+					if enrollments == nil {
+						var err error
+						enrollments, err = StudentEnrollments(ctx, s.Client, courseID)
+						if err != nil {
+							return plan, err
+						}
+					}
+					for _, en := range enrollments {
+						if en.CourseSectionID == o.SectionID && en.State == "active" && en.Type == "StudentEnrollment" {
+							uid := en.UserID
+							if uid == 0 {
+								uid = en.User.ID
+							}
+							targets[uid] = true
+						}
+					}
+				case o.GroupID != 0:
+					var members []canvasMembership
+					if err := s.Client.List(ctx, fmt.Sprintf("/api/v1/groups/%d/memberships?per_page=100", o.GroupID), &members); err != nil {
+						return plan, err
+					}
+					for _, m := range members {
+						if m.GroupID != o.GroupID || m.UserID <= 0 {
+							return plan, fmt.Errorf("quiz group membership identity does not match")
+						}
+						if m.WorkflowState == "accepted" {
+							targets[m.UserID] = true
+						}
+					}
+				case len(o.StudentIDs) == 0:
+					return plan, fmt.Errorf("quiz's effective student audience is unavailable before publication; empty override")
 				}
 				for _, raw := range o.StudentIDs {
 					id, err := raw.Int64()
 					if err != nil || id <= 0 {
 						return plan, fmt.Errorf("quiz's effective student audience contains an unconfirmed identity")
 					}
-					visible[id] = true
+					targets[id] = true
 				}
+			}
+			for id := range excluded {
+				delete(visible, id)
 			}
 		}
 	} else {

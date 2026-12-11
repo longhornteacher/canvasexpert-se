@@ -14,9 +14,9 @@ import (
 
 // quizEditable lists the assignment fields an existing New Quiz may change
 // here; its questions and settings are edited elsewhere or in Canvas.
-var quizEditable = map[string]bool{"assignment_group_id": true, "post_to_sis": true, "due_at": true, "unlock_at": true, "lock_at": true}
+var quizEditable = map[string]bool{"assignment_group_id": true, "post_to_sis": true, "published": true, "omit_from_final_grade": true, "due_at": true, "unlock_at": true, "lock_at": true}
 
-const quizEditScope = "a New Quiz update supports only assignment group, sync to SIS and base dates; edit the quiz itself in Canvas"
+const quizEditScope = "a New Quiz update supports only assignment group, sync to SIS, publication, omission from final grade and base dates; edit the quiz itself in Canvas"
 
 // PlanEdit produces the smallest explicit patch against a pulled baseline.
 // It performs no network calls. A caller must compare the live baseline again
@@ -58,8 +58,8 @@ func PlanEdit(doc domain.AssignmentDocument, html string) (map[string]any, error
 	if doc.AssignmentGroupID != nil && !sameOptionalInt64(doc.AssignmentGroupID, base.AssignmentGroupID) {
 		patch["assignment_group_id"] = *doc.AssignmentGroupID
 	}
-	if doc.PostToSIS != nil && !sameOptionalBool(doc.PostToSIS, base.PostToSIS) {
-		patch["post_to_sis"] = *doc.PostToSIS
+	if doc.OmitFromFinalGrade != nil && !sameOptionalBool(doc.OmitFromFinalGrade, base.OmitFromFinalGrade) {
+		patch["omit_from_final_grade"] = *doc.OmitFromFinalGrade
 	}
 	if !sameDate(doc.DueAt, base.DueAt) {
 		patch["due_at"] = doc.DueAt
@@ -132,6 +132,7 @@ func SameGradingBasis(a, b domain.AssignmentSnapshot) bool {
 	// points, rubric or submission identity.
 	a.AssignmentGroupID, b.AssignmentGroupID = nil, nil
 	a.PostToSIS, b.PostToSIS = nil, nil
+	a.OmitFromFinalGrade, b.OmitFromFinalGrade = nil, nil
 	// Old individual snapshots predate this field. Canvas commonly returns false
 	// for an individual assignment, so absence is equivalent only off-group.
 	if a.GroupCategoryID == 0 && b.GroupCategoryID == 0 {
@@ -177,6 +178,10 @@ func sameEditFields(a, b domain.AssignmentSnapshot, patch map[string]any) bool {
 			}
 		case "published":
 			if a.Published != b.Published {
+				return false
+			}
+		case "omit_from_final_grade":
+			if !sameOptionalBool(a.OmitFromFinalGrade, b.OmitFromFinalGrade) {
 				return false
 			}
 		case "post_to_sis":
@@ -312,6 +317,9 @@ func SameSnapshot(a, b domain.AssignmentSnapshot) bool {
 	}
 	if a.AssignmentGroupID == nil || b.AssignmentGroupID == nil {
 		a.AssignmentGroupID, b.AssignmentGroupID = nil, nil
+	}
+	if a.OmitFromFinalGrade == nil || b.OmitFromFinalGrade == nil {
+		a.OmitFromFinalGrade, b.OmitFromFinalGrade = nil, nil
 	}
 	if a.PostToSIS == nil || b.PostToSIS == nil {
 		a.PostToSIS, b.PostToSIS = nil, nil

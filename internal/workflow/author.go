@@ -78,7 +78,11 @@ func (s *Service) deliverHub(ctx context.Context, path string, doc *domain.Assig
 	return bound, "", err
 }
 
-func (s *Service) Push(ctx context.Context, path string) (report PushReport, err error) {
+func (s *Service) Push(ctx context.Context, path string) (PushReport, error) {
+	return s.PushWithOptions(ctx, path, QuizPushOptions{})
+}
+
+func (s *Service) PushWithOptions(ctx context.Context, path string, options QuizPushOptions) (report PushReport, err error) {
 	start := time.Now()
 	outer := s // requests are counted across whichever key each course used
 	requests := outer.Client.Requests()
@@ -122,7 +126,7 @@ func (s *Service) Push(ctx context.Context, path string) (report PushReport, err
 		if doc.Instance != s.Client.Origin() || doc.CourseID != course.ID {
 			return report, fmt.Errorf("update identity differs from configured Canvas/course")
 		}
-		return s.pushUpdate(ctx, path, &doc, body, report)
+		return s.pushUpdate(ctx, path, &doc, body, report, options)
 	}
 	if (doc.Instance != "" && doc.Instance != s.Client.Origin()) || (doc.CourseID != 0 && doc.CourseID != course.ID) {
 		return report, fmt.Errorf("create identity differs from configured Canvas instance/course")
@@ -594,6 +598,9 @@ func assignmentLevelFields(due, unlock, lock *string, groupID *int64, postToSIS 
 
 func createFields(d domain.AssignmentDocument, html string) map[string]any {
 	fields := assignmentLevelFields(d.DueAt, d.UnlockAt, d.LockAt, d.AssignmentGroupID, d.PostToSIS)
+	if d.OmitFromFinalGrade != nil {
+		fields["omit_from_final_grade"] = *d.OmitFromFinalGrade
+	}
 	fields["name"], fields["description"], fields["points_possible"], fields["grading_type"], fields["submission_types"], fields["published"] = d.Title, html, d.Points, "points", d.SubmissionTypes, false
 	// Canvas defaults to unlimited submissions; CE-SE's default is one.
 	if slices.Contains(d.SubmissionTypes, "online_text_entry") || slices.Contains(d.SubmissionTypes, "online_upload") || slices.Contains(d.SubmissionTypes, "media_recording") {
@@ -625,6 +632,9 @@ func sameCreateCore(a Assignment, d domain.AssignmentDocument, html string) bool
 		modeMatches = sameOptionalBool(a.GradeGroupStudentsIndividually, d.GradeGroupStudentsIndividually)
 	}
 	if d.AssignmentGroupID != nil && !sameOptionalInt64(a.AssignmentGroupID, d.AssignmentGroupID) {
+		return false
+	}
+	if d.OmitFromFinalGrade != nil && !sameOptionalBool(a.OmitFromFinalGrade, d.OmitFromFinalGrade) {
 		return false
 	}
 	if d.PostToSIS != nil && !sameOptionalBool(a.PostToSIS, d.PostToSIS) {
@@ -766,7 +776,7 @@ func (s *Service) recoverCreate(ctx context.Context, courseID int64, d domain.As
 	return newest, nil
 }
 
-func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.AssignmentDocument, body string, report PushReport) (PushReport, error) {
+func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.AssignmentDocument, body string, report PushReport, options QuizPushOptions) (PushReport, error) {
 	report.AssignmentID = d.AssignmentID
 	if definite(d.UpdateOutcome) {
 		report.Status = "completed"
@@ -832,6 +842,7 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 		intended.LockAt = d.LockAt
 		intended.Published = d.Published
 		intended.PostToSIS = d.PostToSIS
+		intended.OmitFromFinalGrade = d.OmitFromFinalGrade
 		if _, ok := patch["group_category_id"]; ok {
 			intended.GroupCategoryID = d.GroupCategoryID
 		}
@@ -890,6 +901,23 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 		report.Status = "completed"
 		return report, workspace.WriteDocument(path, d, body)
 	}
+	var accommodationNote string
+	if live.NewQuiz && !live.Published && patch["published"] == true {
+		if options.SkipAccommodations {
+			accommodationNote = "Saved quiz accommodations skipped by explicit request for this call."
+		} else {
+			result, e := s.SetQuizAccommodations(ctx, d.Course, d.AssignmentID, QuizAccommodationRequest{FromSaved: true}, false)
+			if e != nil || result.Status != "completed" {
+				report.Status = "held"
+				report.Message = "Publication held. " + result.Note
+				if e != nil {
+					report.Message = "Publication held. Saved quiz accommodations could not be prepared: " + e.Error()
+				}
+				return report, nil
+			}
+			accommodationNote = result.Note
+		}
+	}
 	d.UpdateOutcome = domain.ActionOutcome{Status: "pending"}
 	if err = workspace.WriteDocument(path, d, body); err != nil {
 		return report, err
@@ -911,7 +939,7 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 		return report, fmt.Errorf("Canvas update outcome could not be saved: %w", e)
 	}
 	report.Status = d.UpdateOutcome.Status
-	report.Message = d.UpdateOutcome.Message
+	report.Message = strings.TrimSpace(accommodationNote + " " + d.UpdateOutcome.Message)
 	if structuralHeld && d.UpdateOutcome.Status == "succeeded" {
 		report.Status = "partial"
 		report.Message = "other assignment edits completed; group set or grading mode change held because submissions exist. Change it in Canvas/SpeedGrader, then pull again before editing further."
@@ -940,6 +968,10 @@ func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, pa
 			}
 		case "assignment_group_id":
 			if !sameOptionalInt64(a.AssignmentGroupID, d.AssignmentGroupID) {
+				return false
+			}
+		case "omit_from_final_grade":
+			if !sameOptionalBool(a.OmitFromFinalGrade, d.OmitFromFinalGrade) {
 				return false
 			}
 		case "post_to_sis":

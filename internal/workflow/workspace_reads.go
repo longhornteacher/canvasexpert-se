@@ -68,7 +68,7 @@ func Snapshot(a Assignment, origin string) (domain.AssignmentSnapshot, error) {
 	v := domain.AssignmentSnapshot{Instance: origin, CourseID: a.CourseID, AssignmentID: a.ID, Title: a.Name, Points: points, DescriptionHTML: a.Description, SubmissionTypes: a.SubmissionTypes, DueAt: a.DueAt, UnlockAt: a.UnlockAt, LockAt: a.LockAt, Published: a.Published, UpdatedAt: a.UpdatedAt, NewQuiz: a.NewQuiz}
 	v.GradingType = a.GradingType
 	v.AssignmentGroupID = a.AssignmentGroupID
-	v.PostToSIS = a.PostToSIS
+	v.OmitFromFinalGrade = a.OmitFromFinalGrade
 	v.AnonymousGrading = a.Anonymous
 	v.ModeratedGrading = a.Moderated
 	if a.GroupCategoryID != nil {
@@ -148,6 +148,7 @@ func (s *Service) PullItem(ctx context.Context, nickname, query string) (string,
 	}
 	doc.AssignmentGroupID = snapshot.AssignmentGroupID
 	doc.PostToSIS = snapshot.PostToSIS
+	doc.OmitFromFinalGrade = snapshot.OmitFromFinalGrade
 	name := fmt.Sprintf("%d-%s-%s.md", a.ID, Slug(a.Name), time.Now().UTC().Format("20060102T150405.000000000"))
 	path, err := workspace.ConstrainPath(s.Root, filepath.Join("courses", nickname, "pulled", name))
 	if err != nil {

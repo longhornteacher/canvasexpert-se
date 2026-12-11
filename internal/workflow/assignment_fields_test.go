@@ -367,3 +367,134 @@ func TestMediaRecordingAssignmentIsSupported(t *testing.T) {
 		t.Fatal(reason)
 	}
 }
+
+func TestAssignmentOmitFromFinalGradeEdit(t *testing.T) {
+	for _, quiz := range []bool{false, true} {
+		off, on := false, true
+		live := fixtureAssignment()
+		if quiz {
+			live.NewQuiz = true
+			live.SubmissionTypes = []string{"external_tool"}
+		}
+		live.OmitFromFinalGrade = &off
+		live.Published = true
+		writes := 0
+		s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "PUT" {
+				writes++
+				var payload struct {
+					Assignment map[string]bool `json:"assignment"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Assignment) != 1 || !payload.Assignment["omit_from_final_grade"] {
+					t.Errorf("unexpected Omit from final grade patch: %+v %v", payload, err)
+				}
+				live.OmitFromFinalGrade = &on
+			}
+			_ = json.NewEncoder(w).Encode(live)
+		})
+		path, err := s.PullItem(context.Background(), "TEST", "10")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc domain.AssignmentDocument
+		body, err := workspace.ReadDocument(path, &doc)
+		if err != nil || !sameOptionalBool(doc.OmitFromFinalGrade, &off) || !sameOptionalBool(doc.Observed.OmitFromFinalGrade, &off) {
+			t.Fatalf("pull lost Omit from final grade setting: %+v %v", doc, err)
+		}
+		doc.OmitFromFinalGrade = &on
+		if err = workspace.WriteDocument(path, doc, body); err != nil {
+			t.Fatal(err)
+		}
+		report, err := s.Push(context.Background(), path)
+		if err != nil || report.Status != "succeeded" || writes != 1 {
+			t.Fatalf("Omit from final grade edit: %+v writes=%d err=%v", report, writes, err)
+		}
+		updated, err := Snapshot(live, s.Client.Origin())
+		if err != nil || !SameGradingBasis(*doc.Observed, updated) {
+			t.Fatal("Omit from final grade change invalidated the grading basis")
+		}
+	}
+
+}
+
+func TestPublishQuizThroughAssignmentEdit(t *testing.T) {
+	for _, mode := range []string{"apply", "refused", "skip"} {
+		t.Run(mode, func(t *testing.T) {
+			live := Assignment{ID: 10, CourseID: 1, Name: "Quiz", Points: "10", SubmissionTypes: []string{"external_tool"}, NewQuiz: true}
+			var events []string
+			s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/api/v1/courses/1/assignments/10":
+					if r.Method == "PUT" {
+						events = append(events, "published")
+						live.Published = true
+					}
+					if r.URL.Query().Get("include[]") == "assignment_visibility" {
+						fmt.Fprint(w, `{"id":10,"course_id":1,"is_quiz_lti_assignment":true,"only_visible_to_overrides":true,"overrides":[{"course_section_id":2},{"group_id":60}]}`)
+						return
+					}
+					_ = json.NewEncoder(w).Encode(live)
+				case "/api/v1/groups/60/memberships":
+					fmt.Fprint(w, `[{"group_id":60,"user_id":6,"workflow_state":"accepted"}]`)
+				case "/api/v1/courses/1/enrollments":
+					fmt.Fprint(w, `[{"user_id":5,"type":"StudentEnrollment","enrollment_state":"active","course_section_id":2},{"user_id":6,"type":"StudentEnrollment","enrollment_state":"active"},{"user_id":7,"type":"StudentEnrollment","enrollment_state":"active"}]`)
+				case "/api/quiz/v1/courses/1/quizzes/10":
+					fmt.Fprint(w, `{"id":10,"quiz_settings":{"has_time_limit":false}}`)
+				case "/api/quiz/v1/courses/1/quizzes/10/accommodations":
+					var body []savedQuizAccommodation
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body) != 2 || body[0].UserID != 5 || body[1].UserID != 6 {
+						t.Errorf("unexpected audience %v: %v", body, err)
+					}
+					events = append(events, "settings")
+					if mode == "refused" {
+						fmt.Fprint(w, `{"successful":[{"user_id":5}],"failed":[{"user_id":6}]}`)
+					} else {
+						fmt.Fprint(w, `{"successful":[{"user_id":5},{"user_id":6}]}`)
+					}
+				default:
+					t.Errorf("unexpected %s", r.URL)
+				}
+			})
+			store, err := workspace.OpenStudents(s.Root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []int64{5, 6, 7} {
+				if _, err = store.Upsert(s.Client.Origin(), id, "PRIVATE-NAME", "", "", ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i := range store.Rows {
+				store.Rows[i].ReducedChoices = true
+			}
+			if err = store.Save(); err != nil {
+				t.Fatal(err)
+			}
+			path, err := s.PullItem(context.Background(), "TEST", "10")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc domain.AssignmentDocument
+			body, err := workspace.ReadDocument(path, &doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc.Published = true
+			if err = workspace.WriteDocument(path, doc, body); err != nil {
+				t.Fatal(err)
+			}
+			report, err := s.PushWithOptions(context.Background(), path, QuizPushOptions{SkipAccommodations: mode == "skip"})
+			want, eventsWant := "succeeded", "[settings published]"
+			if mode == "refused" {
+				want, eventsWant = "held", "[settings]"
+			}
+			if mode == "skip" {
+				eventsWant = "[published]"
+			}
+			if err != nil || report.Status != want || fmt.Sprint(events) != eventsWant || mode == "skip" && !strings.Contains(report.Message, "skipped") {
+				t.Fatalf("events %v report %+v err %v", events, report, err)
+			}
+		})
+	}
+}

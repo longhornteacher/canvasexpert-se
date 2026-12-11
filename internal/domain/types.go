@@ -183,6 +183,7 @@ type AssignmentSnapshot struct {
 	SubmissionTypes                []string                `yaml:"submission_types"`
 	AssignmentGroupID              *int64                  `yaml:"assignment_group_id,omitempty"`
 	PostToSIS                      *bool                   `yaml:"post_to_sis,omitempty"`
+	OmitFromFinalGrade             *bool                   `yaml:"omit_from_final_grade,omitempty"`
 	DueAt                          *string                 `yaml:"due_at,omitempty"`
 	UnlockAt                       *string                 `yaml:"unlock_at,omitempty"`
 	LockAt                         *string                 `yaml:"lock_at,omitempty"`
@@ -296,6 +297,7 @@ type AssignmentDocument struct {
 	SubmissionTypes                []string                `yaml:"submission_types"`
 	AssignmentGroupID              *int64                  `yaml:"assignment_group_id,omitempty"`
 	PostToSIS                      *bool                   `yaml:"post_to_sis,omitempty"`
+	OmitFromFinalGrade             *bool                   `yaml:"omit_from_final_grade,omitempty"`
 	DueAt                          *string                 `yaml:"due_at,omitempty"`
 	UnlockAt                       *string                 `yaml:"unlock_at,omitempty"`
 	LockAt                         *string                 `yaml:"lock_at,omitempty"`

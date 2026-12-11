@@ -375,6 +375,9 @@ func validateRubricAttachment(d AssignmentDocument, body string) error {
 	if d.AssignmentGroupID != nil && (b.AssignmentGroupID == nil || *d.AssignmentGroupID != *b.AssignmentGroupID) {
 		return fmt.Errorf("attach-rubric must preserve assignment_group_id; use operation: update to change the assignment group")
 	}
+	if d.OmitFromFinalGrade != nil && (b.OmitFromFinalGrade == nil || *d.OmitFromFinalGrade != *b.OmitFromFinalGrade) {
+		return fmt.Errorf("attach-rubric must preserve omit_from_final_grade; use operation: update to change it")
+	}
 	if d.PostToSIS != nil && (b.PostToSIS == nil || *d.PostToSIS != *b.PostToSIS) {
 		return fmt.Errorf("attach-rubric must preserve post_to_sis; use operation: update to change Sync to SIS")
 	}

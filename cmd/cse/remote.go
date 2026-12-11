@@ -31,7 +31,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(inputError(e), progress)
 		}
 	}
-	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 1}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "set-dates": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 2}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "set-dates": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -112,6 +112,9 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(inputError(e), progress)
 		}
 		file = p
+	}
+	if cmd == "push" && len(args) == 2 && args[1] != "--skip-accommodations" {
+		return fail(inputError(fmt.Errorf("expected optional --skip-accommodations")), progress)
 	}
 	if cmd == "push" || cmd == "post" {
 		p, e := documentPath(root, args[0])
@@ -776,7 +779,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			}
 			return 0
 		}
-		report, e := service.Push(ctx, file)
+		report, e := service.PushWithOptions(ctx, file, workflow.QuizPushOptions{SkipAccommodations: len(args) == 2})
 		if report.Status != "" {
 			fmt.Fprintf(out, "%s: %s\n", report.Status, report.Path)
 			if report.URL != "" {

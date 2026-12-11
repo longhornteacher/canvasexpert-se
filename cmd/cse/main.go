@@ -67,7 +67,7 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
                                 Set selected conversation state after the teacher's go-ahead
   groups COURSE [--set ID] [--members GROUP_ID] [--groups] [--group ID]
                                 List collaborative group sets/clubs; memberships require an exact group
-  push FILE                     Create/resume assignments, date overrides, Pages, discussions/replies, modules, group sets or membership plans
+  push FILE [--skip-accommodations]  Create/resume assignments, date overrides, Pages, discussions/replies, modules, group sets or membership plans
   rubrics COURSE [--include-account] List course rubrics and optional school rubrics
   replace-text COURSE page ID|LINK|assignment ID --find TEXT --replace TEXT [--all] ...
                [--expect-updated-at TIME] [--expect-sha256 HASH] [--push]
