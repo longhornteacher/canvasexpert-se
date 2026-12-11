@@ -68,7 +68,7 @@ try {
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const discovered = await request('tools/list', {});
   const names = discovered.result.tools.map(t => t.name);
-  assert.equal(names.length, 71); // 3.0 slice 01 inventory
+  assert.equal(names.length, 69); // 3.0 slice 02 inventory
   for (const name of ['stad_teams', 'stad_standings', 'stad_publish', 'stad_push_teams', 'stad_print_teams']) {
     assert.ok(!names.includes(name), `retired ${name} remains exposed`);
   }

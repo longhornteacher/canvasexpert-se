@@ -1,7 +1,6 @@
 package workflow
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,7 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
 )
 
@@ -79,59 +77,3 @@ func (f *gradeFixture) ref(t *testing.T, user int64) string {
 	return st.Ref
 }
 
-func TestSetGradePreviewShowsLateDeductionAndWritesNothing(t *testing.T) {
-	f := newGradeFixture(t)
-	report, err := f.s.SetGrade(context.Background(), "TEST", 90, []GradeTarget{{Student: f.ref(t, 3), Points: domain.MustDecimal("80")}}, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	row := report.Rows[0]
-	if len(f.puts) != 0 || row.Status != "change" || row.Current != "70" || row.New != "80" || row.Deducted != "10" || row.Score != "60" {
-		t.Fatalf("preview wrong: puts=%v row=%+v", f.puts, row)
-	}
-}
-
-func TestSetGradeSendsOnlyPostedGrade(t *testing.T) {
-	f := newGradeFixture(t)
-	ref := f.ref(t, 3)
-	targets := []GradeTarget{{Student: ref, Points: domain.MustDecimal("80")}}
-	report, err := f.s.SetGrade(context.Background(), "TEST", 90, targets, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	row := report.Rows[0]
-	if len(f.puts) != 1 || f.puts[0] != `{"submission":{"posted_grade":"80"}}` {
-		t.Fatalf("expected one posted_grade-only write, got %v", f.puts)
-	}
-	if row.Status != "changed" || row.Score != "70" || row.Deducted != "10" {
-		t.Fatalf("outcome should report Canvas's score after its own deduction: %+v", row)
-	}
-	again, err := f.s.SetGrade(context.Background(), "TEST", 90, targets, false)
-	if err != nil || len(f.puts) != 1 || again.Rows[0].Status != "nothing" {
-		t.Fatalf("rerun should write nothing: err=%v puts=%d row=%+v", err, len(f.puts), again.Rows[0])
-	}
-}
-
-func TestSetGradeHoldsExcusedUnknownAndNegative(t *testing.T) {
-	f := newGradeFixture(t)
-	report, err := f.s.SetGrade(context.Background(), "TEST", 90, []GradeTarget{
-		{Student: f.ref(t, 4), Points: domain.MustDecimal("80")},
-		{Student: "nobody", Points: domain.MustDecimal("80")},
-		{Student: f.ref(t, 3), Points: domain.MustDecimal("-5")},
-	}, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.puts) != 0 || report.Counts["held"] != 3 {
-		t.Fatalf("all three should hold with nothing written: puts=%v rows=%+v", f.puts, report.Rows)
-	}
-}
-
-func TestSetGradeRefusesNewQuiz(t *testing.T) {
-	f := newGradeFixture(t)
-	f.newQuiz = true
-	_, err := f.s.SetGrade(context.Background(), "TEST", 90, []GradeTarget{{Student: f.ref(t, 3), Points: domain.MustDecimal("80")}}, false)
-	if err == nil || !strings.Contains(err.Error(), "set_fudge_points") || len(f.puts) != 0 {
-		t.Fatalf("a New Quiz should be refused toward set_fudge_points: err=%v puts=%v", err, f.puts)
-	}
-}

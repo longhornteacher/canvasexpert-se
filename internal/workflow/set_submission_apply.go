@@ -1,0 +1,278 @@
+package workflow
+
+import (
+	"context"
+	"fmt"
+)
+
+func (s *Service) SetSubmission(ctx context.Context, in SetSubmissionInput) (DirectReport, error) {
+	report := DirectReport{AssignmentID: in.AssignmentID, Preview: in.Preview, Rows: []DirectRow{}, Notes: []string{}}
+	if len(in.Rows) == 0 {
+		return report, fmt.Errorf("name at least one submission change")
+	}
+	course, err := s.Course(in.Course)
+	if err != nil {
+		return report, err
+	}
+	report.Course = course.Nickname
+	assignment, err := GetAssignment(ctx, s.Client, course.ID, in.AssignmentID)
+	if err != nil {
+		return report, err
+	}
+	switch {
+	case assignment.ID != in.AssignmentID || assignment.CourseID != 0 && assignment.CourseID != course.ID:
+		return report, fmt.Errorf("Canvas returned an assignment outside the requested course")
+	case assignment.Anonymous || assignment.Moderated:
+		return report, fmt.Errorf("%q uses anonymous or moderated grading", assignment.Name)
+	case assignment.InClosedGradingPeriod:
+		return report, fmt.Errorf("%q is in a closed grading period", assignment.Name)
+	case assignment.Checkpoints != nil && len(*assignment.Checkpoints) > 0:
+		return report, fmt.Errorf("%q is a checkpointed discussion", assignment.Name)
+	case !assignment.NewQuiz && isQuiz(assignment):
+		return report, fmt.Errorf("%q is a classic quiz", assignment.Name)
+	}
+	assignment.CourseID = course.ID
+	roster, err := s.directStudents(ctx, course.ID)
+	if err != nil {
+		return report, err
+	}
+	submissions, err := Submissions(ctx, s.Client, course.ID, in.AssignmentID, true)
+	if err != nil {
+		return report, err
+	}
+	byUser := make(map[int64]Submission, len(submissions))
+	for _, sub := range submissions {
+		byUser[sub.UserID] = sub
+	}
+	var teacherID int64
+	for _, input := range in.Rows {
+		if input.Comment != "" {
+			var self struct {
+				ID int64 `json:"id"`
+			}
+			if err := s.Client.Get(ctx, "/api/v1/users/self", &self); err != nil {
+				return report, fmt.Errorf("identify the current teacher for comment deduplication: %w", err)
+			}
+			if self.ID <= 0 {
+				return report, fmt.Errorf("Canvas did not identify the current teacher for comment deduplication")
+			}
+			teacherID = self.ID
+			break
+		}
+	}
+	for _, input := range in.Rows {
+		if input.Missing {
+			policy := s.courseLatePolicy(ctx, course.ID)
+			switch {
+			case !policy.Known:
+				report.Notes = append(report.Notes, "Canvas's late policy could not be read")
+			case policy.MissingEnabled:
+				report.Notes = append(report.Notes, fmt.Sprintf("Canvas's own missing-submission grade is on in this course (%g%% deducted); these grades replace what Canvas would enter", policy.MissingDeduction))
+			}
+			break
+		}
+	}
+	counts := map[int64]int{}
+	for _, input := range in.Rows {
+		if st := roster.resolve(input.Student); st != nil {
+			counts[st.UserID]++
+		}
+	}
+	shared := assignment.GroupCategoryID != nil && *assignment.GroupCategoryID > 0 &&
+		(assignment.GradeGroupStudentsIndividually == nil || !*assignment.GradeGroupStudentsIndividually)
+	var groups []directGroup
+	if shared {
+		groups, err = s.directGroups(ctx, course.ID, *assignment.GroupCategoryID, roster)
+		if err != nil {
+			return report, fmt.Errorf("read assignment groups: %w", err)
+		}
+	}
+	groupTargets := make([]*directGroup, len(in.Rows))
+	groupReasons := make([]string, len(in.Rows))
+	groupCounts, overlapping := map[int64]int{}, map[int64]bool{}
+	memberGroups := map[int64]*directGroup{}
+	groupIndices := map[int64][]int{}
+	for i := range groups {
+		for _, member := range groups[i].members {
+			memberGroups[member.UserID] = &groups[i]
+		}
+	}
+	for i, input := range in.Rows {
+		if !hasSharedFields(input) || input.Student == "" {
+			continue
+		}
+		if student := roster.resolve(input.Student); student != nil {
+			if group := memberGroups[student.UserID]; group != nil {
+				groupIndices[group.id] = append(groupIndices[group.id], i)
+			}
+		}
+	}
+	memberRows := map[int]DirectRow{}
+	for i, input := range in.Rows {
+		if input.Group == "" {
+			continue
+		}
+		if !shared {
+			groupReasons[i] = "this assignment is graded per student; name the students"
+			continue
+		}
+		groupTargets[i], groupReasons[i] = resolveDirectGroup(groups, input.Group)
+		if groupTargets[i] != nil {
+			groupCounts[groupTargets[i].id]++
+			for _, member := range groupTargets[i].members {
+				if counts[member.UserID] != 0 {
+					overlapping[member.UserID] = true
+				}
+			}
+		}
+	}
+	for i, input := range in.Rows {
+		row := DirectRow{Flags: []string{}}
+		seconds, reason := validateSubmissionRow(input)
+		student := roster.resolve(input.Student)
+		if student != nil {
+			row.StudentRef, row.Alias = student.Ref, student.Alias
+		}
+		switch {
+		case reason != "":
+			row.Status, row.Reason = "held", reason
+		case groupReasons[i] != "":
+			row.Status, row.Reason = "held", groupReasons[i]
+		case groupTargets[i] != nil && groupCounts[groupTargets[i].id] > 1:
+			row.Status, row.Reason = "held", "group named twice; give each group one row"
+		case groupTargets[i] != nil && directGroupOverlaps(groupTargets[i], overlapping):
+			row.Status, row.Reason = "held", "group and member rows overlap"
+		case groupTargets[i] != nil:
+			s.setSubmissionGroup(ctx, &row, input, seconds, assignment, groupTargets[i], byUser, teacherID, in.Preview)
+		case student == nil:
+			row.Status, row.Reason = "held", "not an active student in this course; check the student_ref or alias"
+		case counts[student.UserID] > 1:
+			row.Status, row.Reason = "held", "student named twice; give each student one row"
+		case overlapping[student.UserID]:
+			row.Status, row.Reason = "held", "group and member rows overlap"
+		case shared && hasSharedFields(input):
+			group := memberGroups[student.UserID]
+			if group == nil {
+				row.Status, row.Reason = "held", "student has no group in this assignment's group set"
+			} else {
+				if _, exists := memberRows[i]; !exists {
+					for index, planned := range s.setSubmissionMembers(ctx, group, groupIndices[group.id], in, roster, assignment, byUser, counts, teacherID) {
+						memberRows[index] = planned
+					}
+				}
+				row = memberRows[i]
+			}
+		default:
+			s.setSubmissionRow(ctx, &row, input, seconds, assignment, student.UserID, byUser[student.UserID], teacherID, in.Preview)
+		}
+
+		report.Rows = append(report.Rows, row)
+	}
+	report.countRows()
+	return report, nil
+}
+
+func directGroupOverlaps(group *directGroup, overlapping map[int64]bool) bool {
+	for _, member := range group.members {
+		if overlapping[member.UserID] {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) setSubmissionRow(ctx context.Context, row *DirectRow, input SubmissionRow, seconds *int64, assignment Assignment, userID int64, sub Submission, teacherID int64, preview bool) {
+	hold := func(reason string) { row.Status, row.Reason = "held", reason }
+	if sub.UserID == 0 {
+		hold("Canvas has no submission for this student")
+		return
+	}
+	locked, err := s.scoringLock(assignment.CourseID, assignment.ID, userID, sub.Attempt)
+	if err != nil {
+		hold("scoring locks could not be checked: " + err.Error())
+		return
+	}
+	if locked {
+		row.Flags = appendUniqueFlag(row.Flags, "locked")
+	}
+	changes, reason := planSubmissionChanges(row, input, sub, assignment, seconds, teacherID)
+	if reason != "" {
+		hold(reason)
+		return
+	}
+	if len(changes.submission) == 0 && len(changes.comment) == 0 {
+		row.Status = "nothing"
+		return
+	}
+	if reason = submissionBaselineMismatch(input.Expected, sub); reason != "" {
+		hold(reason)
+		return
+	}
+	if input.Excused != nil && !*input.Excused && sub.Excused {
+		if len(changes.submission) != 1 || len(changes.comment) != 0 {
+			hold("combined excuse removal is not yet available")
+			return
+		}
+		if sub.ID <= 0 {
+			hold("Canvas did not identify the submission for excuse removal")
+			return
+		}
+	}
+	if preview {
+		row.Status = "change"
+		return
+	}
+	if input.Excused != nil && !*input.Excused && sub.Excused {
+		var response struct {
+			Data struct {
+				Update struct {
+					Submission *struct {
+						ID      string `json:"_id"`
+						Excused bool   `json:"excused"`
+					} `json:"submission"`
+					Errors []struct {
+						Message string `json:"message"`
+					} `json:"errors"`
+				} `json:"updateSubmissionGradeStatus"`
+			} `json:"data"`
+			Errors []struct {
+				Message string `json:"message"`
+			} `json:"errors"`
+		}
+		body := map[string]any{
+			"query":     "mutation($id: ID!) { updateSubmissionGradeStatus(input: {submissionId: $id, latePolicyStatus: null, customGradeStatusId: null}) { submission { _id excused } errors { message } } }",
+			"variables": map[string]any{"id": fmt.Sprint(sub.ID)},
+		}
+		if err := s.Client.Write(ctx, "POST", "/api/graphql", body, &response); err != nil {
+			row.Status, row.Reason = "held", "Canvas did not remove the excuse: "+err.Error()
+			if failedOutcome(err).Status == "uncertain" {
+				row.Status, row.Reason = "uncertain", "the write may have landed; check before repeating it"
+			}
+			return
+		}
+		result := response.Data.Update
+		if len(response.Errors) != 0 || len(result.Errors) != 0 || result.Submission == nil || result.Submission.ID != fmt.Sprint(sub.ID) || result.Submission.Excused {
+			row.Status, row.Reason = "uncertain", "Canvas did not confirm excuse removal; check before repeating it"
+			return
+		}
+		row.Status = "changed"
+		row.Observed = map[string]any{"excused": false}
+		return
+	}
+	body := submissionWriteBody(changes)
+	var observed Submission
+	path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", assignment.CourseID, assignment.ID, userID)
+	if err = s.Client.Write(ctx, "PUT", path, body, &observed); err != nil {
+		row.Status, row.Reason = "held", "Canvas did not save the submission: "+err.Error()
+		if failedOutcome(err).Status == "uncertain" {
+			row.Status, row.Reason = "uncertain", "the write may have landed; check the gradebook before repeating it"
+		}
+		return
+	}
+	if input.Excused != nil && (!observed.ExcusedKnown || observed.Excused != *input.Excused) {
+		row.Status, row.Reason = "uncertain", "Canvas did not confirm the requested excuse status; check before repeating it"
+		return
+	}
+	row.Status = "changed"
+	row.Observed = submissionObserved(input, seconds, observed)
+}

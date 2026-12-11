@@ -491,3 +491,30 @@ Use MCP `set_quiz_accommodations {course, quiz_id, from_saved: true, preview: tr
 For timed quizzes, Time and a half adds half the timer and Double time adds the full timer, rounded up to a whole extra minute; fixed minutes stay as saved. Values above 10080 hold without capping. Untimed quizzes include no extra-time intent; saved Fewer choices still contributes a true-only intent. Standard/false settings never clear manual Canvas accommodations, and saved plans never include extra attempts. Without `preview`, `from_saved` applies the plan with one POST of absolute values and returns counts, naming a failed student by alias; an empty plan completes without writes.
 
 `push-quiz COURSE FILE [--skip-accommodations]` (MCP `push_quiz.skip_accommodations`) now checks saved requirements after items, assignment settings and any requested audience, before publication. The stage applies the saved settings; a failed or unconfirmed POST holds publication, and a rerun resends the whole absolute-value array. A rerun reuses accepted item/settings/audience stages. The sidecar's `stages.accommodations` stores only status plus count/digest when computed; no private student settings or refs. An explicit skip records `skipped`, with no invented application count/digest, for that invocation only; future calls check again. All ordinary audience/identity/publication guards remain. An already published quiz is reported honestly and is not unpublished by this stage. The write semantics are observed on CS8; applying saved settings through an Engine-built quiz is locally tested only.
+
+## Direct-write inputs (`set-submission`, `set-quiz-result`)
+
+MCP `set_submission` / `set_quiz_result` and CLI `cse set-submission --input PATH|- [--preview]` / `cse set-quiz-result --input PATH|- [--preview]` take one JSON document. `preview: true` in the JSON or `--preview` writes nothing. The report has `rows` (statuses `change`/`nothing`/`held` in preview; `changed`/`nothing`/`held`/`uncertain` on apply), `counts` and `notes`; each row carries `current`, `requested`, `observed` after apply, `flags`, and `members` for a group. A rerun compares against live Canvas, so an applied row reads `nothing`.
+
+`set_submission` (one ordinary submission PUT per row; a row names exactly one of `student` or `group`):
+
+```json
+{"course":"CS8","assignment_id":10,"rows":[
+  {"student":"pikachu","grade":"85%","comment":"Nice revision.","expected":{"attempt":1,"entered_score":"70"}},
+  {"student":"eevee","days_late":"1.5"},
+  {"student":"mew","excused":false,"grade":"9"},
+  {"group":"Blue","grade":"8","comment":"Shared feedback"}]}
+```
+
+`grade` is points (`9`, `9.5`), a percent (`85%`), `complete`/`incomplete`, or a grading-scheme value (`B+`). Lateness is `days_late` (decimal 24-hour days; `0`/`none` on time) or `seconds_late`. `excused` true excuses, false removes the excuse. `missing: true` sets Canvas's Missing status. `comment` goes to the student (`comment_attempt` attaches it to an attempt; a group row sends it to every member). `expected` (`attempt`, `entered_score`, `due_at`, `seconds_late`, `late_policy_status`, `unsubmitted`, `ungraded`) holds a row whose Canvas values changed. `excused: true` with a grade or lateness, and `missing: true` with lateness or `excused: true`, are held. A group row combining an excuse change with a grade, lateness, Missing or a comment runs the excuses first, then the grade or lateness, then the comment, and stops at the first step that fails or is uncertain. An already-excused member keeps the excuse under a shared group grade (flag `kept_excused`).
+
+`set_quiz_result` (one save per student; unnamed items, comments and fudge points stay as read):
+
+```json
+{"course":"CS8","assignment_id":20,"rows":[
+  {"student":"pikachu","expected_version":"900","fudge_points":"0","items":[{"item_id":"8001","points":"14","comment":""}]}]}
+```
+
+`fudge_points` is absolute in the quiz's points (`0` removes them; empty keeps them). An item's `comment` omitted keeps it; `""` clears it. A row whose `attempt` or `expected_version` no longer matches is held; one already matching is `nothing`.
+
+`clear_work` reports the same `rows` shape: a scoring lock is the `locked` flag, an excused student keeps the excuse (flag `excused`; their teacher comments are still deleted), and a shared group grade is cleared once per group.

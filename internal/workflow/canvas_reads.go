@@ -199,16 +199,21 @@ type Submission struct {
 	Attempt                       int                    `json:"attempt"`
 	Body                          string                 `json:"body"`
 	SubmittedAt                   *string                `json:"submitted_at"`
+	SubmittedAtKnown              bool                   `json:"-"`
 	GradedAt                      *string                `json:"graded_at"`
 	CachedDueDate                 *string                `json:"cached_due_date"`
 	CachedDueDatePresent          bool                   `json:"-"`
 	Type                          string                 `json:"submission_type"`
 	State                         string                 `json:"workflow_state"`
 	Score                         *json.Number           `json:"score"`
+	EnteredGrade                  *string                `json:"entered_grade"`
 	EnteredScore                  *json.Number           `json:"entered_score"`
+	EnteredScoreKnown             bool                   `json:"-"`
 	PointsDeducted                *json.Number           `json:"points_deducted"`
 	Excused                       bool                   `json:"excused"`
+	ExcusedKnown                  bool                   `json:"-"`
 	Missing                       bool                   `json:"missing"`
+	MissingKnown                  bool                   `json:"-"`
 	Late                          bool                   `json:"late"`
 	LateKnown                     bool                   `json:"-"`
 	LatePolicyStatus              *string                `json:"late_policy_status"`
@@ -226,6 +231,7 @@ type Submission struct {
 	User                          CanvasUser             `json:"user"`
 	HistoryPresent                bool                   `json:"-"`
 	Grade                         *string                `json:"grade"`
+	GradeKnown                    bool                   `json:"-"`
 	History                       []Submission           `json:"submission_history"`
 	Attachments                   []Attachment           `json:"attachments"`
 	Comments                      []SubmissionComment    `json:"submission_comments"`
@@ -265,6 +271,11 @@ func (s *Submission) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	_, s.HistoryPresent = fields["submission_history"]
+	_, s.SubmittedAtKnown = fields["submitted_at"]
+	_, s.EnteredScoreKnown = fields["entered_score"]
+	_, s.ExcusedKnown = fields["excused"]
+	_, s.MissingKnown = fields["missing"]
+	_, s.GradeKnown = fields["grade"]
 	s.CachedDueDatePresent = len(decoded.CachedDueDate) > 0
 	if s.CachedDueDatePresent {
 		if bytes.Equal(bytes.TrimSpace(decoded.CachedDueDate), []byte("null")) {

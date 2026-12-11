@@ -1,7 +1,6 @@
 package workflow
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,15 +20,19 @@ import (
 // with student 5, whose result has a graded essay (12/15) and fudge points
 // `fudge`, and student 6, who has no attempt.
 type fudgeFixture struct {
-	s     *Service
-	mu    sync.Mutex
-	fudge string
-	posts []map[string]any
+	s            *Service
+	mu           sync.Mutex
+	fudge        string
+	posts        []map[string]any
+	itemScore    string
+	itemComment  string
+	version      string
+	quizPossible string
 }
 
 func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 	t.Helper()
-	f := &fudgeFixture{fudge: fudge}
+	f := &fudgeFixture{fudge: fudge, itemScore: "12.0", itemComment: "<p>Kept.</p>", version: "900", quizPossible: "20"}
 	assignment := fixtureAssignment()
 	assignment.NewQuiz = true
 	assignmentJSON, _ := json.Marshal(assignment)
@@ -42,7 +45,10 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		total := func() float64 {
-			v := 17.0
+			v := 5.0
+			var item float64
+			fmt.Sscan(f.itemScore, &item)
+			v += item
 			if f.fudge != "null" {
 				var x float64
 				fmt.Sscan(f.fudge, &x)
@@ -57,6 +63,8 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 			w.Write(assignmentJSON)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/courses/1/assignments/10/submissions":
 			w.Write(subsJSON)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/courses/1/assignments/10/submissions/5":
+			_ = json.NewEncoder(w).Encode(withQuiz)
 		case strings.HasSuffix(r.URL.Path, "/external_tools/sessionless_launch"):
 			w.Header().Set("Content-Type", "text/html")
 			io.WriteString(w, `<script>window.ENV={"ACCOUNT_ID":7,"NEW_QUIZZES":{"signature":"sig","params":{"backend_url":"https://backend.instructure.com"}}};</script>`)
@@ -67,9 +75,10 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 		case r.URL.Path == "/api/participant_sessions/ps1/grade":
 			io.WriteString(w, `{"host":"https://quiz.instructure.com","token":"grading-token","quiz_api_quiz_session_id":"qs1"}`)
 		case r.URL.Path == "/api/quiz_sessions/qs1":
-			fmt.Fprintf(w, `{"authoritative_result":{"id":"900","fudge_points":%s,"score":%v,"points_possible":20.0}}`, f.fudge, total())
-		case r.URL.Path == "/api/quiz_sessions/qs1/results/900/session_item_results":
-			io.WriteString(w, `[{"item_id":"8001","attempt":2,"score":12.0,"points_possible":15.0,"position":1,"graded_at":"2026-10-07T13:00:00Z","grading_method":"manual_grading","feedback":{"item_feedback":{},"grader_feedback":{"content":"<p>Kept.</p>"}},"scored_data":{"grade_status":"graded","value":"<p>x</p>"}},{"item_id":"8002","attempt":2,"score":5.0,"points_possible":5.0,"position":2,"graded_at":null,"grading_method":"auto","feedback":{},"scored_data":{"value":"a"}}]`)
+			fmt.Fprintf(w, `{"authoritative_result":{"id":"%s","fudge_points":%s,"score":%v,"points_possible":%s}}`, f.version, f.fudge, total(), f.quizPossible)
+		case r.URL.Path == "/api/quiz_sessions/qs1/results/"+f.version+"/session_item_results":
+			comment, _ := json.Marshal(f.itemComment)
+			fmt.Fprintf(w, `[{"item_id":"8001","attempt":2,"score":%s,"points_possible":15.0,"position":1,"graded_at":"2026-10-07T13:00:00Z","grading_method":"manual_grading","feedback":{"item_feedback":{},"grader_feedback":{"content":%s}},"scored_data":{"grade_status":"graded","value":"<p>x</p>"}},{"item_id":"8002","attempt":2,"score":5.0,"points_possible":5.0,"position":2,"graded_at":null,"grading_method":"auto","feedback":{},"scored_data":{"value":"a"}}]`, f.itemScore, comment)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/quiz_sessions/qs1/results":
 			var body map[string]any
 			dec := json.NewDecoder(r.Body)
@@ -81,6 +90,10 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 			} else {
 				f.fudge = "null"
 			}
+			item := body["results"].([]any)[0].(map[string]any)
+			f.itemScore = item["score"].(json.Number).String()
+			f.itemComment = item["feedback"].(map[string]any)["graderFeedback"].(map[string]any)["content"].(string)
+			f.version = "901"
 			w.WriteHeader(http.StatusCreated)
 			fmt.Fprintf(w, `{"id":"901","score":%v,"points_possible":20.0}`, total())
 		default:
@@ -115,64 +128,3 @@ func (f *fudgeFixture) ref(t *testing.T, user int64) string {
 	return st.Ref
 }
 
-func TestFudgePointsPreviewWritesNothing(t *testing.T) {
-	f := newFudgeFixture(t, "2")
-	report, err := f.s.SetFudgePoints(context.Background(), "TEST", 10, []FudgeTarget{{Student: f.ref(t, 5), Points: domain.MustDecimal("3.5")}}, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.posts) != 0 {
-		t.Fatalf("preview wrote: %v", f.posts)
-	}
-	row := report.Rows[0]
-	if row.Status != "change" || row.Current != "2" || row.New != "3.5" || row.QuizTotal != "19/20, 20.5 after" {
-		t.Fatalf("preview row wrong: %+v", row)
-	}
-}
-
-func TestFudgePointsChangeKeepsItems(t *testing.T) {
-	f := newFudgeFixture(t, "2")
-	report, err := f.s.SetFudgePoints(context.Background(), "TEST", 10, []FudgeTarget{{Student: f.ref(t, 5), Points: domain.MustDecimal("-1")}}, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.posts) != 1 || report.Rows[0].Status != "changed" || report.Rows[0].QuizTotal != "16/20" {
-		t.Fatalf("expected one write and 16/20: posts=%d row=%+v", len(f.posts), report.Rows[0])
-	}
-	body := f.posts[0]
-	if body["fudge_points"] != json.Number("-1") {
-		t.Fatalf("fudge_points sent %v", body["fudge_points"])
-	}
-	results := body["results"].([]any)
-	first := results[0].(map[string]any)
-	if len(results) != 2 || first["score"] != json.Number("12.0") || first["feedback"].(map[string]any)["graderFeedback"].(map[string]any)["content"] != "<p>Kept.</p>" {
-		t.Fatalf("items must go back as read: %#v", results)
-	}
-}
-
-func TestFudgePointsRemoveSendsNullAndRerunWritesNothing(t *testing.T) {
-	f := newFudgeFixture(t, "2")
-	ref := f.ref(t, 5)
-	targets := []FudgeTarget{{Student: ref, Points: domain.MustDecimal("0")}}
-	if _, err := f.s.SetFudgePoints(context.Background(), "TEST", 10, targets, false); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.posts) != 1 || f.posts[0]["fudge_points"] != nil {
-		t.Fatalf("removing should send null once: %v", f.posts)
-	}
-	report, err := f.s.SetFudgePoints(context.Background(), "TEST", 10, targets, false)
-	if err != nil || len(f.posts) != 1 || report.Rows[0].Status != "nothing" {
-		t.Fatalf("rerun should write nothing: err=%v posts=%d row=%+v", err, len(f.posts), report.Rows[0])
-	}
-}
-
-func TestFudgePointsHoldsUnknownAndNoAttempt(t *testing.T) {
-	f := newFudgeFixture(t, "null")
-	report, err := f.s.SetFudgePoints(context.Background(), "TEST", 10, []FudgeTarget{{Student: "nobody", Points: domain.MustDecimal("1")}, {Student: f.ref(t, 6), Points: domain.MustDecimal("1")}}, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.posts) != 0 || report.Counts["held"] != 2 {
-		t.Fatalf("both should hold with nothing written: posts=%d rows=%+v", len(f.posts), report.Rows)
-	}
-}

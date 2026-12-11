@@ -148,54 +148,55 @@ type ClearWorkInput struct {
 	Preview      bool   `json:"preview,omitempty" jsonschema:"Report the plan without writing to Canvas"`
 }
 
-type FudgePointsInput struct {
-	Course       string             `json:"course" jsonschema:"Configured course nickname"`
-	AssignmentID int64              `json:"assignment_id" jsonschema:"Canvas assignment ID of the New Quiz"`
-	Students     []FudgePointsEntry `json:"students" jsonschema:"Each student and the fudge points their quiz result should hold"`
-	Preview      bool               `json:"preview,omitempty" jsonschema:"Report current and new fudge points and the quiz total without writing to Canvas"`
-}
-
-type SetGradeInput struct {
+type SetSubmissionInput struct {
 	Course       string          `json:"course" jsonschema:"Configured course nickname"`
 	AssignmentID int64           `json:"assignment_id" jsonschema:"Canvas assignment ID (for a graded discussion, its assignment_id, not the discussion topic ID)"`
-	Students     []SetGradeEntry `json:"students" jsonschema:"Each student and the grade to enter"`
-	Preview      bool            `json:"preview,omitempty" jsonschema:"Report current and new grades and Canvas's late deduction without writing to Canvas"`
+	Rows         []SubmissionRow `json:"rows" jsonschema:"One row per student or group; each asks for at least one of grade, lateness, excused, missing or comment"`
+	Preview      bool            `json:"preview,omitempty" jsonschema:"Report current and new values without writing to Canvas"`
 }
 
-type SetGradeEntry struct {
-	Student string `json:"student" jsonschema:"student_ref or saved alias"`
-	Points  string `json:"points" jsonschema:"Exact grade to enter in the assignment's points, as a decimal, before any late deduction"`
+type SubmissionRow struct {
+	Student        string              `json:"student,omitempty" jsonschema:"student_ref or saved alias; exactly one of student or group"`
+	Group          string              `json:"group,omitempty" jsonschema:"Canvas group ID or exact group name in the assignment's group set, for a shared group grade"`
+	Grade          string              `json:"grade,omitempty" jsonschema:"Points (9, 9.5), a percent (85%), complete or incomplete, or a grading-scheme value such as B+, entered before Canvas's late policy"`
+	DaysLate       string              `json:"days_late,omitempty" jsonschema:"Decimal 24-hour days late; 0 or none marks on time"`
+	SecondsLate    *int64              `json:"seconds_late,omitempty" jsonschema:"Exact seconds late, instead of days_late"`
+	Excused        *bool               `json:"excused,omitempty" jsonschema:"true excuses the student, false removes the excuse"`
+	Missing        bool                `json:"missing,omitempty" jsonschema:"Set Canvas's Missing status"`
+	Comment        string              `json:"comment,omitempty" jsonschema:"Plain-text comment to the student"`
+	CommentAttempt *int                `json:"comment_attempt,omitempty" jsonschema:"Attach the comment to this attempt"`
+	Expected       *SubmissionExpected `json:"expected,omitempty" jsonschema:"Values the row was prepared against; a row whose Canvas values differ is held"`
 }
 
-type SetLateInput struct {
-	Course       string         `json:"course" jsonschema:"Configured course nickname"`
-	AssignmentID int64          `json:"assignment_id" jsonschema:"Canvas assignment ID (for a graded discussion, its assignment_id, not the discussion topic ID)"`
-	Students     []SetLateEntry `json:"students" jsonschema:"Each student and the Days Late to enter"`
-	Preview      bool           `json:"preview,omitempty" jsonschema:"Report current and new Days Late without writing to Canvas"`
+type SubmissionExpected struct {
+	Attempt          *int   `json:"attempt,omitempty" jsonschema:"Must equal the submission's attempt"`
+	EnteredScore     string `json:"entered_score,omitempty" jsonschema:"Decimal, or none for no grade"`
+	DueAt            string `json:"due_at,omitempty" jsonschema:"The student's effective due date, RFC3339 or none"`
+	SecondsLate      *int64 `json:"seconds_late,omitempty"`
+	LatePolicyStatus string `json:"late_policy_status,omitempty" jsonschema:"late, missing, extended, none or unset"`
+	Unsubmitted      bool   `json:"unsubmitted,omitempty" jsonschema:"Nothing has been submitted"`
+	Ungraded         bool   `json:"ungraded,omitempty" jsonschema:"No grade is entered and the student is not excused"`
 }
 
-type SetLateEntry struct {
-	Student string `json:"student" jsonschema:"student_ref or saved alias"`
-	Days    string `json:"days" jsonschema:"Days Late as the gradebook shows it: a decimal number of 24-hour days, or 0 or none to mark on time"`
+type SetQuizResultInput struct {
+	Course       string          `json:"course" jsonschema:"Configured course nickname"`
+	AssignmentID int64           `json:"assignment_id" jsonschema:"Canvas assignment ID of the New Quiz"`
+	Rows         []QuizResultRow `json:"rows" jsonschema:"One row per student; each asks for fudge_points or items"`
+	Preview      bool            `json:"preview,omitempty" jsonschema:"Report current and new values and the quiz total without writing to Canvas"`
 }
 
-type ItemScoreInput struct {
-	Course       string           `json:"course" jsonschema:"Configured course nickname"`
-	AssignmentID int64            `json:"assignment_id" jsonschema:"Canvas assignment ID of the New Quiz"`
-	Scores       []ItemScoreEntry `json:"scores" jsonschema:"Each student, item and the points that item should hold"`
-	Preview      bool             `json:"preview,omitempty" jsonschema:"Report current and new item points without writing to Canvas"`
+type QuizResultRow struct {
+	Student         string           `json:"student" jsonschema:"student_ref or saved alias"`
+	Attempt         *int             `json:"attempt,omitempty" jsonschema:"Must equal the live attempt; omitted means the latest"`
+	ExpectedVersion string           `json:"expected_version,omitempty" jsonschema:"The result version from pull_work or a preview; a row saved since is held"`
+	FudgePoints     string           `json:"fudge_points,omitempty" jsonschema:"Exact fudge points in the quiz's points; 0 removes them; empty keeps them"`
+	Items           []QuizItemChange `json:"items,omitempty" jsonschema:"Item points and comments to change; unnamed items stay as they are"`
 }
 
-type ItemScoreEntry struct {
-	Student string `json:"student" jsonschema:"student_ref or saved alias"`
-	ItemID  string `json:"item_id" jsonschema:"The item's ID in the student's quiz result (the written item's item_id or entry_id from the pull)"`
-	Points  string `json:"points" jsonschema:"Exact points the item should hold, as a decimal, 0 or more"`
-	Comment string `json:"comment,omitempty" jsonschema:"Plain-text item comment; omit to leave the item's comment as it is"`
-}
-
-type FudgePointsEntry struct {
-	Student string `json:"student" jsonschema:"student_ref or saved alias"`
-	Points  string `json:"points" jsonschema:"Exact fudge points the result should hold, in the quiz's own points, as a decimal; negative deducts, 0 removes them"`
+type QuizItemChange struct {
+	ItemID  string  `json:"item_id" jsonschema:"The item's ID in the result, as pull_work reports it"`
+	Points  string  `json:"points" jsonschema:"Exact points the item should hold, 0 or more"`
+	Comment *string `json:"comment,omitempty" jsonschema:"Plain-text item comment; omit to keep it, empty string clears it"`
 }
 
 type RetakeInput struct {
@@ -426,7 +427,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "clear_work", "Remove the entered grades and/or the teacher's own comments from one assignment's submissions, so the gradebook and comments are empty again. Students' own comments, submitted work and files are never touched. Held, with the reason and nothing removed: an excused student, a student locked by a teacher-final scoring lock, an anonymous, moderated or group-graded assignment, and a closed grading period. Preview first to see each student's grade and number of comments to delete; then write after the teacher's go-ahead. After writing it reads the submissions back and holds any student whose grade or comment is still present. A quiz's item points and fudge points are not changed, so check quizzes in SpeedGrader.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
+	addActionTool(server, "clear_work", "Remove the entered grades and/or the teacher's own comments from one assignment's submissions, so the gradebook and comments are empty again. Students' own comments, submitted work and files are never touched. An excused student keeps the excuse (no grade write; their teacher comments are still deleted), a teacher-final scoring lock is flagged `locked` rather than held, and a shared group grade is cleared once per group with its members listed. Refused: anonymous, moderated and closed-grading-period assignments. Preview first to see each row's grade and number of comments to delete (statuses change/nothing/held); then write after the teacher's go-ahead (changed/nothing/held/uncertain). After writing it reads the submissions back and holds any row whose grade or comment is still present. A quiz's item points and fudge points are not changed, so check quizzes in SpeedGrader.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
 		args := []string{"clear-work", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		if in.Grades {
 			args = append(args, "--grades")
@@ -439,48 +440,19 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "set_fudge_points", "Set, change or remove the fudge points on named students' New Quiz results, as the teacher would in SpeedGrader. Each value is the exact amount the result should hold (not an amount to add), in the quiz's own points; 0 removes them. Every item score and item comment stays as Canvas has it. Preview first to show each student's current and new fudge points and quiz total; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, no quiz attempt, an excused student, a teacher-final scoring lock, or a result that could not be read. Not for anonymous, moderated, or closed-period assignments. The honest-effort floor sets its own fudge points through post_results; use this only for an adjustment the teacher asked for.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in FudgePointsInput) (TextOutput, error) {
-		args := []string{"fudge-points", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
-		for _, st := range in.Students {
-			args = append(args, st.Student+"="+st.Points)
+	addActionTool(server, "set_submission", "Write grade, lateness, excuse, Missing status and comments for named students or groups on an ordinary assignment or graded discussion, through Canvas's submission endpoint: one write per row, carrying only what the row asks for. A grade is points, a percent, complete/incomplete or a grading-scheme value, entered before Canvas applies its own late policy. A group row writes a shared group grade once and sends its comment to every member; an already-excused member keeps the excuse (flag kept_excused). A row combining an excuse change with a grade, lateness or comment runs the excuses first, then the grade or lateness, then the comment, and stops at the first step that fails or is uncertain. Preview shows current and new values, flags and holds; the apply never retries, and a timeout is reported uncertain. Held with the reason and nothing written: bad input, an unknown or duplicate student, no submission, a changed expected value, a typed grade on a New Quiz (use set_quiz_result), or a grade on a not-graded assignment. Refused: anonymous, moderated, closed-period, checkpointed-discussion and classic-quiz assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetSubmissionInput) (TextOutput, error) {
+		args, err := s.batchInputArgs(in)
+		if err != nil {
+			return TextOutput{}, err
 		}
-		if in.Preview {
-			args = append(args, "--preview")
-		}
-		return s.longCommand(ctx, args...)
+		return s.longCommand(ctx, append([]string{"set-submission"}, args...)...)
 	})
-	addActionTool(server, "set_grade", "Enter a teacher-directed grade on named students' submissions to an ordinary assignment or graded discussion, as the teacher would type it in the gradebook: for a replacement or adjusted score the teacher asked for, not for scoring work (post_results does that). Each value is the exact grade in the assignment's points, before late deduction; Canvas applies its own late policy to it. Only the grade changes: the rubric assessment, comments and submitted work stay as they are. Preview first to show each student's current grade, late deduction and new grade; write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown or duplicate student, a negative grade, no submission (not assigned), an excused student, or a teacher-final scoring lock. Refused: New Quizzes (use set_fudge_points), anonymous, moderated, shared group-grade, closed-period, checkpointed-discussion, and pass/fail assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetGradeInput) (TextOutput, error) {
-		args := []string{"set-grade", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
-		for _, st := range in.Students {
-			args = append(args, st.Student+"="+st.Points)
+	addActionTool(server, "set_quiz_result", "Set New Quiz item points, item comments and fudge points on named students' results, as the teacher would in SpeedGrader. Each value is exact, not an amount to add. Items and fudge go in one save per student; unnamed items, comments and fudge points stay as Canvas has them. Preview shows each row's current values, quiz total and version; a row whose version changed since is held. Held with the reason and nothing written: an unknown or duplicate student, no attempt, attempt or version mismatch, an item not in the result (a blank answer has no row and already counts 0), negative points, or an unreadable result. Refused: not a New Quiz, anonymous, moderated and closed-period assignments. Locks and excuses are flagged, not held.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
+		args, err := s.batchInputArgs(in)
+		if err != nil {
+			return TextOutput{}, err
 		}
-		if in.Preview {
-			args = append(args, "--preview")
-		}
-		return s.longCommand(ctx, args...)
-	})
-	addActionTool(server, "set_late", "Enter the gradebook's Days Late for named students on an assignment or graded discussion, when the teacher asks for it (for example to excuse lateness or correct a wrong late count). Each value is the number of 24-hour days late as a decimal, or 0 or none to mark the work on time. Canvas applies its own late policy to the grade; the score, rubric assessment and comments are not touched. This is the teacher's explicit request, so no scoring lock or other Engine policy stops it: only an unknown or duplicate student, a negative value, or no submission (not assigned) is held, with the reason and nothing written, and Canvas may still refuse it. Preview first to show each student's current and new Days Late; write after the teacher's go-ahead.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetLateInput) (TextOutput, error) {
-		args := []string{"set-late", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
-		for _, st := range in.Students {
-			args = append(args, st.Student+"="+st.Days)
-		}
-		if in.Preview {
-			args = append(args, "--preview")
-		}
-		return s.longCommand(ctx, args...)
-	})
-	addActionTool(server, "set_item_score", "Set one New Quiz item's points and comment on named students' results, as the teacher would in SpeedGrader: the manual fallback when post_results holds a student's item scores. Each value is the exact points the item should hold (it does not change the item's maximum for the quiz; set_quiz_points does that). Several items for one student are saved together; every other item and the fudge points stay as Canvas has them. Preview first, write after the teacher's go-ahead. Held, with the reason and nothing written: an unknown student, an item not in the student's result (a blank answer has no row and already counts 0), no quiz attempt, an excused student, a teacher-final scoring lock, or an unreadable result. Not for anonymous, moderated, or closed-period assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ItemScoreInput) (TextOutput, error) {
-		args := []string{"item-score", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
-		for _, sc := range in.Scores {
-			args = append(args, sc.Student+":"+sc.ItemID+"="+sc.Points)
-			if sc.Comment != "" {
-				args = append(args, "--comment", sc.Comment)
-			}
-		}
-		if in.Preview {
-			args = append(args, "--preview")
-		}
-		return s.longCommand(ctx, args...)
+		return s.longCommand(ctx, append([]string{"set-quiz-result"}, args...)...)
 	})
 	addActionTool(server, "pull_parent_report", "Read Canvas assignment facts for parent updates into a pseudonymized report. Defaults to the current grading period; choose an inclusive date range or named period for another scope. Released scores and submission evidence are current as of the pull; future work is listed separately. No contacts are included.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReportInput) (TextOutput, error) {
 		args := append(append([]string{"parent-report"}, in.Courses...), in.Students...)
@@ -698,7 +670,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_fudge_points", "set_grade", "set_late", "set_item_score", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "assign_modules_by_tag", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_group_set", "pull_group_memberships", "pull_assignment_dates", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "copy_module", "pull_assignment", "pull_quiz", "list_rubrics", "pull_rubric", "pull_page", "replace_text", "pull_discussion", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "start_parent_review", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
 		return true
 	default:
 		return false
@@ -847,7 +819,7 @@ func runGraceful(ctx context.Context, cmd *exec.Cmd) error {
 func exit3Outcome(args []string) string {
 	if len(args) > 0 {
 		switch args[0] {
-		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "assign-modules", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state":
+		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "assign-modules", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result":
 			return "partial"
 		}
 	}

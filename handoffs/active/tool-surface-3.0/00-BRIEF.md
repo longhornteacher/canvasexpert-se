@@ -117,7 +117,7 @@ These apply in every slice; slice files refer to them by number.
 - The same goes for an excused student: the flag is `excused`, plus `unexcuses` when the write would clear the excuse.
 
 **B5. Never re-send what may have landed.**
-- One write per row, never retried automatically.
+- One write per row, except the per-member writes required for group excuses and related group grading in B6. Never retry a write automatically; report each member's outcome and keep processing independent members.
 - A timeout or connection loss after sending is `uncertain`, with "check before repeating"; never `held`.
 - A rerun compares against live Canvas, so an applied row reads `nothing`. That comparison is the receipt for direct writes; they write no run files.
 - **Order of checks for every row,** in every direct write (`set_submission`, `set_quiz_result`, `set_dates`, `clear_work`). A successful apply changes the very baseline the row was guarded with (the entered score, the quiz result version, the override's dates), so "already done" must be checked before "stale":
@@ -128,14 +128,16 @@ These apply in every slice; slice files refer to them by number.
 - A comment counts as present when an identical text from the same Canvas user already exists on that submission. Get the user once from `/api/v1/users/self`. This keeps a retried comment from reaching the student twice.
 
 **B6. Shared group grades.** These are assignments with a group set and not `grade_group_students_individually`.
-- Canvas applies a grade, excuse or lateness written to one member to the whole group.
+- Canvas applies a grade or lateness written to one member to the group, but an excuse applies only to the named member. A shared grade skips other members who are already excused. Source evidence: Canvas `abstract_assignment.rb` at `1c9f0bb`, lines 2356–2396 and 2509–2513; live verification remains pending.
 - So a row may name the group (`group`: Canvas group ID or exact group name in the assignment's group set).
 - A group row:
-  - writes once, to the member with the lowest Canvas user ID that has a submission;
+  - writes a shared grade or lateness once, to the member with the lowest Canvas user ID that has a submission. An already excused member stays excused (as Canvas does): preview and result flag that member `kept_excused`. To grade them too, the teacher first removes the excuse (developer decision 2026-12-11);
+  - applies an excuse or excuse removal to each member separately; report each outcome, including partial or uncertain results, and do not repeat accepted writes;
+  - a row that combines an excuse change with a grade, lateness, Missing or a comment runs in order: per-member excuse writes first, then the shared grade or lateness, then the comment. A step that fails or is uncertain stops the later steps for that row; report each member's outcome and what was not sent (developer decision 2026-12-11);
   - sends its comment with `comment[group_comment]=true`, so every member sees it;
   - re-reads every member; preview and result list them all, with flag `group_write`.
 - Student rows on such an assignment:
-  - **Grade, excuse or lateness:** held unless every member of that group is named with identical values for those fields, in which case they collapse into one group write.
+  - **Grade, excuse or lateness:** held unless every member of that group is named with identical values for those fields, in which case they follow the group-row rules above.
   - **Comments stay private.** A student row's comment goes to that student alone, as an individual comment (no `group_comment`), whether or not its grade collapsed into a group write. The comments in collapsed rows may differ. Only a row that names the group broadcasts a comment.
 - A group row on an individually graded or non-group assignment is held: "this assignment is graded per student; name the students".
 

@@ -224,6 +224,11 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	if err := save(); err != nil {
 		return err
 	}
+	for id, comment := range comments {
+		if comment == "" {
+			delete(comments, id)
+		}
+	}
 	version, err := g.PostScores(ctx, want, comments)
 	if err != nil {
 		*o = failedOutcome(err)

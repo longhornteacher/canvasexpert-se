@@ -9,6 +9,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"canvasexpertse/internal/domain"
+	"canvasexpertse/internal/workspace"
 )
 
 // clearFixture is a synthetic course with one ordinary points assignment (90)
@@ -106,11 +109,11 @@ func TestClearWorkPreviewWritesNothing(t *testing.T) {
 	if len(f.writes) != 0 {
 		t.Fatalf("preview wrote to Canvas: %v", f.writes)
 	}
-	if report.Counts["clear"] != 2 {
+	if report.Counts["change"] != 2 {
 		t.Fatalf("expected both students to be planned for clearing, got %v", report.Counts)
 	}
 	row := report.Rows[0]
-	if row.Grade != "88" || row.Comments != 1 || row.Kept != 1 {
+	if row.Current["grade"] != "88" || row.Current["teacher_comments"] != 1 || row.Current["student_comments_kept"] != 1 {
 		t.Fatalf("student 3 plan wrong: %+v", row)
 	}
 }
@@ -121,7 +124,7 @@ func TestClearWriteRemovesTeacherWorkAndKeepsStudentComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Counts["cleared"] != 2 || report.Counts["held"] != 0 {
+	if report.Counts["changed"] != 2 || report.Counts["held"] != 0 {
 		t.Fatalf("expected both students cleared, got %+v", report.Counts)
 	}
 	if f.grades[3] != "" {
@@ -154,5 +157,35 @@ func TestClearWorkNeedsAChoice(t *testing.T) {
 	f := newClearFixture(t)
 	if _, err := f.s.ClearWork(context.Background(), "TEST", 90, false, false, true); err == nil {
 		t.Fatal("expected an error when neither grades nor comments are chosen")
+	}
+}
+
+func TestClearWorkLockFlagsButDoesNotHold(t *testing.T) {
+	f := newClearFixture(t)
+	points, _ := domain.ParseDecimal("88")
+	maximum, _ := domain.ParseDecimal("100")
+	lock := workspace.ScoringLock{ScoringLockKey: workspace.ScoringLockKey{Origin: f.s.Client.Origin(), CourseID: 1, AssignmentID: 90, UserID: 3, Attempt: 1}, Points: points, Maximum: maximum}
+	if err := workspace.SaveScoringLock(f.s.Root, lock); err != nil {
+		t.Fatal(err)
+	}
+	report, err := f.s.ClearWork(context.Background(), "TEST", 90, true, true, true)
+	if err != nil || report.Rows[0].Status != "change" || !containsString(report.Rows[0].Flags, "locked") {
+		t.Fatalf("a lock must flag, not hold: err=%v row=%+v", err, report.Rows[0])
+	}
+}
+
+func TestClearWorkClearsSharedGroupGradeOnceAndKeepsExcuse(t *testing.T) {
+	var events []string
+	s := groupExcuseFixture(t, map[int]bool{10: false, 11: true}, false, &events)
+	report, err := s.ClearWork(context.Background(), "TEST", 10, true, false, false)
+	if err != nil || len(report.Rows) != 1 {
+		t.Fatalf("err=%v report=%+v", err, report)
+	}
+	row := report.Rows[0]
+	if row.Status != "changed" && row.Status != "held" || len(row.Members) != 2 || !containsString(row.Flags, "excused") || !containsString(row.Flags, "group_write") {
+		t.Fatalf("group row wrong: %+v", row)
+	}
+	if fmt.Sprint(events) != "[put:10 grade]" {
+		t.Fatalf("the shared grade must be cleared once through one member: %v", events)
 	}
 }

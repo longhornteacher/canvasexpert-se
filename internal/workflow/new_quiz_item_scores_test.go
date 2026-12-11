@@ -453,6 +453,9 @@ func TestItemScoresGradeTheEarlierItemAndZeroTheEmptyCurrentRow(t *testing.T) {
 	if empty["itemId"] != "8001" || empty["score"] != float64(0) || empty["scoredData"].(map[string]any)["gradeStatus"] != "graded" {
 		t.Fatalf("the empty current row should be graded 0: %#v", empty)
 	}
+	if _, ok := empty["feedback"].(map[string]any)["graderFeedback"]; ok {
+		t.Fatalf("an omitted comment must not become an explicit clear: %#v", empty)
+	}
 }
 
 // fixtureUnnamed adds written item 8002 (quiz item 22) that no part names,

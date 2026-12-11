@@ -8,17 +8,6 @@ import (
 	"canvasexpertse/internal/workspace"
 )
 
-// ClearWorkRow is one student's plan or outcome for ClearWork.
-type ClearWorkRow struct {
-	StudentRef string `json:"student_ref"`
-	Alias      string `json:"alias"`
-	Status     string `json:"status"` // clear, nothing, cleared, held
-	Grade      string `json:"grade,omitempty"`
-	Comments   int    `json:"comments,omitempty"` // teacher comments to delete
-	Kept       int    `json:"kept,omitempty"`     // student's own comments, left alone
-	Reason     string `json:"reason,omitempty"`
-}
-
 type ClearWorkReport struct {
 	Course         string         `json:"course"`
 	AssignmentID   int64          `json:"assignment_id"`
@@ -27,17 +16,35 @@ type ClearWorkReport struct {
 	Grades         bool           `json:"grades"`
 	Comments       bool           `json:"comments"`
 	Counts         map[string]int `json:"counts,omitempty"`
-	Rows           []ClearWorkRow `json:"students"`
+	Rows           []DirectRow    `json:"rows"`
 	Notes          []string       `json:"notes,omitempty"`
+}
+
+// clearUnit is one student, or one group sharing a grade. A group's grade is
+// cleared once, through its representative; comments are deleted per submission.
+type clearUnit struct {
+	row         DirectRow
+	members     []clearMember
+	group       *directGroup
+	gradeUser   int64 // the one student the grade clear is sent to; 0 when none
+	gradeBefore string
+}
+
+type clearMember struct {
+	user     int64
+	st       workspace.Student
+	comments []int64
 }
 
 // ClearWork removes entered grades and the teacher's own submission comments
 // from one assignment. It never removes a student's own comments or their
-// submitted work, never touches an excused or teacher-final-locked student,
-// and in preview mode writes nothing. After a write it reads the submissions
-// back and reports any student whose grade or comments are still present.
+// submitted work. An excused student keeps the excuse (no grade write; the
+// teacher's comments are still deleted), and a scoring lock is flagged, not a
+// hold. A shared group grade is cleared once per group. In preview mode it
+// writes nothing. After a write it reads the submissions back and reports any
+// student whose grade or comments are still present.
 func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID int64, clearGrades, clearComments, preview bool) (ClearWorkReport, error) {
-	report := ClearWorkReport{Preview: preview, AssignmentID: assignmentID, Grades: clearGrades, Comments: clearComments}
+	report := ClearWorkReport{Preview: preview, AssignmentID: assignmentID, Grades: clearGrades, Comments: clearComments, Rows: []DirectRow{}}
 	if !clearGrades && !clearComments {
 		return report, fmt.Errorf("choose grades, comments, or both to clear")
 	}
@@ -54,8 +61,6 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 	switch {
 	case assignment.Anonymous || assignment.Moderated:
 		return report, fmt.Errorf("%q uses anonymous or moderated grading, which isn't supported", assignment.Name)
-	case assignment.GroupCategoryID != nil && *assignment.GroupCategoryID > 0 && (assignment.GradeGroupStudentsIndividually == nil || !*assignment.GradeGroupStudentsIndividually):
-		return report, fmt.Errorf("%q is graded as a shared group grade; clear it from the group's own page, not per student", assignment.Name)
 	case assignment.InClosedGradingPeriod:
 		return report, fmt.Errorf("%q is in a closed grading period", assignment.Name)
 	}
@@ -63,36 +68,11 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 		report.Notes = append(report.Notes, "This is a quiz. Canvas holds quiz item points and fudge points in the quiz result, which this command does not change; the grade and comments are cleared from the gradebook only. Check the quiz in SpeedGrader.")
 	}
 
-	students, err := workspace.OpenStudents(s.Root)
+	roster, err := s.directStudents(ctx, course.ID)
 	if err != nil {
 		return report, err
 	}
-	enrollments, err := StudentEnrollments(ctx, s.Client, course.ID)
-	if err != nil {
-		return report, err
-	}
-	byUser := map[int64]workspace.Student{}
-	var users []int64
-	for _, en := range enrollments {
-		id := en.UserID
-		if id == 0 {
-			id = en.User.ID
-		}
-		if _, seen := byUser[id]; id <= 0 || en.State != "active" || seen {
-			continue
-		}
-		st, e := students.Upsert(s.Client.Origin(), id, en.User.Name, en.User.ShortName, en.User.SISID, en.User.Login)
-		if e != nil {
-			return report, e
-		}
-		byUser[id] = st
-		users = append(users, id)
-	}
-	if err = students.Save(); err != nil {
-		return report, err
-	}
-	sort.Slice(users, func(i, j int) bool { return users[i] < users[j] })
-
+	sort.Slice(roster, func(i, j int) bool { return roster[i].UserID < roster[j].UserID })
 	read := func() (map[int64]Submission, error) {
 		subs, e := Submissions(ctx, s.Client, course.ID, assignmentID, true)
 		m := map[int64]Submission{}
@@ -106,63 +86,42 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 		return report, err
 	}
 
-	type plan struct {
-		row      ClearWorkRow
-		user     int64
-		attempt  int
-		grade    bool
-		comments []int64
+	shared := assignment.GroupCategoryID != nil && *assignment.GroupCategoryID > 0 &&
+		(assignment.GradeGroupStudentsIndividually == nil || !*assignment.GradeGroupStudentsIndividually)
+	var groups []directGroup
+	if shared {
+		if groups, err = s.directGroups(ctx, course.ID, *assignment.GroupCategoryID, roster); err != nil {
+			return report, fmt.Errorf("read assignment groups: %w", err)
+		}
 	}
-	var plans []*plan
-	for _, user := range users {
-		st := byUser[user]
-		alias := st.Alias
-		if !s.Config.Aliases {
-			alias = st.Name
-		}
-		p := &plan{row: ClearWorkRow{StudentRef: st.Ref, Alias: alias}, user: user}
-		plans = append(plans, p)
-		sub, ok := subs[user]
-		if !ok {
-			p.row.Status = "nothing"
+	inGroup := map[int64]bool{}
+	var units []*clearUnit
+	for i := range groups {
+		if len(groups[i].members) == 0 {
 			continue
 		}
-		p.attempt = sub.Attempt
-		if sub.Excused {
-			p.row.Status, p.row.Reason = "held", "excused; clear it in the gradebook if that is intended"
-			continue
+		u := &clearUnit{group: &groups[i]}
+		for _, m := range groups[i].members {
+			inGroup[m.UserID] = true
+			u.members = append(u.members, clearMember{user: m.UserID, st: m})
 		}
-		if clearGrades && sub.Grade != nil && *sub.Grade != "" {
-			p.grade = true
-			p.row.Grade = *sub.Grade
-		}
-		if clearComments {
-			for _, c := range sub.Comments {
-				// A student's own comments are their work, not the teacher's.
-				if c.AuthorID == user {
-					p.row.Kept++
-					continue
-				}
-				p.comments = append(p.comments, c.ID)
-			}
-			p.row.Comments = len(p.comments)
-		}
-		if !p.grade && len(p.comments) == 0 {
-			p.row.Status = "nothing"
-			continue
-		}
-		if reason := s.scoringLockHold(course.ID, assignmentID, user, sub.Attempt); reason != "" {
-			p.row.Status, p.row.Reason = "held", reason
-			continue
-		}
-		p.row.Status = "clear"
+		units = append(units, u)
 	}
+	for _, st := range roster {
+		if !inGroup[st.UserID] {
+			units = append(units, &clearUnit{members: []clearMember{{user: st.UserID, st: st}}})
+		}
+	}
+	sort.SliceStable(units, func(i, j int) bool { return units[i].members[0].user < units[j].members[0].user })
 
+	for _, u := range units {
+		s.planClearUnit(ctx, u, subs, assignment, clearGrades, clearComments, s.Config.Aliases)
+	}
 	finish := func() {
 		report.Counts = map[string]int{}
-		for _, p := range plans {
-			report.Rows = append(report.Rows, p.row)
-			report.Counts[p.row.Status]++
+		for _, u := range units {
+			report.Rows = append(report.Rows, u.row)
+			report.Counts[u.row.Status]++
 		}
 	}
 	if preview {
@@ -170,56 +129,158 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 		return report, nil
 	}
 
-	for _, p := range plans {
-		if p.row.Status != "clear" {
+	for _, u := range units {
+		if u.row.Status != "change" {
 			continue
 		}
-		base := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", course.ID, assignmentID, p.user)
-		if p.grade {
-			if e := s.Client.Write(ctx, "PUT", base, map[string]any{"submission": map[string]any{"posted_grade": ""}}, nil); e != nil {
-				p.row.Status, p.row.Reason = "held", "Canvas did not clear the grade: "+e.Error()
-				continue
-			}
-		}
-		failed := ""
-		for _, id := range p.comments {
-			if e := s.Client.Write(ctx, "DELETE", fmt.Sprintf("%s/comments/%d", base, id), nil, nil); e != nil {
-				failed = "Canvas did not delete a comment: " + e.Error()
-				break
-			}
-		}
-		if failed != "" {
-			p.row.Status, p.row.Reason = "held", failed
-			continue
-		}
-		p.row.Status = "cleared"
+		s.applyClearUnit(ctx, u, assignment)
 	}
 
 	// Read the submissions back: a cleared grade or deleted comment that is
 	// still present is reported, not assumed.
-	after, e := read()
-	for _, p := range plans {
-		if p.row.Status != "cleared" {
+	after, readErr := read()
+	for _, u := range units {
+		if u.row.Status != "changed" {
 			continue
 		}
-		if e != nil {
-			p.row.Status, p.row.Reason = "held", "Canvas accepted the change but a fresh read failed; check this student in the gradebook"
+		if readErr != nil {
+			u.row.Status, u.row.Reason = "uncertain", "Canvas accepted the change but a fresh read failed; check this student in the gradebook"
 			continue
 		}
-		sub := after[p.user]
-		if p.grade && sub.Grade != nil && *sub.Grade != "" {
-			p.row.Status, p.row.Reason = "held", fmt.Sprintf("Canvas still shows grade %s after clearing; check this student in SpeedGrader", *sub.Grade)
-			continue
+		if u.gradeUser != 0 {
+			if g := after[u.gradeUser].Grade; g != nil && *g != "" {
+				u.row.Status, u.row.Reason = "held", fmt.Sprintf("Canvas still shows grade %s after clearing; check in SpeedGrader", *g)
+				continue
+			}
 		}
-		for _, c := range sub.Comments {
-			if c.AuthorID != p.user && clearWorkHas(p.comments, c.ID) {
-				p.row.Status, p.row.Reason = "held", "a teacher comment is still present after deleting; check this student in SpeedGrader"
-				break
+	members:
+		for _, m := range u.members {
+			for _, c := range after[m.user].Comments {
+				if c.AuthorID != m.user && clearWorkHas(m.comments, c.ID) {
+					u.row.Status, u.row.Reason = "held", "a teacher comment is still present after deleting; check in SpeedGrader"
+					break members
+				}
 			}
 		}
 	}
 	finish()
 	return report, nil
+}
+
+func (s *Service) planClearUnit(ctx context.Context, u *clearUnit, subs map[int64]Submission, assignment Assignment, clearGrades, clearComments, aliases bool) {
+	row := DirectRow{Flags: []string{}}
+	label := func(st workspace.Student) string {
+		if aliases {
+			return st.Alias
+		}
+		return st.Name
+	}
+	hold := func(reason string) { row.Status, row.Reason = "held", reason }
+	changes, anySub := false, false
+	var rep int64
+	for i := range u.members {
+		m := &u.members[i]
+		sub, ok := subs[m.user]
+		current := map[string]any{}
+		if !ok {
+			current["submission"] = "none"
+		} else {
+			anySub = true
+			if locked, err := s.scoringLock(assignment.CourseID, assignment.ID, m.user, sub.Attempt); err != nil {
+				hold("scoring locks could not be checked: " + err.Error())
+			} else if locked {
+				row.Flags = appendUniqueFlag(row.Flags, "locked")
+			}
+			if sub.Excused {
+				row.Flags = appendUniqueFlag(row.Flags, "excused")
+				current["excused"] = true
+			}
+			if clearGrades && sub.Grade != nil && *sub.Grade != "" && !sub.Excused {
+				current["grade"] = *sub.Grade
+				if rep == 0 {
+					rep = m.user
+					u.gradeBefore = *sub.Grade
+				}
+			}
+			if clearComments {
+				kept := 0
+				for _, c := range sub.Comments {
+					// A student's own comments are their work, not the teacher's.
+					if c.AuthorID == m.user {
+						kept++
+						continue
+					}
+					m.comments = append(m.comments, c.ID)
+				}
+				current["teacher_comments"] = len(m.comments)
+				if kept > 0 {
+					current["student_comments_kept"] = kept
+				}
+			}
+		}
+		if len(m.comments) > 0 {
+			changes = true
+		}
+		u.row.Members = append(u.row.Members, DirectMember{StudentRef: m.st.Ref, Alias: label(m.st), Current: current})
+	}
+	u.gradeUser = rep
+	if rep != 0 {
+		changes = true
+	}
+	row.Requested = map[string]any{"clear_grade": clearGrades, "delete_teacher_comments": clearComments}
+	if u.group != nil {
+		row.Group = fmt.Sprintf("%d: %s", u.group.id, u.group.name)
+		if rep != 0 {
+			row.Flags = appendUniqueFlag(row.Flags, "group_write")
+			if err := s.checkDirectGroupAudience(ctx, assignment.CourseID, assignment.ID, rep, u.group); err != nil {
+				hold(err.Error())
+			}
+		}
+	} else {
+		m := u.row.Members[0]
+		row.StudentRef, row.Alias = m.StudentRef, m.Alias
+		row.Current = m.Current
+	}
+	members := u.row.Members
+	u.row = row
+	u.row.Members = members
+	if u.group == nil {
+		u.row.Members = nil // a single student's detail is on the row itself
+	}
+	switch {
+	case u.row.Status == "held":
+	case !anySub || !changes:
+		u.row.Status = "nothing"
+	default:
+		u.row.Status = "change"
+	}
+}
+
+func (s *Service) applyClearUnit(ctx context.Context, u *clearUnit, assignment Assignment) {
+	fail := func(what string, err error) {
+		u.row.Status, u.row.Reason = "held", what+": "+err.Error()
+		if failedOutcome(err).Status == "uncertain" {
+			u.row.Status, u.row.Reason = "uncertain", "the write may have landed; check the gradebook before repeating it"
+		}
+	}
+	base := func(user int64) string {
+		return fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", assignment.CourseID, assignment.ID, user)
+	}
+	if u.gradeUser != 0 {
+		if e := s.Client.Write(ctx, "PUT", base(u.gradeUser), map[string]any{"submission": map[string]any{"posted_grade": ""}}, nil); e != nil {
+			fail("Canvas did not clear the grade", e)
+			return
+		}
+	}
+	for _, m := range u.members {
+		for _, id := range m.comments {
+			if e := s.Client.Write(ctx, "DELETE", fmt.Sprintf("%s/comments/%d", base(m.user), id), nil, nil); e != nil {
+				fail("Canvas did not delete a comment", e)
+				return
+			}
+		}
+	}
+	u.row.Status = "changed"
 }
 
 func clearWorkHas(ids []int64, id int64) bool {

@@ -349,7 +349,7 @@ func newQuizResultBody(items []map[string]any, scores, comments map[string]strin
 			scored["gradeStatus"] = "graded"
 			seen[id] = true
 		}
-		if comment, ok := comments[id]; ok && comment != "" {
+		if comment, ok := comments[id]; ok {
 			feedback, _ := row["feedback"].(map[string]any)
 			if feedback == nil {
 				feedback = map[string]any{}

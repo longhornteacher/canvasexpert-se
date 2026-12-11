@@ -113,6 +113,26 @@ func TestNewQuizGradingPostsTheObservedBody(t *testing.T) {
 	}
 }
 
+func TestNewQuizResultBodyClearsOnlyRequestedItemComment(t *testing.T) {
+	items := []map[string]any{
+		{"item_id": "1", "feedback": map[string]any{"grader_feedback": map[string]any{"content": "old"}}},
+		{"item_id": "2", "feedback": map[string]any{"grader_feedback": map[string]any{"content": "keep"}}},
+	}
+	body, err := newQuizResultBody(items, nil, map[string]string{"1": ""}, json.RawMessage("null"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := body["results"].([]any)
+	for i, want := range []string{"", "keep"} {
+		row := rows[i].(map[string]any)
+		feedback := row["feedback"].(map[string]any)
+		grader := feedback["graderFeedback"].(map[string]any)
+		if grader["content"] != want {
+			t.Fatalf("item %d comment = %v, want %q", i, grader["content"], want)
+		}
+	}
+}
+
 func TestNewQuizGradingHoldsWhatItCannotConfirm(t *testing.T) {
 	var posted []byte
 	c, done := gradingServer(t, `{"id":9000001}`, &posted)
