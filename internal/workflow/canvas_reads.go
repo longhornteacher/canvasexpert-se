@@ -70,6 +70,7 @@ type Assignment struct {
 	Overrides              []AssignmentOverrideLive       `json:"overrides"`
 	OnlyVisibleToOverrides *bool                          `json:"only_visible_to_overrides"`
 	OmitFromFinalGrade     *bool                          `json:"omit_from_final_grade"`
+	PostManually           *bool                          `json:"post_manually"`
 	PostToSIS              *bool                          `json:"post_to_sis"`
 	AllDates               *[]AssignmentAllDateLive       `json:"all_dates"`
 	Anonymous              bool                           `json:"anonymous_grading"`
@@ -162,8 +163,10 @@ type Enrollment struct {
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is when the enrollment last changed; for an inactive or
 	// completed enrollment it is the best available end date.
-	UpdatedAt string     `json:"updated_at"`
-	User      CanvasUser `json:"user"`
+	UpdatedAt string `json:"updated_at"`
+	// CourseSectionID is the section this enrollment places the student in.
+	CourseSectionID int64      `json:"course_section_id"`
+	User            CanvasUser `json:"user"`
 	Grades    *struct {
 		CurrentScore *json.Number `json:"current_score"`
 	} `json:"grades"`

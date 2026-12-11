@@ -518,3 +518,47 @@ MCP `set_submission` / `set_quiz_result` and CLI `cse set-submission --input PAT
 `fudge_points` is absolute in the quiz's points (`0` removes them; empty keeps them). An item's `comment` omitted keeps it; `""` clears it. A row whose `attempt` or `expected_version` no longer matches is held; one already matching is `nothing`.
 
 `clear_work` reports the same `rows` shape: a scoring lock is the `locked` flag, an excused student keeps the excuse (flag `excused`; their teacher comments are still deleted), and a shared group grade is cleared once per group.
+
+## School calendar and gradebook facts (`school-calendar`, `gradebook-facts`)
+
+Both take one JSON document, `--input PATH|-` on the CLI or the tool arguments over MCP. Neither writes to Canvas; neither returns real names.
+
+`school_calendar` reads local files only:
+
+```json
+{"course":"CS8","students":["pikachu"],"roster":true,"from":"2026-11-01","through":"2026-11-30",
+ "math":[{"id":"due","op":"shift_days","start":"2026-10-29T15:00:00-05:00","days":2,"exclude_dates":["2026-11-02"]},
+         {"id":"late","op":"school_time","start":"2026-10-30T15:00:00-05:00","end":"2026-11-02T09:00:00-06:00"},
+         {"id":"days","op":"school_dates","start":"2026-11-01","end":"2026-11-30"}]}
+```
+
+It always returns `timezone`, `start_date`, `end_date`, `grading_periods`, `current_period` and `closures` (`dates` and `ranges`). With `students` or `roster` it adds `students`: `student_ref`, `alias`, `absences` (within `from`/`through`), `extra_time_days` and `extra_time_percent` (null when none saved), and `roster` (`saved` with `roster_as_of`, or `roster unavailable`). Quiz accommodations are never returned. Each `math` entry returns `{id, ...}` or `{id, error}`: `school_time` gives `status`, `seconds_late`, `skipped_dates`; `school_dates` gives `dates` and `count`; `shift_days` gives `result` as an RFC 3339 time in the calendar timezone keeping the start's wall clock (`days` above 0 is that many school days after the start's date, 0 is the start's date if it is a school day and otherwise the next, below 0 is that many before). `exclude_dates` adds non-school dates for that calculation.
+
+`gradebook_facts` reads Canvas:
+
+```json
+{"course":"CS8","period":"Q2","view":"timing","only":["late"],"students":["pikachu"],"graded_since":"2026-11-15","history":true,"overrides":true}
+```
+
+Give exactly one scope: `period` (a grading period name), `from` with `through` (inclusive local dates), or `assignment_ids` (taken as given, including unpublished or undated work). A period or range selects published assignments whose base or any override due date falls inside it. `view` is `scores`, `timing`, `dates` or `turn_in`. `only` keeps rows matching any of `late`, `missing`, `unsubmitted`, `ungraded`, `excused`, `resubmitted`; `graded_since` (RFC 3339 or a date) is applied in addition (AND). The result:
+
+```json
+{"course":"CS8","view":"timing","as_of":"...","timezone":"America/Chicago","scope":{"period":"Q2"},"filters":{"only":["late"]},
+ "students":{"columns":["student_ref","alias"],"rows":[["s-7f3a","Pikachu"]]},
+ "assignments":{"columns":["id","title","..."],"rows":[[3700001,"Essay 2","..."]]},
+ "rows":{"columns":["assignment_id","student_ref","..."],"rows":[[3700001,"s-7f3a","..."]]},
+ "coverage":{"assignments":12,"students":28,"rows":6,"rows_filtered_out":330,"rows_not_assigned":0,"gaps":[]}}
+```
+
+A Canvas `null` is JSON `null`; a field Canvas did not return is the string `"unknown"`. `coverage.gaps` names anything incomplete. Rows for an assignment a student cannot see are left out (`rows_not_assigned`), except in the `dates` view.
+
+Assignment columns (every view): `id`, `title`, `points_possible`, `grading_type`, `assignment_group_id`, `published`, `new_quiz`, `group_category_id`, `grade_group_students_individually`, `only_visible_to_overrides`, `omit_from_final_grade`, `post_manually`, `created_at`, `unlock_at`, `due_at`, `lock_at`, `anonymous`, `moderated`, `in_closed_grading_period`, `retake_of`. Row columns start `assignment_id`, `student_ref`, then:
+
+| View | Columns |
+|---|---|
+| `scores` | `entered_score`, `entered_grade`, `score`, `points_deducted`, `excused`, `missing`, `late_policy_status`, `workflow_state`, `attempt`, `submitted_at`, `graded_at`, `posted_at`, `custom_status` (boolean) |
+| `timing` | `due_at` (the student's effective due date), `attempt`, `submitted_at`, `late`, `late_policy_status`, `seconds_late`, `missing`, `excused`, `custom_status`; with `history`, `attempts` as `[[attempt, submitted_at], ...]` |
+| `dates` | effective `unlock_at`, `due_at`, `lock_at`; `source` (`student`, `section`, `group`, `base`); `override_id`; `override_students`; `visible`; `canvas_due_at` (null when Canvas's `cached_due_date` agrees, the date or `"none"` when it disagrees, `"unknown"` when not returned) |
+| `turn_in` | `due_at`, `submitted_at`, `submission_types`, `late`, `missing`, `excused`, `late_policy_status`, `graded`, `before_enrollment` |
+
+With `overrides` (or in the `dates` view) an `overrides` table lists each override's id, kind, student count and dates, without titles. The effective date is the most lenient among the student's own, section and group overrides, field by field (latest due, earliest unlock, latest lock; a null counts as most lenient; a field no covering override sets comes from the base). This is Canvas's documented behavior and is not yet observed live. A result over 48 KB is not returned inline: the rows go to one file per assignment plus `manifest.json` under `courses/<course>/gradebook-facts/<run>/`, and the reply carries `coverage`, the `students` and `assignments` tables and a `manifest` with each file's path and row count.

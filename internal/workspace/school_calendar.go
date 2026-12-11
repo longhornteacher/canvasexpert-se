@@ -318,3 +318,58 @@ func earlier(a, b time.Time) time.Time {
 	}
 	return b
 }
+
+// ShiftSchoolDays moves base by n school days in the calendar timezone, keeping
+// base's wall-clock time. n above zero is the n-th school day after base's local
+// date; n of zero is that date when it is a school day and otherwise the next
+// school day; n below zero is the |n|-th school day before it. A school day is a
+// weekday that is not a configured closure. It errors when the calendar does not
+// cover the base date or the result.
+func (c SchoolCalendar) ShiftSchoolDays(base time.Time, n int) (time.Time, error) {
+	if n > 0 {
+		return c.AddSchoolDays(base, n)
+	}
+	if base.IsZero() {
+		return time.Time{}, fmt.Errorf("a base time is required")
+	}
+	if err := c.Validate(); err != nil {
+		return time.Time{}, err
+	}
+	loc, _ := time.LoadLocation(c.Timezone)
+	calendarStart, _ := dateInLocation(c.StartDate, loc)
+	local := base.In(loc)
+	if n == 0 {
+		if c.IsSchoolDay(local.Format("2006-01-02")) {
+			return base, nil
+		}
+		return c.AddSchoolDays(base, 1)
+	}
+	closed := c.closedDates()
+	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	calendarEnd, _ := dateInLocation(c.EndDate, loc)
+	if day.Before(calendarStart) || day.After(calendarEnd) {
+		return time.Time{}, fmt.Errorf("school calendar does not cover the base date %s", day.Format("2006-01-02"))
+	}
+	for counted := 0; counted < -n; {
+		day = day.AddDate(0, 0, -1)
+		if day.Before(calendarStart) {
+			return time.Time{}, fmt.Errorf("school calendar starts after %d school days before %s", -n, local.Format("2006-01-02"))
+		}
+		if day.Weekday() == time.Saturday || day.Weekday() == time.Sunday || closed[day.Format("2006-01-02")] {
+			continue
+		}
+		counted++
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), local.Hour(), local.Minute(), local.Second(), local.Nanosecond(), loc), nil
+}
+
+// WithClosedDates returns a copy of the calendar with extra non-school dates
+// (YYYY-MM-DD) treated as closures for one calculation.
+func (c SchoolCalendar) WithClosedDates(dates []string) SchoolCalendar {
+	if len(dates) == 0 {
+		return c
+	}
+	out := c
+	out.NonSchoolDates = append(append([]string(nil), c.NonSchoolDates...), dates...)
+	return out
+}

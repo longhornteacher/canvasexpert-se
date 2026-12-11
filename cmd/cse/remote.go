@@ -31,7 +31,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(inputError(e), progress)
 		}
 	}
-	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 1}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "parent-report": {1, 200}, "work-habits": {1, 200}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 1}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "quiz-points": {2, 200}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -1025,35 +1025,26 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(workflowError(e), progress)
 		}
 		fmt.Fprintln(out, mustJSON(report))
-	case "work-habits":
-		var from, to time.Time
-		var refList []string
-		for i := 1; i < len(args); i++ {
-			switch args[i] {
-			case "--from", "--to":
-				if i+1 >= len(args) {
-					return fail(inputError(fmt.Errorf("%s needs a date like 2026-11-02", args[i])), progress)
-				}
-				d, perr := time.Parse("2006-01-02", args[i+1])
-				if perr != nil {
-					return fail(inputError(fmt.Errorf("%s needs a date like 2026-11-02", args[i])), progress)
-				}
-				if args[i] == "--from" {
-					from = d
-				} else {
-					to = d
-				}
-				i++
-			default:
-				refList = append(refList, args[i])
-			}
+	case "school-calendar":
+		var input workflow.SchoolCalendarInput
+		if _, e := readBatchInput(args, os.Stdin, &input); e != nil {
+			return fail(inputError(fmt.Errorf("usage: school-calendar --input PATH|-: %w", e)), progress)
 		}
-		path, packet, e := service.WorkHabits(ctx, args[0], from, to, refList, time.Now())
+		result, e := service.SchoolCalendarRead(input, time.Now())
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
-		fmt.Fprintln(out, path)
-		fmt.Fprintf(out, "%d students, %s to %s\n", len(packet.Students), packet.From, packet.To)
+		fmt.Fprintln(out, compactJSON(result))
+	case "gradebook-facts":
+		var input workflow.GradebookFactsInput
+		if _, e := readBatchInput(args, os.Stdin, &input); e != nil {
+			return fail(inputError(fmt.Errorf("usage: gradebook-facts --input PATH|-: %w", e)), progress)
+		}
+		result, e := service.GradebookFacts(ctx, input, time.Now())
+		if e != nil {
+			return fail(workflowError(e), progress)
+		}
+		fmt.Fprintln(out, compactJSON(result))
 	case "parent-report":
 		var options workflow.ParentReportOptions
 		var filtered []string
@@ -1678,6 +1669,13 @@ func parseSetFileAccess(args []string) (int64, string, error) {
 		return 0, "", fmt.Errorf("set-file-access requires --access course|hidden|locked")
 	}
 	return id, *access, nil
+}
+
+// compactJSON is for column tables, where indentation would put every cell on
+// its own line.
+func compactJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
 }
 
 func mustJSON(v any) string {

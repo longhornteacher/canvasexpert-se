@@ -230,11 +230,36 @@ type ParentReportInput struct {
 	Timezone   string   `json:"timezone,omitempty" jsonschema:"IANA timezone for explicit scope; defaults to first course timezone for a range"`
 }
 
-type WorkHabitsInput struct {
-	Course   string   `json:"course" jsonschema:"Configured course nickname"`
-	From     string   `json:"from,omitempty" jsonschema:"First due date, YYYY-MM-DD in the course timezone; default four weeks ago"`
-	To       string   `json:"to,omitempty" jsonschema:"Last due date, YYYY-MM-DD; default today. Work not yet due is never counted"`
-	Students []string `json:"students,omitempty" jsonschema:"Optional student refs; omit for every active student"`
+type SchoolCalendarInput struct {
+	Course   string         `json:"course,omitempty" jsonschema:"Configured course nickname; needed only with roster"`
+	Students []string       `json:"students,omitempty" jsonschema:"student_refs or aliases whose absences and saved extra-time allowances to return"`
+	Roster   bool           `json:"roster,omitempty" jsonschema:"Return every student on the course's saved roster (reports roster_as_of, or roster unavailable)"`
+	From     string         `json:"from,omitempty" jsonschema:"First date YYYY-MM-DD for the absences listed"`
+	Through  string         `json:"through,omitempty" jsonschema:"Last date YYYY-MM-DD for the absences listed"`
+	Math     []CalendarCalc `json:"math,omitempty" jsonschema:"Exact school-day calculations, each with a caller-chosen id"`
+}
+
+type CalendarCalc struct {
+	ID           string   `json:"id" jsonschema:"Caller-chosen label returned with the result"`
+	Op           string   `json:"op" jsonschema:"school_time (late time between two instants, skipping weekends and closures), school_dates (school days from start through end) or shift_days (move a time by school days, keeping its wall clock)"`
+	Start        string   `json:"start,omitempty" jsonschema:"RFC 3339 time (school_time deadline, shift_days base) or a date (school_dates)"`
+	End          string   `json:"end,omitempty" jsonschema:"RFC 3339 time (school_time submitted) or a date (school_dates)"`
+	Days         *int     `json:"days,omitempty" jsonschema:"shift_days: above 0 is that many school days after the base date; 0 is the base date if it is a school day, else the next; below 0 is that many before"`
+	ExcludeDates []string `json:"exclude_dates,omitempty" jsonschema:"Extra YYYY-MM-DD dates to treat as non-school for this calculation, such as a student's absences"`
+}
+
+type GradebookFactsInput struct {
+	Course        string   `json:"course" jsonschema:"Configured course nickname"`
+	Period        string   `json:"period,omitempty" jsonschema:"A grading period name from the school calendar; exactly one of period, from with through, or assignment_ids"`
+	From          string   `json:"from,omitempty" jsonschema:"First inclusive local due date YYYY-MM-DD; requires through"`
+	Through       string   `json:"through,omitempty" jsonschema:"Last inclusive local due date YYYY-MM-DD; requires from"`
+	AssignmentIDs []int64  `json:"assignment_ids,omitempty" jsonschema:"Explicit assignments, taken as given; may include unpublished or undated work"`
+	Students      []string `json:"students,omitempty" jsonschema:"student_refs or aliases; default every active student"`
+	View          string   `json:"view" jsonschema:"scores, timing, dates or turn_in"`
+	Only          []string `json:"only,omitempty" jsonschema:"Row filters matched with OR: late, missing, unsubmitted, ungraded, excused, resubmitted"`
+	GradedSince   string   `json:"graded_since,omitempty" jsonschema:"RFC 3339 time or YYYY-MM-DD date; keeps rows graded at or after it, combined with only by AND"`
+	History       bool     `json:"history,omitempty" jsonschema:"timing view: add every attempt's number and submitted_at"`
+	Overrides     bool     `json:"overrides,omitempty" jsonschema:"Add each assignment's overrides (without titles)"`
 }
 
 type StudentReportsInput struct {
@@ -431,15 +456,19 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "work_habits", "Read each active student's turn-in record for a course into courses/<course>/work-habits/<run>/habits.json: per week, counts and item lists of due, on_time, late, missing, excused and no_online_submission work. Work due before a student enrolled is listed apart and never counted. Facts only; read-only; students are pseudonymized. Used for sorting groups or teams, parent-update context and who is behind.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in WorkHabitsInput) (TextOutput, error) {
-		args := []string{"work-habits", in.Course}
-		if in.From != "" {
-			args = append(args, "--from", in.From)
+	addReadTool(server, "school_calendar", "Read the school calendar and the student facts that go with it, from local files (no Canvas call): timezone, start and end dates, grading periods, the current period and closures. With students or roster, each student's absences in the date range and saved extra-time allowances (days or percent, null when none saved); quiz accommodations and real names are never returned. Math does exact school-day calculations by id: school_time (late time between two instants, skipping weekends, closures and exclude_dates), school_dates (school days in a range) and shift_days (move a time by school days, keeping its wall-clock time across daylight saving). Each math result is {id, ...result} or {id, error}.", func(ctx context.Context, _ *mcp.CallToolRequest, in SchoolCalendarInput) (TextOutput, error) {
+		args, err := s.batchInputArgs(in)
+		if err != nil {
+			return TextOutput{}, err
 		}
-		if in.To != "" {
-			args = append(args, "--to", in.To)
+		return s.command(ctx, append([]string{"school-calendar"}, args...)...)
+	})
+	addActionTool(server, "gradebook_facts", "Read compact Canvas facts for a grading period, a date range or named assignments, without writing to Canvas. Views: scores (entered and posted scores, status flags), timing (effective due date, attempt, submitted_at, lateness; history adds every attempt), dates (effective unlock, due and lock dates per student, the override that supplied the due date, and canvas_due_at when Canvas's own cached due date disagrees) and turn_in (due, submitted, submission types, lateness, graded, and before_enrollment for work due before the student's enrollment began; submission_types plus submitted_at tell offline work from a missing submission). Output is columnar tables of students (student_ref and alias, never names), assignments and rows with coverage and gaps; a Canvas null is null and a field Canvas did not return is the string unknown. Filters only (OR) and graded_since (AND) narrow rows. A result over 48 KB is written as one file per assignment plus manifest.json under courses/<course>/gradebook-facts/<run>/ and the reply carries the tables and the manifest. No submission bodies, attachments, comments or override titles are read out.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in GradebookFactsInput) (TextOutput, error) {
+		args, err := s.batchInputArgs(in)
+		if err != nil {
+			return TextOutput{}, err
 		}
-		return s.longCommand(ctx, append(args, in.Students...)...)
+		return s.longCommand(ctx, append([]string{"gradebook-facts"}, args...)...)
 	})
 	addActionTool(server, "copy_module", "Copies one module, by exact title, into each listed course using the teacher's key. A confirmed repeat proceeds with a note; an uncertain prior copy is held for reconciliation. State the module and the course list to the teacher before calling.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyModuleInput) (TextOutput, error) {
 		return s.longCommand(ctx, append([]string{"copy-module", in.SourceCourse, in.Module}, in.Courses...)...)
@@ -571,7 +600,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "work_habits", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
 		return true
 	default:
 		return false
