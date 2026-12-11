@@ -10,28 +10,6 @@ import (
 	"canvasexpertse/internal/workflow"
 )
 
-func TestQuizPointsArgsExactScope(t *testing.T) {
-	args, err := quizPointsArgs("ELA7", "https://canvas.example.edu/courses/1/assignments/2", []QuizPointChange{{2, "0.125"}, {4, "50"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"quiz-points", "ELA7", "https://canvas.example.edu/courses/1/assignments/2", "2=0.125", "4=50"}
-	if !reflect.DeepEqual(args, want) {
-		t.Fatalf("got %q want %q", args, want)
-	}
-	for _, changes := range [][]QuizPointChange{{{0, "1"}}, {{1, "-1"}}, {{1, "NaN"}}, {{1, "1"}, {1, "2"}}} {
-		if _, err := quizPointsArgs("ELA7", "2", changes); err == nil {
-			t.Fatalf("accepted invalid changes: %+v", changes)
-		}
-	}
-	if _, err := quizPointsArgs("", "2", nil); err == nil {
-		t.Fatal("accepted missing course")
-	}
-	if _, err := quizPointsArgs("ELA7", "", nil); err == nil {
-		t.Fatal("accepted missing quiz")
-	}
-}
-
 func TestUploadArgsScopeAndOptions(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "courses", "ELA7"), 0700); err != nil {

@@ -107,7 +107,6 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   push-quiz COURSE FILE [--skip-accommodations]  Create or resume a New Quiz
   draft-pdf FILE [--handout]    Save a printable PDF of a draft assignment, Page, quiz or results file and open it; --handout keeps only what students see
   post RESULTS_FILE             Post validated grades or selected revisions
-  quiz-points COURSE QUIZ [N=PTS ...] List a New Quiz's questions, or set question N to PTS points
   api PATH                      Read-only Canvas API GET when no command fits; prints the JSON
   validate FILE [--show STUDENT_REF] Validate locally; optionally show one exact feedback sample
   results-init PACKET           Start a results file for a pulled packet (attempts and evidence filled in)
@@ -547,7 +546,7 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		return 0
 	}
-	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull": true, "push": true, "rubrics": true, "page-history": true, "upload-file": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "school-calendar": true, "gradebook-facts": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "set-dates": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "quiz-points": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "audience-report": true, "set-file-access": true, "replace-text": true}
+	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull": true, "push": true, "rubrics": true, "page-history": true, "upload-file": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "school-calendar": true, "gradebook-facts": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "set-dates": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "audience-report": true, "set-file-access": true, "replace-text": true}
 	if !known[cmd] {
 		return fail(inputError(fmt.Errorf("unknown command %q; run cse help", cmd)), progress)
 	}

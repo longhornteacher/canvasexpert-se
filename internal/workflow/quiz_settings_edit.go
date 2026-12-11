@@ -9,6 +9,10 @@ import (
 	"canvasexpertse/internal/domain"
 )
 
+func maskedAccessCode(s string) bool {
+	return s != "" && strings.Trim(s, "*•") == ""
+}
+
 // quizSettingsWant turns changes.settings (authoring spelling) into the New
 // Quizzes quiz_settings values to set, keyed by path ("multiple_attempts.
 // max_attempts"). Only the requested settings appear.
@@ -16,6 +20,10 @@ func quizSettingsWant(settings map[string]any) map[string]any {
 	want := map[string]any{}
 	for key, v := range settings {
 		switch key {
+		case "access_code":
+			// Only presence is observable in a pulled draft. The caller adds
+			// the private value directly to the outgoing PATCH.
+			continue
 		case "allow_multiple_attempts":
 			want["multiple_attempts.multiple_attempts_enabled"] = v
 		case "allowed_attempts":

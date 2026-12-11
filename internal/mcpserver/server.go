@@ -623,7 +623,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "list_quiz_points", "set_quiz_points", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "canvas_get":
 		return true
 	default:
 		return false

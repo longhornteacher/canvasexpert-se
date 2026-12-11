@@ -2,12 +2,43 @@ package workflow
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"strings"
 	"testing"
 
 	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
 )
+
+func TestQuizSettingsAccessCodeIsPrivateAndRequiredFlagIsConfirmed(t *testing.T) {
+	for _, masked := range []bool{false, true} {
+		f := newContentEditFixture()
+		f.maskCode = masked
+		settings := oneAttemptSettings()
+		settings["require_student_access_code"] = false
+		settings["student_access_code"] = "old-password"
+		f.quiz["quiz_settings"] = settings
+		s, _ := workflowFixture(t, f.handler(t))
+		path, d := pullContentEdit(t, s)
+		raw, err := os.ReadFile(path)
+		observed := d.Observed.Fields["quiz_settings"].(map[string]any)
+		if err != nil || strings.Contains(string(raw), "old-password") || observed["access_code_set"] != true || observed["require_student_access_code"] != false {
+			t.Fatal("pulled code or lost its presence and required flag")
+		}
+		r := pushSettings(t, s, path, d, map[string]any{"require_student_access_code": true, "access_code": "new-password"})
+		if r.Status != "completed" || len(f.patches) != 1 || strings.Contains(fmt.Sprint(r), "new-password") {
+			t.Fatal("access code edit failed or exposed the code")
+		}
+		body := f.patches[0]["quiz"].(map[string]any)["quiz_settings"].(map[string]any)
+		if len(body) != 2 || body["require_student_access_code"] != true || body["student_access_code"] != "new-password" {
+			t.Fatal("wrong access code fields")
+		}
+		if masked != strings.Contains(r.Actions[0].Outcome.Message, "access code sent; Canvas does not show it back") {
+			t.Fatal("outcome misreported masked readback")
+		}
+	}
+}
 
 func oneAttemptSettings() map[string]any {
 	return map[string]any{
@@ -87,7 +118,7 @@ func TestQuizSettingsEditIsUncertainWhenCanvasDoesNotShowIt(t *testing.T) {
 
 func TestQuizSettingsEditRejectsUnsupportedOrContradictorySettings(t *testing.T) {
 	for _, settings := range []map[string]any{
-		{"access_code": "abc"},
+		{"access_code": 123},
 		{"allowed_attempts": 0},
 		{"allow_multiple_attempts": false, "allowed_attempts": 3},
 		{"allow_multiple_attempts": true, "allowed_attempts": 1},

@@ -68,7 +68,7 @@ try {
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const discovered = await request('tools/list', {});
   const names = discovered.result.tools.map(t => t.name);
-  assert.equal(names.length, 59); // 3.0 slice 05 inventory
+  assert.equal(names.length, 57); // 3.0 slice 06 inventory
   const dates = discovered.result.tools.find(t => t.name === 'set_dates');
   for (const key of ['course', 'rows', 'preview']) assert.ok(dates?.inputSchema.properties[key]);
   assert.equal(dates.annotations.destructiveHint, true);

@@ -20,6 +20,8 @@ type contentEditFixture struct {
 	timeout         bool
 	readsAfterWrite int
 	ignoreSettings  bool
+	maskCode        bool
+	submitted       bool
 }
 
 func newContentEditFixture() *contentEditFixture {
@@ -48,6 +50,9 @@ func (f *contentEditFixture) handler(t *testing.T) http.HandlerFunc {
 					// New Quizzes merges a partial quiz_settings object.
 					if settings, ok := f.quiz["quiz_settings"].(map[string]any); ok && k == "quiz_settings" && !f.ignoreSettings {
 						for sk, sv := range v.(map[string]any) {
+							if sk == "student_access_code" && f.maskCode {
+								sv = "******"
+							}
 							settings[sk] = sv
 						}
 						continue
@@ -60,8 +65,15 @@ func (f *contentEditFixture) handler(t *testing.T) http.HandlerFunc {
 				for _, it := range f.items {
 					if r.URL.Path == base+"/items/"+it["id"].(string) {
 						wrapper := payload["item"].(map[string]any)
-						if len(payload) != 1 || len(wrapper) != 1 {
+						_, hasPoints := wrapper["points_possible"]
+						if len(payload) != 1 || len(wrapper) != 1 && !(hasPoints && len(wrapper) == 2 && wrapper["entry"] != nil) {
 							t.Errorf("unsafe wrapper: %v", payload)
+						}
+						if points, ok := wrapper["points_possible"]; ok {
+							it["points_possible"] = points
+							if len(wrapper) == 1 {
+								continue
+							}
 						}
 						entry := it["entry"].(map[string]any)
 						for k, v := range wrapper["entry"].(map[string]any) {
@@ -94,6 +106,12 @@ func (f *contentEditFixture) handler(t *testing.T) http.HandlerFunc {
 			f.readsAfterWrite++
 		}
 		switch {
+		case r.URL.Path == "/api/v1/courses/1/assignments/10/submissions":
+			if f.submitted {
+				json.NewEncoder(w).Encode([]Submission{fixtureSubmission(5)})
+			} else {
+				json.NewEncoder(w).Encode([]Submission{})
+			}
 		case strings.HasPrefix(r.URL.Path, "/api/v1/courses/1/assignments/10"):
 			a := fixtureAssignment()
 			a.NewQuiz = true
@@ -208,6 +226,61 @@ func TestQuizContentEditHoldsOnlyChangedOrReadOnlyItem(t *testing.T) {
 	r, e := s.PushQuizEdit(context.Background(), p)
 	if e != nil || r.Status != "partial" || len(f.patches) != 1 || len(r.Actions) != 3 || r.Actions[0].Outcome.Status != "held" || r.Actions[1].Outcome.Status != "succeeded" || r.Actions[2].Outcome.Status != "held" {
 		t.Fatalf("independent outcomes: %+v %v", r, e)
+	}
+}
+
+func TestQuizEditPointsOnReadOnlyEntryAndFinalTotals(t *testing.T) {
+	f := newContentEditFixture()
+	f.submitted = true
+	f.quiz["points_possible"] = 10
+	f.items[0]["points_possible"] = 2
+	f.items[3]["points_possible"] = 1
+	s, _ := workflowFixture(t, f.handler(t))
+	path, d := pullContentEdit(t, s)
+	if d.Items[3].Editable || d.Items[3].Observed.Fields["points_possible"] != "1" {
+		t.Fatal("missing read-only item baseline")
+	}
+	d.Items[0].Changes = map[string]any{"points_possible": 2.0}
+	d.Items[3].Changes = map[string]any{"points_possible": 3.5}
+	if err := workspace.WriteDocument(path, &d, ""); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.PushQuizEdit(context.Background(), path)
+	if err != nil || r.Status != "completed" || len(f.patches) != 1 || !reflect.DeepEqual(f.patches[0], map[string]any{"item": map[string]any{"points_possible": 3.5}}) {
+		t.Fatalf("points edit: %+v %v, patches %v", r, err, f.patches)
+	}
+	if !strings.Contains(r.Message, "Quiz total 10, assignment points 20") || !strings.Contains(r.Message, "differs") || !strings.Contains(r.Message, "check SpeedGrader") {
+		t.Fatalf("missing totals or submission warning: %s", r.Message)
+	}
+	r, err = s.PushQuizEdit(context.Background(), path)
+	if err != nil || len(f.patches) != 1 || r.Actions[1].Outcome.Status != "preserved" {
+		t.Fatalf("replayed points: %+v %v", r, err)
+	}
+	f.items[3]["points_possible"] = 4
+	r, err = s.PushQuizEdit(context.Background(), path)
+	if err != nil || len(f.patches) != 1 || r.Actions[1].Outcome.Status != "held" {
+		t.Fatalf("overwrote changed points: %+v %v", r, err)
+	}
+	d.Items[3].Changes["points_possible"] = -1
+	if d.Validate() == nil {
+		t.Fatal("accepted negative points")
+	}
+}
+
+func TestQuizEditPointsAndTextKeepTheirOwnFields(t *testing.T) {
+	f := newContentEditFixture()
+	f.quiz["points_possible"] = 20
+	f.items[0]["points_possible"] = 2
+	s, _ := workflowFixture(t, f.handler(t))
+	path, d := pullContentEdit(t, s)
+	d.Items[0].Changes = map[string]any{"points_possible": 0, "item_body": "Revised"}
+	if err := workspace.WriteDocument(path, &d, ""); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.PushQuizEdit(context.Background(), path)
+	want := map[string]any{"item": map[string]any{"points_possible": float64(0), "entry": map[string]any{"item_body": "Revised"}}}
+	if err != nil || r.Status != "completed" || len(f.patches) != 1 || !reflect.DeepEqual(f.patches[0], want) || strings.Contains(r.Message, "differs") || strings.Contains(r.Message, "SpeedGrader") {
+		t.Fatalf("combined edit: %+v %v, patches %v", r, err, f.patches)
 	}
 }
 

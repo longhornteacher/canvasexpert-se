@@ -15,28 +15,37 @@ import (
 )
 
 type quizContent struct {
-	ID     json.Number `json:"id"`
-	Fields map[string]any
+	ID         json.Number `json:"id"`
+	Points     json.Number `json:"points_possible"`
+	Fields     map[string]any
+	accessCode string // for this comparison only, never part of a snapshot
 }
 
 func (q *quizContent) UnmarshalJSON(data []byte) error {
 	var identity struct {
-		ID json.Number `json:"id"`
+		ID     json.Number `json:"id"`
+		Points json.Number `json:"points_possible"`
 	}
 	if err := json.Unmarshal(data, &identity); err != nil {
 		return err
 	}
-	q.ID = identity.ID
+	q.ID, q.Points = identity.ID, identity.Points
 	var fields map[string]any
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	q.Fields = quizContentFields(fields, "title", "instructions", "quiz_settings")
+	if settings, ok := q.Fields["quiz_settings"].(map[string]any); ok {
+		q.accessCode, _ = settings["student_access_code"].(string)
+		delete(settings, "student_access_code")
+		settings["access_code_set"] = q.accessCode != ""
+	}
 	return nil
 }
 
 type quizContentItem struct {
 	ID            json.Number `json:"id"`
+	Points        json.Number `json:"points_possible"`
 	Position      int         `json:"position"`
 	EntryType     string      `json:"entry_type"`
 	EntryEditable *bool       `json:"entry_editable"`
@@ -74,6 +83,9 @@ func (it *quizContentItem) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	it.Entry.Fields = quizContentFields(fields, "title", "item_body", "feedback", "answer_feedback", "body", "instructions")
+	if it.Points != "" {
+		it.Entry.Fields["points_possible"] = it.Points.String()
+	}
 	return nil
 }
 
@@ -214,6 +226,70 @@ func quizTextPatch(observed, live, changes map[string]any) (map[string]any, stri
 	return patch, ""
 }
 
+func matchesItemPoints(raw any, want domain.Decimal) bool {
+	value, err := domain.ParseDecimal(fmt.Sprint(raw))
+	return err == nil && value.Cmp(want) == 0
+}
+
+// Item points live alongside entry on Canvas. Keep their numeric freshness
+// check separate from the exact string comparisons used for question content.
+func quizEditPatch(observed, live, changes map[string]any) (map[string]any, string) {
+	raw, changesPoints := changes["points_possible"]
+	if !changesPoints {
+		return quizTextPatch(observed, live, changes)
+	}
+	text := map[string]any{}
+	for k, v := range changes {
+		if k != "points_possible" {
+			text[k] = v
+		}
+	}
+	patch, held := quizTextPatch(observed, live, text)
+	if held != "" {
+		return nil, held
+	}
+	points, err := domain.ParseDecimal(fmt.Sprint(raw))
+	if err != nil || points.Sign() < 0 {
+		return nil, "Invalid item points."
+	}
+	if matchesItemPoints(live["points_possible"], points) {
+		return patch, ""
+	}
+	old, err := domain.ParseDecimal(fmt.Sprint(observed["points_possible"]))
+	if err != nil || !matchesItemPoints(live["points_possible"], old) {
+		return nil, "Item points changed or were unavailable. Pull again and reapply this edit."
+	}
+	patch["points_possible"] = points
+	return patch, ""
+}
+
+// Read the final totals once, after all item PATCHes, so intermediate totals
+// from a multi-item edit aren't reported as a difference in grade scales.
+func (s *Service) quizPointSummary(ctx context.Context, base string, courseID, assignmentID int64) string {
+	var quiz quizContent
+	qErr := s.Client.Get(ctx, base, &quiz)
+	a, aErr := GetAssignment(ctx, s.Client, courseID, assignmentID)
+	qp, qParse := domain.ParseDecimal(quiz.Points.String())
+	ap, aParse := domain.ParseDecimal(a.Points.String())
+	message := "Could not confirm both point totals. Check the quiz and assignment in Canvas."
+	if qErr == nil && aErr == nil && qParse == nil && aParse == nil && quiz.ID.String() == fmt.Sprint(assignmentID) && a.ID == assignmentID && a.CourseID == courseID {
+		message = fmt.Sprintf("Quiz total %s, assignment points %s.", qp, ap)
+		if qp.Cmp(ap) != 0 {
+			message += " The quiz total differs from the assignment's points."
+		}
+	}
+	var subs []Submission
+	if err := s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions?per_page=100", courseID, assignmentID), &subs); err != nil {
+		return message + " Could not check for earlier attempts. Check SpeedGrader."
+	}
+	for _, sub := range subs {
+		if sub.SubmittedAt != nil || sub.State == "graded" || sub.State == "pending_review" {
+			return message + " Be aware that students who already took the quiz keep their old scores until Canvas regrades; check SpeedGrader."
+		}
+	}
+	return message
+}
+
 func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditReport, err error) {
 	r.Path, r.Status = path, "failed"
 	var d domain.NewQuizEditDocument
@@ -234,8 +310,9 @@ func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditRepo
 	}
 	r.Status = "completed"
 	base := quizContentBase(course.ID, d.AssignmentID)
+	pointsWritten := false
 	apply := func(endpoint, wrapper string, observed, live, changes map[string]any) domain.ActionOutcome {
-		patch, held := quizTextPatch(observed, live, changes)
+		patch, held := quizEditPatch(observed, live, changes)
 		if held != "" {
 			return domain.ActionOutcome{Status: "held", Message: held}
 		}
@@ -243,11 +320,28 @@ func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditRepo
 			return domain.ActionOutcome{Status: "preserved", Message: "Requested values are already present; no PATCH."}
 		}
 		payload := map[string]any{wrapper: patch}
+		points, changingPoints := patch["points_possible"].(domain.Decimal)
 		if wrapper == "item" {
-			payload = map[string]any{"item": map[string]any{"entry": patch}}
+			item := map[string]any{}
+			if changingPoints {
+				item["points_possible"] = points
+				delete(patch, "points_possible")
+			}
+			if len(patch) != 0 {
+				item["entry"] = patch
+			}
+			payload["item"] = item
 		}
 		if e := s.Client.WriteAccepted(ctx, "PATCH", endpoint, payload, nil); e != nil {
 			return failedOutcome(e)
+		}
+		if changingPoints {
+			pointsWritten = true
+			var after quizContentItem
+			if err := s.Client.Get(ctx, endpoint, &after); err != nil || endpoint != base+"/items/"+after.ID.String() || !matchesItemPoints(after.Points, points) {
+				return domain.ActionOutcome{Status: "uncertain", Message: "Canvas accepted the edit but did not confirm the requested item points. Check the quiz before repeating it."}
+			}
+			return domain.ActionOutcome{Status: "succeeded", Message: "Canvas confirmed item points of " + points.String() + "."}
 		}
 		return domain.ActionOutcome{Status: "succeeded", Message: "Canvas accepted the content edit."}
 	}
@@ -277,16 +371,21 @@ func (s *Service) PushQuizEdit(ctx context.Context, path string) (r QuizEditRepo
 		}
 		var live quizContentItem
 		endpoint := base + "/items/" + it.ItemID
-		if !it.Editable {
+		_, points := it.Changes["points_possible"]
+		pointsOnly := points && len(it.Changes) == 1
+		if !it.Editable && !pointsOnly {
 			it.Outcome = domain.ActionOutcome{Status: "held", Message: "Pulled item is read-only; edit this item in Canvas."}
 		} else if e := s.Client.Get(ctx, endpoint, &live); e != nil {
 			it.Outcome = domain.ActionOutcome{Status: "failed", Message: "Could not read current item; retry the draft."}
-		} else if live.ID.String() != it.ItemID || live.Entry.ID.String() != it.EntryID || live.EntryType != it.EntryType || live.Entry.Slug != it.InteractionTypeSlug || live.editReason() != "" {
+		} else if live.ID.String() != it.ItemID || live.Entry.ID.String() != it.EntryID || live.EntryType != it.EntryType || live.Entry.Slug != it.InteractionTypeSlug || !pointsOnly && live.editReason() != "" {
 			it.Outcome = domain.ActionOutcome{Status: "held", Message: "Item identity, type or editability changed; pull again. The unsent draft is preserved."}
 		} else {
 			it.Outcome = apply(endpoint, "item", it.Observed.Fields, live.Entry.Fields, it.Changes)
 		}
 		record(it.ItemID, it.Position, it.Outcome)
+	}
+	if pointsWritten {
+		r.Message = s.quizPointSummary(ctx, base, d.CourseID, d.AssignmentID)
 	}
 	if len(r.Actions) == 0 {
 		r.Message = "No content changes requested."
@@ -317,6 +416,15 @@ func (s *Service) applyQuizSettings(ctx context.Context, base string, d domain.N
 	if held != "" {
 		return domain.ActionOutcome{Status: "held", Message: held}
 	}
+	code, requested := settings["access_code"].(string)
+	sendCode := requested && (live.accessCode != code || maskedAccessCode(live.accessCode))
+	if sendCode {
+		old, _ := d.Observed.Fields["quiz_settings"].(map[string]any)
+		if old["access_code_set"] != (live.accessCode != "") {
+			return domain.ActionOutcome{Status: "held", Message: "Access code presence changed in Canvas since the pull. Pull again and reapply this edit."}
+		}
+		sp["student_access_code"] = code
+	}
 	if len(sp) > 0 {
 		patch["quiz_settings"] = sp
 	}
@@ -324,14 +432,27 @@ func (s *Service) applyQuizSettings(ctx context.Context, base string, d domain.N
 		return domain.ActionOutcome{Status: "preserved", Message: "Requested values and settings are already present; no PATCH."}
 	}
 	if e := s.Client.WriteAccepted(ctx, "PATCH", base, map[string]any{"quiz": patch}, nil); e != nil {
-		return failedOutcome(e)
+		out := failedOutcome(e)
+		if sendCode {
+			out.Message = "Canvas did not confirm the quiz edit with access code (set). Check the quiz settings before repeating it."
+		}
+		return out
 	}
 	var after quizContent
-	if e := s.Client.Get(ctx, base, &after); e != nil {
+	if e := s.Client.Get(ctx, base, &after); e != nil || after.ID != live.ID {
 		return domain.ActionOutcome{Status: "uncertain", Message: "Canvas accepted the edit but the settings could not be read back; check them in Canvas before repeating it."}
 	}
 	if missing := quizSettingsLanded(after.Fields["quiz_settings"], settings); len(missing) > 0 {
 		return domain.ActionOutcome{Status: "uncertain", Message: "Canvas accepted the edit but does not show " + strings.Join(missing, ", ") + "; check the quiz settings in Canvas."}
+	}
+	if sendCode {
+		if after.accessCode == "" && code != "" || maskedAccessCode(after.accessCode) {
+			return domain.ActionOutcome{Status: "succeeded", Message: "access code sent; Canvas does not show it back"}
+		}
+		if after.accessCode != code {
+			return domain.ActionOutcome{Status: "uncertain", Message: "Canvas did not confirm the access code (set). Check the quiz settings."}
+		}
+		return domain.ActionOutcome{Status: "succeeded", Message: "Canvas confirmed the quiz settings, including the access code (set)."}
 	}
 	return domain.ActionOutcome{Status: "succeeded", Message: "Canvas confirmed the quiz settings."}
 }

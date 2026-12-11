@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// NewQuizEditDocument changes content and quiz settings (changes.settings),
-// never answers, points or student results.
+// NewQuizEditDocument changes content, item points and quiz settings,
+// never answers or student results.
 // Maps preserve the distinction between absent, null and empty observed fields.
 type NewQuizEditDocument struct {
 	Schema       int                 `yaml:"schema"`
@@ -86,6 +86,7 @@ func (d *NewQuizEditDocument) Validate() error {
 // QuizSettingKeys are the New Quiz settings new-quiz-edit can change, spelled
 // as in quiz authoring's metadata.canvas.
 var QuizSettingKeys = map[string]string{
+	"require_student_access_code": "bool", "access_code": "code",
 	"allow_multiple_attempts": "bool", "allowed_attempts": "attempts", "score_to_keep": "keep",
 	"attempt_cooldown": "minutes", "build_on_last_attempt": "bool", "time_limit_minutes": "minutes",
 	"shuffle_answers": "bool", "shuffle_questions": "bool", "one_at_a_time": "bool",
@@ -115,9 +116,13 @@ func validateQuizSettingsChanges(value any) error {
 	for key, v := range settings {
 		kind, known := QuizSettingKeys[key]
 		if !known {
-			return fmt.Errorf("unsupported New Quiz setting %q; supported: allow_multiple_attempts, allowed_attempts, score_to_keep, attempt_cooldown, build_on_last_attempt, time_limit_minutes, shuffle_answers, shuffle_questions, one_at_a_time, allow_backtracking, calculator_type", key)
+			return fmt.Errorf("unsupported New Quiz setting %q; supported: require_student_access_code, access_code, allow_multiple_attempts, allowed_attempts, score_to_keep, attempt_cooldown, build_on_last_attempt, time_limit_minutes, shuffle_answers, shuffle_questions, one_at_a_time, allow_backtracking, calculator_type", key)
 		}
 		switch kind {
+		case "code":
+			if _, ok := v.(string); !ok {
+				return fmt.Errorf("settings.access_code must be a string")
+			}
 		case "bool":
 			if _, ok := v.(bool); !ok {
 				return fmt.Errorf("settings.%s must be true or false", key)
@@ -163,6 +168,12 @@ func validateQuizSettingsChanges(value any) error {
 
 func validateQuizTextChanges(changes map[string]any, item bool) error {
 	for key, value := range changes {
+		if item && key == "points_possible" {
+			if points, err := ParseDecimal(fmt.Sprint(value)); err != nil || points.Sign() < 0 {
+				return fmt.Errorf("points_possible must be a non-negative decimal")
+			}
+			continue
+		}
 		if !item && key == "settings" {
 			if err := validateQuizSettingsChanges(value); err != nil {
 				return err
