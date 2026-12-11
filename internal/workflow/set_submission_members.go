@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+
+	"canvasexpertse/internal/workspace"
 )
 
 type sharedSubmissionFields struct {
@@ -42,8 +44,12 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 	if len(indices) != len(group.members) || len(byMember) != len(group.members) {
 		return holdAll("shared grade changes require every group member with identical values")
 	}
+	if s.collapsedCombined(group, indices, in, byMember, byUser, counts) {
+		return s.setSubmissionMembersOrdered(ctx, group, indices, in, roster, assignment, byUser, counts, teacherID, rows, byMember)
+	}
 	var common *sharedSubmissionFields
 	planned := make(map[int]submissionChanges, len(indices))
+	kept := map[int]bool{}
 	for _, member := range group.members {
 		i, ok := byMember[member.UserID]
 		if !ok || counts[member.UserID] != 1 {
@@ -64,10 +70,17 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		if sub.UserID == 0 {
 			return holdAll("Canvas has no submission for a group member")
 		}
-		if input.Grade != "" && sub.Excused {
-			return holdAll("group grading of excused members is unavailable while Canvas's behavior is resolved")
-		}
 		row := rows[i]
+		planInput := input
+		if sub.Excused && input.Excused == nil && (input.Grade != "" || seconds != nil || input.Missing) {
+			// Canvas skips already-excused members when it spreads a shared grade (B6).
+			kept[i] = true
+			row.Flags = appendUniqueFlag(row.Flags, "kept_excused")
+			row.Flags = appendUniqueFlag(row.Flags, "excused")
+			row.Current = map[string]any{"excused": true, "kept_excused": true}
+			planInput.Grade, planInput.DaysLate, planInput.SecondsLate, planInput.Missing = "", "", nil, false
+			seconds = nil
+		}
 		locked, err := s.scoringLock(assignment.CourseID, assignment.ID, member.UserID, sub.Attempt)
 		if err != nil {
 			return holdAll("scoring locks could not be checked: " + err.Error())
@@ -75,7 +88,7 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		if locked {
 			row.Flags = appendUniqueFlag(row.Flags, "locked")
 		}
-		changes, reason := planSubmissionChanges(&row, input, sub, assignment, seconds, teacherID)
+		changes, reason := planSubmissionChanges(&row, planInput, sub, assignment, seconds, teacherID)
 		rows[i] = row
 		if reason != "" {
 			return holdAll(reason)
@@ -102,9 +115,6 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		}
 	}
 	if common.Excused != nil {
-		if common.Grade != "" || common.Seconds != nil || common.Missing {
-			return holdAll("combined group excuse changes are not yet available")
-		}
 		for _, member := range group.members {
 			i := byMember[member.UserID]
 			row := rows[i]
@@ -113,15 +123,26 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		}
 		return rows
 	}
+	var repMember *workspace.Student
+	for _, member := range group.members {
+		if !kept[byMember[member.UserID]] {
+			m := member
+			repMember = &m
+			break
+		}
+	}
+	if len(merged.submission) != 0 && repMember == nil {
+		return holdAll("every group member is excused, so there is no one to carry the shared grade")
+	}
 	if len(merged.submission) != 0 {
-		if err := s.checkDirectGroupAudience(ctx, assignment.CourseID, assignment.ID, group.members[0].UserID, group); err != nil {
+		if err := s.checkDirectGroupAudience(ctx, assignment.CourseID, assignment.ID, repMember.UserID, group); err != nil {
 			return holdAll(err.Error())
 		}
 	}
 	for _, member := range group.members {
 		i := byMember[member.UserID]
 		row := rows[i]
-		if len(merged.submission) == 0 && len(planned[i].comment) == 0 {
+		if len(merged.submission) == 0 && len(planned[i].comment) == 0 || kept[i] && len(planned[i].comment) == 0 {
 			row.Status = "nothing"
 		} else {
 			row.Status = "change"
@@ -132,7 +153,7 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		return rows
 	}
 	if len(merged.submission) != 0 {
-		rep := group.members[0]
+		rep := *repMember
 		i := byMember[rep.UserID]
 		merged.comment = planned[i].comment
 		var observed Submission
@@ -153,6 +174,9 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		for _, member := range group.members {
 			index := byMember[member.UserID]
 			row := rows[index]
+			if kept[index] {
+				continue
+			}
 			row.Status = "changed"
 			fresh, err := GetSubmission(ctx, s.Client, assignment.CourseID, assignment.ID, member.UserID)
 			if err != nil {
@@ -191,4 +215,125 @@ func (s *Service) setSubmissionMembers(ctx context.Context, group *directGroup, 
 		rows[i] = row
 	}
 	return rows
+}
+
+// collapsedCombined reports whether every member is named once with identical
+// valid shared values that combine an excuse change with a grade, lateness or
+// Missing status. Anything less valid falls through to the ordinary holds.
+func (s *Service) collapsedCombined(group *directGroup, indices []int, in SetSubmissionInput, byMember map[int64]int, byUser map[int64]Submission, counts map[int64]int) bool {
+	var common *sharedSubmissionFields
+	for _, member := range group.members {
+		i, ok := byMember[member.UserID]
+		if !ok || counts[member.UserID] != 1 || byUser[member.UserID].UserID == 0 {
+			return false
+		}
+		seconds, reason := validateSubmissionRow(in.Rows[i])
+		if reason != "" {
+			return false
+		}
+		fields := sharedFields(in.Rows[i], seconds)
+		if common == nil {
+			common = &fields
+		} else if !reflect.DeepEqual(*common, fields) {
+			return false
+		}
+	}
+	return common != nil && common.Excused != nil && (common.Grade != "" || common.Seconds != nil || common.Missing)
+}
+
+// setSubmissionMembersOrdered runs a combined row in order (B6): the excuse
+// changes, then the shared grade or lateness, then the comments. It stops at the
+// first step that is held, fails or is uncertain, and never retries.
+func (s *Service) setSubmissionMembersOrdered(ctx context.Context, group *directGroup, indices []int, in SetSubmissionInput, roster directRoster, assignment Assignment, byUser map[int64]Submission, counts map[int64]int, teacherID int64, rows map[int]DirectRow, byMember map[int64]int) map[int]DirectRow {
+	const notSent = "not sent: the grade, lateness, Missing status and comment for this row"
+	excuse := make(map[int]DirectRow, len(indices))
+	stopped := false
+	for _, member := range group.members {
+		i := byMember[member.UserID]
+		row := rows[i]
+		if stopped {
+			row.Status, row.Reason = "held", "not sent: an earlier member's excuse step did not complete"
+			rows[i] = row
+			continue
+		}
+		input := SubmissionRow{Student: in.Rows[i].Student, Excused: in.Rows[i].Excused}
+		if in.Rows[i].Expected != nil && in.Rows[i].Expected.Attempt != nil {
+			input.Expected = &SubmissionExpected{Attempt: in.Rows[i].Expected.Attempt}
+		}
+		result := DirectRow{Flags: []string{}}
+		s.setSubmissionRow(ctx, &result, input, nil, assignment, member.UserID, byUser[member.UserID], teacherID, in.Preview)
+		excuse[i] = result
+		for _, flag := range result.Flags {
+			row.Flags = appendUniqueFlag(row.Flags, flag)
+		}
+		row.Status, row.Reason, row.Current, row.Observed = result.Status, result.Reason, result.Current, result.Observed
+		if result.Status == "held" || result.Status == "uncertain" {
+			stopped = true
+			row.Reason += "; " + notSent
+		}
+		rows[i] = row
+	}
+	if stopped {
+		for _, i := range indices {
+			row := rows[i]
+			if row.Status == "changed" {
+				row.Reason = "excuse change was saved; " + notSent
+			}
+			rows[i] = row
+		}
+		return rows
+	}
+	fresh := make(map[int64]Submission, len(byUser))
+	for id, sub := range byUser {
+		fresh[id] = sub
+	}
+	for _, member := range group.members {
+		sub := fresh[member.UserID]
+		if in.Preview {
+			if !*in.Rows[byMember[member.UserID]].Excused {
+				sub.Excused = false
+			}
+		} else if again, err := GetSubmission(ctx, s.Client, assignment.CourseID, assignment.ID, member.UserID); err == nil {
+			sub = again
+		} else {
+			for _, i := range indices {
+				row := rows[i]
+				row.Status, row.Reason = "uncertain", "excuse changes ran but a member could not be read again, so the grade, lateness and comment were not sent: "+err.Error()
+				rows[i] = row
+			}
+			return rows
+		}
+		fresh[member.UserID] = sub
+	}
+	rest := in
+	rest.Rows = append([]SubmissionRow(nil), in.Rows...)
+	for _, i := range indices {
+		rest.Rows[i].Excused = nil
+	}
+	later := s.setSubmissionMembers(ctx, group, indices, rest, roster, assignment, fresh, counts, teacherID)
+	for _, i := range indices {
+		row, ex := later[i], excuse[i]
+		for _, flag := range rows[i].Flags {
+			row.Flags = appendUniqueFlag(row.Flags, flag)
+		}
+		if row.Observed == nil {
+			row.Observed = map[string]any{}
+		}
+		for k, v := range ex.Observed {
+			row.Observed[k] = v
+		}
+		if row.Current == nil || row.Current["kept_excused"] != true {
+			row.Current = ex.Current
+		}
+		switch row.Status {
+		case "nothing":
+			row.Status = ex.Status
+		case "held", "uncertain":
+			if !in.Preview && ex.Status == "changed" {
+				row.Reason = "excuse change was saved; not sent: the rest of this row. " + row.Reason
+			}
+		}
+		later[i] = row
+	}
+	return later
 }

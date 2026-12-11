@@ -219,3 +219,44 @@ func TestSetSubmissionGroupCombinedExcuseRunsInOrderAndStops(t *testing.T) {
 		t.Fatalf("stop on failure: err=%v row=%+v events=%v", err, row, events)
 	}
 }
+
+func TestSetSubmissionCollapsedRowsKeepExcusedMemberUnderSharedGrade(t *testing.T) {
+	var events []string
+	s := groupExcuseFixture(t, map[int]bool{10: true, 11: false}, false, &events)
+	in := SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: []SubmissionRow{{Student: "10", Grade: "8", Comment: "Ten's note"}, {Student: "11", Grade: "8", Comment: "Eleven's note"}}}
+	for _, preview := range []bool{true, false} {
+		in.Preview = preview
+		report, err := s.SetSubmission(context.Background(), in)
+		if err != nil || len(report.Rows) != 2 {
+			t.Fatalf("preview=%v: %v %+v", preview, err, report)
+		}
+		for _, row := range report.Rows {
+			if row.Status == "held" || !containsString(row.Flags, "kept_excused") && row.Current["kept_excused"] != true && row.StudentRef == report.Rows[0].StudentRef {
+				t.Fatalf("preview=%v: excused member must be kept, not held: %+v", preview, row)
+			}
+		}
+	}
+	// The grade goes once, to the unexcused member; each comment stays private to its own student.
+	if got := fmt.Sprint(events); strings.Contains(got, "put:10 grade") || strings.Count(got, "grade") != 1 || !strings.Contains(got, "put:11 grade") {
+		t.Fatalf("the grade must be written once, to the unexcused member only: %v", events)
+	}
+}
+
+func TestSetSubmissionCollapsedRowsCombinedExcuseRunsInOrderAndStops(t *testing.T) {
+	no := false
+	var events []string
+	excused := map[int]bool{10: true, 11: true}
+	s := groupExcuseFixture(t, excused, false, &events)
+	in := SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: []SubmissionRow{{Student: "10", Excused: &no, Grade: "8"}, {Student: "11", Excused: &no, Grade: "8"}}}
+	report, err := s.SetSubmission(context.Background(), in)
+	if err != nil || report.Rows[0].Status == "held" || fmt.Sprint(events) != "[unexcuse:110 unexcuse:111 put:10 grade]" {
+		t.Fatalf("order: err=%v rows=%+v events=%v", err, report.Rows, events)
+	}
+	events = nil
+	excused[10], excused[11] = true, true
+	s = groupExcuseFixture(t, excused, true, &events)
+	report, err = s.SetSubmission(context.Background(), in)
+	if err != nil || report.Rows[0].Status != "held" || !strings.Contains(report.Rows[0].Reason, "not sent") || fmt.Sprint(events) != "[unexcuse:110]" {
+		t.Fatalf("stop on failure: err=%v rows=%+v events=%v", err, report.Rows, events)
+	}
+}
