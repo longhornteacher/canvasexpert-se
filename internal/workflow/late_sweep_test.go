@@ -183,7 +183,7 @@ func TestLateSweepProposesSchoolTimeCorrectionsAndPostsThem(t *testing.T) {
 		}
 	}
 
-	// The absence is removed before posting: that student's write is held.
+	// The agent's stated timing remains the requested write even if saved absences change.
 	absences, _ = workspace.OpenAbsences(s.Root)
 	absences.Remove(s.Config.Instance, refs[7], "2026-11-06")
 	if err = absences.Save(); err != nil {
@@ -197,10 +197,10 @@ func TestLateSweepProposesSchoolTimeCorrectionsAndPostsThem(t *testing.T) {
 	for _, row := range posted.Students {
 		outcomes[row.StudentRef] = row
 	}
-	if o := outcomes[refs[7]]; o.Outcomes.Late.Status != "held" || !strings.Contains(o.Outcomes.Late.Message, "absences changed") {
-		t.Fatalf("changed absence was not held: %+v", o)
+	if o := outcomes[refs[7]]; o.Outcomes.Late.Status != "succeeded" {
+		t.Fatalf("stated timing was not posted: %+v", o)
 	}
-	if _, wrote := writes[7]; wrote || len(writes) != 4 {
+	if _, wrote := writes[7]; !wrote || len(writes) != 5 {
 		t.Fatalf("writes=%v", writes)
 	}
 	if w := writes[5]; w["late_policy_status"] != "late" || w["seconds_late_override"] != float64(60) {

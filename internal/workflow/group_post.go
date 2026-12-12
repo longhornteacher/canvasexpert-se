@@ -710,19 +710,12 @@ func (s *Service) checkGroupTimingMember(ctx context.Context, a domain.Assignmen
 	if sub.CachedDueDate == nil || !sameDate(sub.CachedDueDate, &row.LateOnly.LateTiming.DueAt) {
 		return "member " + ref + " live due date differs from the common timing deadline"
 	}
-	timing := row.LateOnly.LateTiming
-	if provenance, ok := row.LateOnly.MemberSchoolTime[ref]; ok {
-		timing.SchoolTime = &provenance
-	}
-	if reason := s.schoolTimeHold(sub, &timing); reason != "" {
-		return "member " + ref + ": " + reason
-	}
 	baseline := row.LateOnly.ObservedMembers[ref]
 	if !timingMatchesBaseline(sub, &baseline) && !(ambiguous(row.LateOnly.Outcome) && timingMatches(sub, row.LateOnly.LateTiming)) {
 		return "Canvas timing changed for " + ref + " since the group timing baseline was pulled"
 	}
 	if hasCustomStatus(sub) {
-		return "Canvas has a custom grading status for " + ref + "; changing late timing would clear it"
+		return "Canvas has a custom grading status for " + ref + "; to replace it, use set_submission, whose preview flags it"
 	}
 	live.subs[ref] = sub
 	return ""
@@ -748,14 +741,11 @@ func (s *Service) checkGroupIndividualTimingMember(ctx context.Context, a domain
 	if sub.CachedDueDate == nil || !sameDate(sub.CachedDueDate, &timing.DueAt) {
 		return "live due date changed for " + ref + "; recompute timing"
 	}
-	if reason := s.schoolTimeHold(sub, &timing); reason != "" {
-		return reason
-	}
 	if !timingMatchesBaseline(sub, &baseline) && !(ambiguous(individualLateOutcome(row, ref)) && timingMatches(sub, timing)) {
 		return "Canvas timing changed for " + ref + " since it was pulled"
 	}
 	if hasCustomStatus(sub) {
-		return "Canvas has a custom grading status for " + ref + "; changing late timing would clear it"
+		return "Canvas has a custom grading status for " + ref + "; to replace it, use set_submission, whose preview flags it"
 	}
 	live.subs[ref] = sub
 	return ""
@@ -810,9 +800,6 @@ func (s *Service) postGroupLateOnly(ctx context.Context, doc *domain.GroupResult
 	}
 	baseline := row.LateOnly.ObservedMembers[representative]
 	target.Observed = &baseline
-	if provenance, ok := row.LateOnly.MemberSchoolTime[representative]; ok {
-		target.SchoolTime = &provenance
-	}
 	return s.writeLateTiming(ctx, doc.Assignment, src.students[representative].UserID, target, &row.LateOnly.Outcome, save)
 }
 
@@ -983,9 +970,6 @@ func (s *Service) postGroupShared(ctx context.Context, doc *domain.GroupResultsD
 				if baseline, ok := src.members[row.Representative].ObservedTiming, row.Representative != ""; ok && g.LateTiming.Observed != nil {
 					g.LateTiming.Observed = baseline
 				}
-				if provenance, ok := g.MemberSchoolTime[row.Representative]; ok {
-					g.LateTiming.SchoolTime = &provenance
-				}
 				if err = s.postLateTiming(ctx, a, repID, domain.AttemptRef{Attempt: attempt}, g.LateTiming, &g.Outcomes.Late, save); err != nil {
 					return err
 				}
@@ -996,7 +980,7 @@ func (s *Service) postGroupShared(ctx context.Context, doc *domain.GroupResultsD
 }
 
 func (s *Service) checkGroupGradeLateTiming(row domain.GroupResult, src groupSource, live groupLive, timing *domain.LateTiming) string {
-	if timing == nil || (timing.Observed == nil && timing.SchoolTime == nil) {
+	if timing == nil || timing.Observed == nil {
 		return ""
 	}
 	for _, ref := range row.MemberRefs {
@@ -1009,18 +993,7 @@ func (s *Service) checkGroupGradeLateTiming(row domain.GroupResult, src groupSou
 			return "Canvas timing changed or was not observed for member " + ref + "; the timing action was held while grade and feedback continued"
 		}
 		if hasCustomStatus(sub) {
-			return "member " + ref + " has a custom grading status; timing was held while grade and feedback continued"
-		}
-		memberTiming := *timing
-		if timing.SchoolTime != nil {
-			provenance, ok := row.Grade.MemberSchoolTime[ref]
-			if !ok {
-				return "school-time provenance is missing for member " + ref + "; timing was held while grade and feedback continued"
-			}
-			memberTiming.SchoolTime = &provenance
-		}
-		if reason := s.schoolTimeHold(sub, &memberTiming); reason != "" {
-			return "member " + ref + ": " + reason + "; grade and feedback continued"
+			return "member " + ref + " has a custom grading status; to replace it, use set_submission, whose preview flags it"
 		}
 	}
 	return ""
@@ -1245,15 +1218,6 @@ func buildGroupResultsReview(root, path string) (ReviewModel, error) {
 					label = ref
 				}
 				c.Facts = append(c.Facts, ReviewFact{"Current timing for " + label, fmt.Sprintf("status %s; late=%t; seconds=%d", status, baseline.Late, baseline.SecondsLate)})
-				if provenance, ok := row.LateOnly.MemberSchoolTime[ref]; ok {
-					c.Facts = append(c.Facts,
-						ReviewFact{"First genuine submission counted for " + label, fmt.Sprintf("attempt %d at %s", provenance.Attempt.Attempt, provenance.SubmittedAt)},
-						ReviewFact{"School-time deadline for " + label, provenance.Deadline},
-					)
-					if len(provenance.SkippedDates) > 0 {
-						c.Facts = append(c.Facts, ReviewFact{"Calendar days skipped for " + label, strings.Join(provenance.SkippedDates, ", ")})
-					}
-				}
 			}
 		} else {
 			c.Facts = append(c.Facts, ReviewFact{"Artifact", row.ArtifactKey}, ReviewFact{"Grading", "one shared grade for the whole group"})

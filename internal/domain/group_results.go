@@ -281,24 +281,6 @@ func ValidateGroupResults(doc *GroupResultsDocument) ([]ValidatedGroup, error) {
 			if e := validateLateTiming(gr.LateTiming); e != nil {
 				return fail(e)
 			}
-			if gr.LateTiming != nil && gr.LateTiming.SchoolTime != nil {
-				if len(gr.MemberSchoolTime) != len(g.MemberRefs) {
-					return fail(fmt.Errorf("school-time group grade requires provenance for every affected member"))
-				}
-				for _, ref := range g.MemberRefs {
-					provenance, ok := gr.MemberSchoolTime[ref]
-					if !ok {
-						return fail(fmt.Errorf("school-time group grade is missing provenance for member %s", ref))
-					}
-					timing := *gr.LateTiming
-					timing.SchoolTime = &provenance
-					if err := validateLateTiming(&timing); err != nil {
-						return fail(fmt.Errorf("member %s school-time provenance: %w", ref, err))
-					}
-				}
-			} else if len(gr.MemberSchoolTime) > 0 {
-				return fail(fmt.Errorf("member_school_time requires late_timing.school_time"))
-			}
 			if gr.FeedbackAudience != "group" && gr.FeedbackAudience != "none" {
 				return fail(fmt.Errorf("feedback_audience must be group or none"))
 			}
@@ -387,22 +369,10 @@ func ValidateGroupResults(doc *GroupResultsDocument) ([]ValidatedGroup, error) {
 			if len(g.LateOnly.ObservedMembers) != len(g.MemberRefs) {
 				return fail(fmt.Errorf("late-only requires an observed timing baseline for every affected member"))
 			}
-			if g.LateOnly.LateTiming.SchoolTime != nil && len(g.LateOnly.MemberSchoolTime) != len(g.MemberRefs) {
-				return fail(fmt.Errorf("school-time late-only requires provenance for every affected member"))
-			}
 			for _, ref := range g.MemberRefs {
 				baseline, ok := g.LateOnly.ObservedMembers[ref]
 				if !ok || !observedTimingKnown(&baseline) {
 					return fail(fmt.Errorf("late-only is missing a known timing baseline for member %s", ref))
-				}
-				if provenance, ok := g.LateOnly.MemberSchoolTime[ref]; ok {
-					timing := g.LateOnly.LateTiming
-					timing.SchoolTime = &provenance
-					if err := validateLateTiming(&timing); err != nil {
-						return fail(fmt.Errorf("member %s school-time provenance: %w", ref, err))
-					}
-				} else if g.LateOnly.LateTiming.SchoolTime != nil {
-					return fail(fmt.Errorf("late-only is missing school-time provenance for member %s", ref))
 				}
 			}
 			if err := validateOutcome(g.LateOnly.Outcome); err != nil {

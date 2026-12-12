@@ -600,14 +600,5 @@ func timingReviewFacts(t domain.LateTiming) []ReviewFact {
 		}
 		facts = append(facts, ReviewFact{Label: "Current Canvas timing", Value: fmt.Sprintf("status %s; late=%t; seconds=%d", observed, t.Observed.Late, t.Observed.SecondsLate)})
 	}
-	if t.SchoolTime != nil {
-		facts = append(facts,
-			ReviewFact{Label: "First genuine submission counted", Value: fmt.Sprintf("attempt %d at %s", t.SchoolTime.Attempt.Attempt, t.SchoolTime.SubmittedAt)},
-			ReviewFact{Label: "School-time deadline", Value: t.SchoolTime.Deadline},
-		)
-		if len(t.SchoolTime.SkippedDates) > 0 {
-			facts = append(facts, ReviewFact{Label: "Calendar days skipped", Value: strings.Join(t.SchoolTime.SkippedDates, ", ")})
-		}
-	}
 	return facts
 }

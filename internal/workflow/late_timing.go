@@ -4,10 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"canvasexpertse/internal/domain"
-	"canvasexpertse/internal/workspace"
 )
 
 // timingMatches reports whether Canvas already carries the agent's late timing.
@@ -97,9 +95,6 @@ func (s *Service) postLateTiming(ctx context.Context, assignment domain.Assignme
 	if live.Excused || (live.AssignmentVisible != nil && !*live.AssignmentVisible) {
 		return hold("submission is excused or the assignment is no longer visible; timing was left unchanged")
 	}
-	if reason := s.schoolTimeHold(live, target); reason != "" {
-		return hold(reason)
-	}
 	if target.Observed != nil && (!live.LateKnown || !live.SecondsLateKnown || !live.LatePolicyStatusKnown) {
 		return hold("Canvas did not return the current lateness fields; timing was left unchanged")
 	}
@@ -108,7 +103,7 @@ func (s *Service) postLateTiming(ctx context.Context, assignment domain.Assignme
 		return save()
 	}
 	if hasCustomStatus(live) {
-		return hold("Canvas has a custom grading status; late timing was left unchanged because changing it would clear that status")
+		return hold("Canvas has a custom grading status; to replace it, use set_submission, whose preview flags it")
 	}
 	if target.Observed != nil && !timingMatchesBaseline(live, target.Observed) {
 		return hold("Canvas timing changed since it was pulled; refresh the timing baseline before adjusting it")
@@ -142,96 +137,4 @@ func (s *Service) writeLateTiming(ctx context.Context, assignment domain.Assignm
 		*outcome = domain.ActionOutcome{Status: "succeeded"}
 	}
 	return save()
-}
-
-func (s *Service) schoolTimeHold(live Submission, target *domain.LateTiming) string {
-	if target == nil || target.SchoolTime == nil {
-		return ""
-	}
-	p := target.SchoolTime
-	var counted *Submission
-	candidates := append([]Submission(nil), live.History...)
-	if live.Attempt > 0 {
-		candidates = append(candidates, live)
-	}
-	for i := range candidates {
-		candidate := &candidates[i]
-		if candidate.Attempt == p.Attempt.Attempt && candidate.SubmittedAt != nil {
-			at, err := time.Parse(time.RFC3339Nano, *candidate.SubmittedAt)
-			provenanceAt, provenanceErr := time.Parse(time.RFC3339Nano, p.SubmittedAt)
-			if err == nil && provenanceErr == nil && at.Equal(provenanceAt) {
-				counted = candidate
-				break
-			}
-		}
-	}
-	if counted == nil {
-		return "first genuine submission used for school-time counting is no longer present in Canvas history; refresh the pull and recompute timing"
-	}
-	deadline, err := time.Parse(time.RFC3339Nano, p.Deadline)
-	if err != nil {
-		return "school-time deadline is invalid; recompute timing"
-	}
-	submitted, err := time.Parse(time.RFC3339Nano, p.SubmittedAt)
-	if err != nil {
-		return "school-time submission time is invalid; recompute timing"
-	}
-	absentNow, err := s.absentDatesForUser(live.UserID)
-	if err != nil {
-		return "saved absences are unavailable; recompute timing before posting"
-	}
-	var result workspace.SchoolTimeResult
-	if submitted.After(deadline) || len(absentNow) > 0 || len(p.AbsentDates) > 0 {
-		calendarData, readErr := workspace.ReadSchoolCalendar(s.Root)
-		if readErr != nil {
-			return "school calendar is unavailable; recompute timing before posting"
-		}
-		if err := calendarData.Validate(); err != nil {
-			return "school calendar is invalid; recompute timing before posting"
-		}
-		due, dueErr := time.Parse(time.RFC3339Nano, target.DueAt)
-		if dueErr != nil || !sameSchoolTimeDates(calendarData.AbsencesBetween(absentNow, due, submitted), p.AbsentDates) {
-			return "saved absences changed since lateness was calculated; recompute timing before posting"
-		}
-		result, err = calendarData.WithAbsences(p.AbsentDates).CountSchoolTime(deadline, submitted)
-		if err != nil {
-			return "school calendar no longer covers this timing interval; recompute timing before posting"
-		}
-	} else {
-		result = workspace.SchoolTimeResult{Status: "none"}
-	}
-	if result.Status != p.Status || result.SecondsLate != p.SecondsLate || !sameSchoolTimeDates(result.SkippedDates, p.SkippedDates) {
-		return "school calendar changed since lateness was calculated; recompute timing before posting"
-	}
-	return ""
-}
-
-// absentDatesForUser finds the student by Canvas ID in the private table; a
-// student the table has never seen has no saved absences.
-func (s *Service) absentDatesForUser(userID int64) ([]string, error) {
-	absences, err := workspace.OpenAbsences(s.Root)
-	if err != nil || len(absences.Rows) == 0 {
-		return nil, err
-	}
-	students, err := workspace.OpenStudents(s.Root)
-	if err != nil {
-		return nil, err
-	}
-	ref := studentRefByCanvasID(students, s.Config.Instance, userID)
-	if ref == "" {
-		return nil, nil
-	}
-	return absences.Dates(s.Config.Instance, ref), nil
-}
-
-func sameSchoolTimeDates(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

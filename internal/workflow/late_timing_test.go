@@ -122,6 +122,16 @@ func TestLateTimingNoneMatchesCanvasRawElapsedSeconds(t *testing.T) {
 	}
 }
 
+func TestLateTimingMatchesAutomaticLateSeconds(t *testing.T) {
+	live := Submission{LateKnown: true, Late: true, LatePolicyStatusKnown: true, SecondsLateKnown: true, SecondsLate: 3600}
+	if !timingMatches(live, domain.LateTiming{Status: "late", SecondsLate: 3600}) {
+		t.Fatal("automatic lateness should match its actual seconds")
+	}
+	if timingMatches(live, domain.LateTiming{Status: "late", SecondsLate: 60}) {
+		t.Fatal("different automatic lateness must not match")
+	}
+}
+
 func TestLateTimingRejectsClassicQuizAndCheckpointAssignments(t *testing.T) {
 	if got := lateTimingAssignmentHold(Assignment{SubmissionTypes: []string{"online_quiz"}}, false); !strings.Contains(got, "quizzes") {
 		t.Fatalf("classic quiz should be held explicitly, got %q", got)

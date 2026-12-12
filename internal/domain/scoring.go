@@ -399,9 +399,6 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			if e := validateLateTiming(g.LateTiming); e != nil {
 				return fail(e)
 			}
-			if g.LateTiming != nil && g.LateTiming.SchoolTime != nil && g.LateTiming.Observed == nil {
-				return fail(fmt.Errorf("late_timing.school_time requires the pulled observed timing baseline"))
-			}
 			a, e := ComputeAssessment(*basis, v.Interpretation, g.Components, doc.Assignment.Points)
 			var unknown *UnknownEvidenceError
 			if errors.As(e, &unknown) {
@@ -607,28 +604,6 @@ func validateLateTiming(t *LateTiming) error {
 	}
 	if t.Observed != nil && !observedTimingKnown(t.Observed) {
 		return fmt.Errorf("late_timing.observed: status and seconds_late must both be known")
-	}
-	if p := t.SchoolTime; p != nil {
-		if e := validateAttempt(p.Attempt); e != nil {
-			return fmt.Errorf("late_timing.school_time.attempt must identify a valid first submission")
-		}
-		if _, e := time.Parse(time.RFC3339Nano, p.SubmittedAt); e != nil {
-			return fmt.Errorf("late_timing.school_time.submitted_at must be RFC3339: %w", e)
-		}
-		attemptSubmitted, e := time.Parse(time.RFC3339Nano, p.Attempt.SubmittedAt)
-		if e != nil || p.Attempt.SubmittedAt == "" {
-			return fmt.Errorf("late_timing.school_time.attempt.submitted_at must be RFC3339")
-		}
-		provenanceSubmitted, _ := time.Parse(time.RFC3339Nano, p.SubmittedAt)
-		if !attemptSubmitted.Equal(provenanceSubmitted) {
-			return fmt.Errorf("late_timing.school_time submitted_at disagrees with its attempt reference")
-		}
-		if _, e := time.Parse(time.RFC3339Nano, p.Deadline); e != nil {
-			return fmt.Errorf("late_timing.school_time.deadline must be RFC3339: %w", e)
-		}
-		if p.Status != t.Status || p.SecondsLate != t.SecondsLate {
-			return fmt.Errorf("late_timing.school_time result must match late_timing status and seconds_late")
-		}
 	}
 	return nil
 }
