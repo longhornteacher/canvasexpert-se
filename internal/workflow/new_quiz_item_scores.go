@@ -3,11 +3,12 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+
 	"fmt"
 	"html"
 	"math/big"
 	"net/url"
-	"regexp"
+
 	"sort"
 	"strconv"
 	"strings"
@@ -162,16 +163,16 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	if len(cleared) > 0 {
 		summary += "; unnamed 0-point written item scored 0 to clear pending review: item " + strings.Join(cleared, ", item ")
 	}
-	var floor *quizFloorPlan
-	if c.HonestEffort || c.BlankWork {
-		plan, why := s.planQuizFloor(doc.Assignment.CourseID, doc.Assignment.Points, g, want, priorFloorRaise(live, c.Attempt), c.BlankWork)
-		if why != "" {
-			holdOutcome(o, why)
+	landed := true
+	if c.FudgePoints != "" {
+		current, readErr := quizFudge(g)
+		if readErr != nil {
+			holdOutcome(o, readErr.Error())
 			return save()
 		}
-		floor = plan
+		landed = sameNumber(c.FudgePoints, current.String())
+		summary += "; fudge points " + c.FudgePoints
 	}
-	landed := true
 	for entry, score := range want {
 		current, ok := g.Item(entry)
 		if !ok {
@@ -186,13 +187,13 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 			landed = false
 		}
 	}
-	if landed && (floor == nil || !floor.writable || floor.change.Sign() == 0) {
-		*o = domain.ActionOutcome{Status: "preserved", PostedText: summary, Message: "the quiz result already shows these item points and comments" + floor.note()}
+	if landed {
+		*o = domain.ActionOutcome{Status: "preserved", PostedText: summary, Message: "the quiz result already shows these item points and comments"}
 		if len(want) == 0 {
-			o.Message = "no item points to write" + floor.note()
+			o.Message = "no item points to write"
 		}
 		o.Message += pendingWrittenNote(g, source.writtenItems, source.work.Current.WrittenResponses, want)
-		c.QuizScore = quizTotal(g)
+		recordQuizComment(c, g, source.student)
 		return save()
 	}
 	if ambiguous(*o) {
@@ -211,14 +212,9 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		holdOutcome(o, reason)
 		return save()
 	}
-	writeFloor := floor != nil && floor.writable && floor.change.Sign() != 0
-	if writeFloor {
-		g.FudgePoints = json.RawMessage(floor.adjustment.String())
-		summary += floor.note()
-		c.QuizFloorAdded = ""
-		if floor.raise.Sign() > 0 {
-			c.QuizFloorAdded = trimZeros(floor.raise.String())
-		}
+	if err := setQuizFudge(g, c.FudgePoints); err != nil {
+		holdOutcome(o, err.Error())
+		return save()
 	}
 	*o = domain.ActionOutcome{Status: "pending", PostedText: summary}
 	if err := save(); err != nil {
@@ -236,11 +232,8 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		return save()
 	}
 	*o = domain.ActionOutcome{Status: "succeeded", PostedText: summary, Message: "quiz result version " + version}
-	if floor != nil && !floor.writable {
-		o.Message += floor.note()
-	}
 	o.Message += pendingWrittenNote(g, source.writtenItems, source.work.Current.WrittenResponses, want)
-	c.QuizScore = quizTotal(g)
+	recordQuizComment(c, g, source.student)
 	if id, e := strconv.ParseInt(version, 10, 64); e == nil {
 		o.ID = id
 	}
@@ -288,138 +281,6 @@ func writtenEntry(item domain.WrittenItem) string {
 	return item.ItemID
 }
 
-// quizFloorWrites enables the fudge-point write. Canvas Live 2026-11-14
-// (real student, LANG ARTS 7, quiz total 100 = assignment points 100): the
-// result's fudge_points moved the quiz total and the gradebook entered score
-// together in the result's units, and a rerun wrote nothing. Whether the units
-// still match when the quiz's points differ from the assignment's was not
-// observed, so the write happens only when they are equal; otherwise
-// honest_effort writes the earned item points and reports the floor numbers
-// for the teacher to enter in SpeedGrader.
-var quizFloorWrites = true
-
-// quizFloorPlan is the whole-quiz floor worked out from the live result.
-type quizFloorPlan struct {
-	// projected is the total with the new item points and without any floor
-	// raise the Engine entered earlier; existing is every other adjustment;
-	// adjustment is the fudge the result should hold; raise is the floor part
-	// of it; current is the fudge now; change is adjustment minus current.
-	earned, existing, minimum, projected, adjustment, raise, current, change domain.Decimal
-	// writable: the quiz's points equal the assignment's, the case observed live.
-	writable bool
-	// label names the minimum in reports: the honest-effort floor, or the
-	// minimum grade for blank work.
-	label string
-}
-
-// planQuizFloor works from the result as it stands: the total Canvas reports,
-// with the named items' current points swapped for the points about to be
-// written, so a rerun after the raise landed adds nothing. It returns a
-// reason when the floor cannot be computed honestly.
-func (s *Service) planQuizFloor(courseID int64, assignmentPoints domain.Decimal, g *canvas.NewQuizGrading, want map[string]string, prior domain.Decimal, blank bool) (*quizFloorPlan, string) {
-	minimums := s.gradeMinimums(courseID)
-	floor, label := minimums.Floor, "honest-effort floor"
-	if blank {
-		floor, label = minimums.Blank, "minimum grade"
-	}
-	if floor == nil {
-		if blank {
-			return nil, "blank_work needs this course's minimum grade; set it in Courses, or leave blank_work off"
-		}
-		return nil, "honest_effort needs this course's effort_floor; set it in Courses, or leave honest_effort off"
-	}
-	total, e1 := domain.ParseDecimal(g.Score)
-	possible, e2 := domain.ParseDecimal(g.PointsPossible)
-	if e1 != nil || e2 != nil || possible.Sign() <= 0 {
-		return nil, "Canvas did not report the quiz total; enter the points and any minimum in SpeedGrader"
-	}
-	existing := domain.MustDecimal("0")
-	if raw := strings.TrimSpace(string(g.FudgePoints)); raw != "" && raw != "null" {
-		d, err := domain.ParseDecimal(raw)
-		if err != nil {
-			return nil, "the quiz result's adjustment could not be read; enter the minimum in SpeedGrader"
-		}
-		existing = d
-	}
-	current := existing
-	if prior.Cmp(existing) > 0 {
-		return nil, "the quiz result's adjustment is smaller than the floor raise the Engine entered earlier, so someone changed it; check SpeedGrader and score again after a fresh pull"
-	}
-	existing = domain.RoundRat(new(big.Rat).Sub(existing.Rat(), prior.Rat()), 2)
-	delta := new(big.Rat).Neg(prior.Rat())
-	for entry, score := range want {
-		cur, _ := g.Item(entry)
-		if d, err := domain.ParseDecimal(cur.Score); err == nil {
-			delta.Sub(delta, d.Rat())
-		}
-		d, _ := domain.ParseDecimal(score)
-		delta.Add(delta, d.Rat())
-	}
-	projected := domain.RoundRat(new(big.Rat).Add(total.Rat(), delta), 2)
-	minimum, adjustment := domain.QuizFloor(possible, projected, existing, *floor)
-	earned := domain.RoundRat(new(big.Rat).Sub(projected.Rat(), existing.Rat()), 2)
-	raise := domain.RoundRat(new(big.Rat).Sub(adjustment.Rat(), existing.Rat()), 2)
-	change := domain.RoundRat(new(big.Rat).Sub(adjustment.Rat(), current.Rat()), 2)
-	return &quizFloorPlan{earned: earned, existing: existing, minimum: minimum, projected: projected, adjustment: adjustment, raise: raise, current: current, change: change, writable: quizFloorWrites && assignmentPoints.IsSet() && assignmentPoints.Cmp(possible) == 0, label: label}, ""
-}
-
-// note states the floor numbers for the teacher: earned total, the adjustment
-// already in the result, the course minimum and the proposed entered total.
-// Canvas applies any late deduction itself; these are before it.
-func (p *quizFloorPlan) note() string {
-	if p == nil {
-		return ""
-	}
-	if p.raise.Sign() == 0 {
-		if p.change.Sign() < 0 {
-			return fmt.Sprintf("; %s: total %s now meets the minimum %s, the earlier floor raise of %s was removed", p.label, trimZeros(p.projected.String()), trimZeros(p.minimum.String()), trimZeros(new(big.Rat).Sub(p.current.Rat(), p.existing.Rat()).FloatString(2)))
-		}
-		return fmt.Sprintf("; %s: total %s already meets the minimum %s, nothing added", p.label, trimZeros(p.projected.String()), trimZeros(p.minimum.String()))
-	}
-	entered := domain.RoundRat(new(big.Rat).Add(p.projected.Rat(), p.raise.Rat()), 2)
-	verb := "enter"
-	if p.writable {
-		verb = "entered"
-	}
-	return fmt.Sprintf("; %s: earned %s, existing adjustment %s, minimum %s, %s total %s by adding %s adjustment points (before any late deduction)", p.label, trimZeros(p.earned.String()), trimZeros(p.existing.String()), trimZeros(p.minimum.String()), verb, trimZeros(entered.String()), trimZeros(p.raise.String()))
-}
-
-// floorCommentPrefix leads the line in the whole-assignment comment that says
-// fudge points were added for the honest-effort floor; a later re-score reads
-// the amount back from it.
-const floorCommentPrefix = "Fudge points added to boost the score to the honest-effort floor: "
-
-// blankCommentPrefix is the same line for the minimum grade on blank work.
-const blankCommentPrefix = "Fudge points added to boost the score to the class minimum: "
-
-var floorCommentAmount = regexp.MustCompile(`(?m)^(?:` + regexp.QuoteMeta(floorCommentPrefix) + `|` + regexp.QuoteMeta(blankCommentPrefix) + `)\+([0-9]+(?:\.[0-9]+)?)\s*$`)
-
-// priorFloorRaise is the floor raise the Engine's latest whole-assignment
-// comment on this attempt says it entered (zero when that comment has no such
-// line or there is none). Comments the student wrote are never read.
-func priorFloorRaise(live Submission, attempt domain.AttemptRef) domain.Decimal {
-	zero := domain.MustDecimal("0")
-	var latest *SubmissionComment
-	comments := commentsForAttempt(live, attempt.Attempt)
-	for i := range comments {
-		if comments[i].AuthorID != live.UserID && strings.HasPrefix(comments[i].Comment, "Score: ") {
-			latest = &comments[i]
-		}
-	}
-	if latest == nil {
-		return zero
-	}
-	m := floorCommentAmount.FindStringSubmatch(latest.Comment)
-	if m == nil {
-		return zero
-	}
-	d, err := domain.ParseDecimal(m[1])
-	if err != nil {
-		return zero
-	}
-	return d
-}
-
 // quizSessions opens one native New Quizzes session per assignment on first
 // use and shares it across that assignment's students, at pull and at post,
 // so a class costs one sign-in instead of one per student. Safe for
@@ -435,22 +296,46 @@ func (r *quizSessions) get(ctx context.Context, s *Service, courseID, assignment
 	return r.session, r.err
 }
 
-// quizResultVersion records an attempt's current result version, or nothing
-// when it cannot be read; item scores then hold until a fresh pull.
-func (s *Service) quizResultVersion(ctx context.Context, r *quizSessions, courseID, assignmentID int64, sub Submission) string {
-	ps, qs := newQuizSessionIDs(sub)
-	if ps == "" {
-		return ""
+func quizResultFacts(g *canvas.NewQuizGrading, attempt int) (*domain.QuizResult, string) {
+	unknown := &domain.QuizResult{}
+	if g == nil || g.ResultID == "" {
+		return unknown, "could not read the current quiz result"
 	}
-	session, err := r.get(ctx, s, courseID, assignmentID)
+	score, err := domain.ParseDecimal(g.Score)
 	if err != nil {
-		return ""
+		return unknown, "quiz score was not reported"
 	}
-	version, err := session.ResultVersion(ctx, ps, qs)
+	if _, err := domain.ParseDecimal(g.PointsPossible); err != nil {
+		return unknown, "quiz points possible were not reported"
+	}
+	fudge, err := quizFudge(g)
 	if err != nil {
-		return ""
+		return unknown, err.Error()
 	}
-	return version
+	result := &domain.QuizResult{Version: g.ResultID, Score: trimZeros(g.Score), PointsPossible: trimZeros(g.PointsPossible), EarnedTotal: trimZeros(new(big.Rat).Sub(score.Rat(), fudge.Rat()).FloatString(256))}
+	if string(g.FudgePoints) != "null" {
+		n := trimZeros(fudge.String())
+		result.FudgePoints = &n
+	}
+	for _, id := range g.ItemIDs() {
+		item, _ := g.Item(id)
+		if item.Attempt != strconv.Itoa(attempt) {
+			return unknown, "the result belongs to a different attempt"
+		}
+		if _, err := domain.ParseDecimal(item.PointsPossible); err != nil {
+			return unknown, "item points possible were not reported"
+		}
+		row := domain.QuizResultItem{ItemID: id, PointsPossible: trimZeros(item.PointsPossible)}
+		if item.Score != "<nil>" && item.Score != "null" {
+			if _, err := domain.ParseDecimal(item.Score); err != nil {
+				return unknown, "item score was unreadable"
+			}
+			n := trimZeros(item.Score)
+			row.Points = &n
+		}
+		result.Items = append(result.Items, row)
+	}
+	return result, ""
 }
 
 // quizTotal is the quiz total Canvas reported, as X/Y, or empty if unknown.
@@ -559,4 +444,25 @@ func earlierItemID(items []domain.WrittenItem, responses []domain.WrittenRespons
 		}
 	}
 	return ""
+}
+
+// Keep the exact comment with the accepted item outcome so an interrupted
+// run can continue without writing the quiz again.
+func recordQuizComment(c *domain.CommentOnlyOperation, g *canvas.NewQuizGrading, student workspace.Student) {
+	if c.Outcome.PostedText != "" || definite(c.Outcome) || ambiguous(c.Outcome) {
+		return
+	}
+	text := strings.TrimSpace(workspace.ReplaceStudentName(c.Feedback, student))
+	if c.Header != "none" {
+		total := quizTotal(g)
+		if total == "" {
+			return
+		}
+		header := fmt.Sprintf("Score: %s (attempt %d)", total, c.Attempt.Attempt)
+		if text != "" {
+			header += "\n\n" + text
+		}
+		text = header
+	}
+	c.Outcome.PostedText = text
 }

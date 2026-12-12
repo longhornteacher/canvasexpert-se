@@ -59,13 +59,10 @@ func planSubmissionChanges(row *DirectRow, input SubmissionRow, sub Submission, 
 		if assignment.NewQuiz {
 			return changes, "a typed grade does not change a New Quiz result; use set_quiz_result"
 		}
-		if assignment.GradingType == "not_graded" {
-			return changes, "this assignment is not graded"
+		if err := domain.ValidateEnteredGrade(input.Grade, assignment.GradingType); err != nil {
+			return changes, err.Error()
 		}
 		grade := strings.TrimSpace(input.Grade)
-		if grade == "" {
-			return changes, "grade cannot be blank"
-		}
 		row.Requested["grade"] = input.Grade
 		row.Current["entered_grade"] = sub.EnteredGrade
 		row.Current["entered_score"] = sub.EnteredScore
@@ -204,10 +201,8 @@ func validateSubmissionRow(row SubmissionRow) (seconds *int64, reason string) {
 		return nil, "comment_attempt requires a comment"
 	}
 	if row.Grade != "" {
-		grade := strings.TrimSpace(row.Grade)
-		numeric := strings.TrimSuffix(grade, "%")
-		if value, err := domain.ParseDecimal(numeric); err == nil && value.Sign() < 0 {
-			return nil, "grade cannot be negative"
+		if err := domain.ValidateEnteredGrade(row.Grade, ""); err != nil {
+			return nil, err.Error()
 		}
 	}
 	if row.SecondsLate != nil {

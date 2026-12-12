@@ -14,8 +14,12 @@ import (
 )
 
 func TestLiveCoupledRubricPostsHonestValuesThenComputedGradeWithRecovery(t *testing.T) {
-	for _, scenario := range []string{"confirmed", "rubric-response-omitted", "rubric-response-lost", "grade-response-lost", "resubmitted-between-writes"} {
+	for _, scenario := range []string{"confirmed", "adjusted", "rubric-response-omitted", "rubric-response-lost", "grade-response-lost", "resubmitted-between-writes"} {
 		t.Run(scenario, func(t *testing.T) {
+			entered := "13"
+			if scenario == "adjusted" {
+				entered = "15"
+			}
 			assignment := fixtureAssignment()
 			assignment.Rubric = []Criterion{
 				{ID: "c1", Description: "Evidence", Points: json.Number("4"), Ratings: []Rating{{ID: "r4", Points: json.Number("4"), Description: "Complete"}, {ID: "r0", Points: json.Number("0"), Description: "Missing"}}},
@@ -76,7 +80,7 @@ func TestLiveCoupledRubricPostsHonestValuesThenComputedGradeWithRecovery(t *test
 						}
 					} else if req.Submission != nil {
 						writes = append(writes, "grade")
-						if req.Submission["posted_grade"] != "13" || live.RubricAssessment == nil {
+						if req.Submission["posted_grade"] != entered || live.RubricAssessment == nil {
 							t.Fatal("grade was not computed after the honest rubric")
 						}
 						var persisted domain.ResultsDocument
@@ -87,7 +91,7 @@ func TestLiveCoupledRubricPostsHonestValuesThenComputedGradeWithRecovery(t *test
 						if !definite(outcomes.Rubric) || outcomes.Grade.Status != "pending" {
 							t.Fatal("rubric and pending grade outcomes were not independently persisted")
 						}
-						grade := json.Number("13")
+						grade := json.Number(entered)
 						live.EnteredScore, live.Score = &grade, &grade
 						if scenario == "grade-response-lost" {
 							w.WriteHeader(503)
@@ -114,6 +118,9 @@ func TestLiveCoupledRubricPostsHonestValuesThenComputedGradeWithRecovery(t *test
 			// Coupling may change since pull without changing the scoring basis.
 			doc.Assignment.Rubric.UseForGrading = false
 			doc.Students[0].Grade.Assessment = domain.MustDecimal("13")
+			if scenario == "adjusted" {
+				doc.Students[0].Grade.EnteredGrade = entered
+			}
 			doc.Students[0].Grade.Components[0].Criteria = []domain.CriterionScore{{CriterionID: "c1", Points: domain.MustDecimal("2.5")}, {CriterionID: "c2", Points: domain.MustDecimal("4")}}
 			if e = workspace.WriteDocument(path, doc, body); e != nil {
 				t.Fatal(e)
@@ -153,7 +160,7 @@ func TestLiveCoupledRubricPostsHonestValuesThenComputedGradeWithRecovery(t *test
 			if scenario == "rubric-response-lost" {
 				wantOrder = []string{"rubric", "comment", "grade"}
 			}
-			if !reflect.DeepEqual(writes, wantOrder) || decimalPointer(live.EnteredScore).Cmp(domain.MustDecimal("13")) != 0 || decimalPointer(live.RubricAssessment["c1"].Points).Cmp(domain.MustDecimal("2.5")) != 0 || decimalPointer(live.RubricAssessment["c2"].Points).Cmp(domain.MustDecimal("4")) != 0 || len(live.Comments) != 1 || !*assignment.RubricAssociation.UseForGrading {
+			if !reflect.DeepEqual(writes, wantOrder) || decimalPointer(live.EnteredScore).Cmp(domain.MustDecimal(entered)) != 0 || decimalPointer(live.RubricAssessment["c1"].Points).Cmp(domain.MustDecimal("2.5")) != 0 || decimalPointer(live.RubricAssessment["c2"].Points).Cmp(domain.MustDecimal("4")) != 0 || len(live.Comments) != 1 || !*assignment.RubricAssociation.UseForGrading {
 				t.Fatalf("grade, honest rubric, coupling, or action order changed: writes=%v live=%+v", writes, live)
 			}
 			before := s.Client.Requests()

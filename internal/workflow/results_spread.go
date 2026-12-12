@@ -35,7 +35,7 @@ func ResultsSpread(root, path string) (string, error) {
 		}
 		parts := map[string][]*big.Rat{}
 		maxima := map[string]domain.Decimal{}
-		scored, marked, blankMarked := 0, 0, 0
+		scored := 0
 		for _, v := range rows {
 			c := v.Student.CommentOnly
 			if c == nil || len(c.Components) == 0 {
@@ -50,12 +50,6 @@ func ResultsSpread(root, path string) (string, error) {
 				continue
 			}
 			scored++
-			if c.HonestEffort {
-				marked++
-			}
-			if c.BlankWork {
-				blankMarked++
-			}
 			for key, item := range render.QuizItems(*doc.Basis(), v.Interpretation, c.Components, points) {
 				parts[key] = append(parts[key], item.Points.Rat())
 				maxima[key] = points[key]
@@ -76,23 +70,16 @@ func ResultsSpread(root, path string) (string, error) {
 			}
 			fmt.Fprintf(&b, "  %s (out of %s): %s\n", label, trimZeros(maxima[c.Key].String()), spreadLine(values))
 		}
-		if marked > 0 {
-			fmt.Fprintf(&b, "  marked honest_effort: %d (the Engine works out any floor from Canvas's quiz total when it posts)\n", marked)
-		}
-		if blankMarked > 0 {
-			fmt.Fprintf(&b, "  marked blank_work: %d (the Engine works out any minimum grade from Canvas's quiz total when it posts)\n", blankMarked)
-		}
 		return b.String(), nil
 	}
-	minimums := courseMinimums(root, doc.Assignment.CourseID)
 	var values []*big.Rat
-	raised, blanks := 0, 0
+
 	for _, v := range rows {
 		var earned domain.Decimal
-		honest, blank := false, false
+
 		switch {
 		case v.Student.Grade != nil:
-			earned, honest, blank = v.Student.Grade.Assessment, v.Student.Grade.HonestEffort, v.Student.Grade.BlankWork
+			earned = v.Student.Grade.Assessment
 		case v.Student.CommentOnly != nil && len(v.Student.CommentOnly.Components) > 0 && v.Assessment != nil:
 			earned = v.Assessment.Posted
 		default:
@@ -103,13 +90,7 @@ func ResultsSpread(root, path string) (string, error) {
 			continue
 		}
 		values = append(values, earned.Rat())
-		if minimums.Entered(earned, doc.Assignment.Points, honest, blank).Cmp(earned) != 0 {
-			if blank {
-				blanks++
-			} else {
-				raised++
-			}
-		}
+
 	}
 	if len(values) == 0 {
 		return "", nil
@@ -119,12 +100,6 @@ func ResultsSpread(root, path string) (string, error) {
 	fmt.Fprintf(&b, "  %s\n", spreadLine(values))
 	if points.IsSet() && points.Sign() > 0 {
 		fmt.Fprintf(&b, "  by percent: %s\n", percentBands(values, points.Rat()))
-	}
-	if raised > 0 {
-		fmt.Fprintf(&b, "  entered at the class honest-effort minimum: %d (earned scores above stay as earned)\n", raised)
-	}
-	if blanks > 0 {
-		fmt.Fprintf(&b, "  marked blank_work and entered at the class minimum grade: %d\n", blanks)
 	}
 	return b.String(), nil
 }

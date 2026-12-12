@@ -44,9 +44,9 @@ func TestSavedGradesSkipLockedRowsAndPostIndependentStudent(t *testing.T) {
 }
 
 func TestSavedNewQuizResultsCannotWriteThroughScoringLock(t *testing.T) {
-	fixtureHonest = true
+	fixtureFudge = "3"
 	s, path, posts, comments, _, _ := itemScoreFixture(t, "15", false, "Reviewed before the teacher locked it.")
-	withFloor(s, "90")
+
 	key := workspace.ScoringLockKey{Origin: s.Client.Origin(), CourseID: 1, AssignmentID: 10, UserID: 5}
 	if err := workspace.SaveScoringLock(s.Root, workspace.ScoringLock{ScoringLockKey: key, Points: domain.MustDecimal("0"), Maximum: domain.MustDecimal("20")}); err != nil {
 		t.Fatal(err)

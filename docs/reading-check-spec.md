@@ -43,14 +43,15 @@ The transcript should be verbatim: what the student actually said, including mis
 | Field | Meaning |
 | --- | --- |
 | `transcript_source` | Copied from the transcript header. |
-| `passage_words`, `matched_words`, `coverage` | Passage words found in order in the transcript, and that share as a percent with one decimal. |
+| `passage_words`, `transcript_words`, `matched_words`, `coverage` | Passage and transcript lengths, words matched in order, and percent of the passage matched to one decimal. |
 | `skipped` | Each run of 6 or more consecutive passage words with no match: first and last passage word positions, the first and last few words of the stretch, and, with timings, the recording time where it was expected. |
-| `extra` | Each run of 6 or more transcript words with no place in the passage: the words, its time, and whether it repeats earlier passage text (a reread) or is unrelated (another text, side talk). |
+| `extra` | Each run of at least six unmatched transcript words, with text, time when known, and `reread_share` from 0 to 1. This is the fraction of three-word sequences found in the passage. |
 | `word_differences` | Count of isolated mismatches shorter than a skip. A count only, since these are the unreliable ones. |
 | `reading_seconds`, `words_per_minute` | With timings only: time from the first to the last matched word, and matched words per minute. |
-| `flags` | `stopped_early` (the last 10% of the passage is unmatched), `wrong_passage` (coverage under 25%), `no_speech` (empty transcript). |
+| `longest_skipped_run` | Number of words in the longest consecutive unmatched passage stretch. |
+| `last_matched_position` | Position of the final matched word divided by passage length, or zero when no word matched. |
 
-The 6-word and 25% thresholds are starting values. Adjust them after the first real class set, not before.
+An empty transcript yields zero transcript and matched words and zero coverage. A missing recording or transcript yields an attempt-specific error. The agent judges completion against the teacher’s rule.
 
 ## Playbook
 
@@ -58,8 +59,8 @@ Add seed `playbooks/reading-check.md` and reference it from `score.md`:
 
 1. Pull the work. For each recording, get a verbatim transcript in whatever way the agent can and record its source. Don't give the passage to the transcriber as a hint: that pushes it further toward reporting the expected words.
 2. Run `check_reading`.
-3. Report to the teacher per student, by alias: coverage, skipped or extra stretches with timestamps, flags, and timestamps worth listening to. List unchecked attempts and say why.
-4. Propose scores only under the teacher's completion rule, using coverage and flags, never `word_differences`. Without a rule, report and ask. Scoring feedback follows the existing scoring review in `review.md` and the normal check-in before posting.
+3. Report coverage, the longest skip, how far the last match falls through the passage and stretches worth listening to, by alias. Give timestamps when available. Explain each unchecked attempt.
+4. Propose scores under the teacher’s completion rule using the measurements. Never score isolated word differences. Ask when the rule is unknown. Follow `review.md` and the usual teacher check-in before posting.
 
 ## Build steps
 

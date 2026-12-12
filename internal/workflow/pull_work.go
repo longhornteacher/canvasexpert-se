@@ -50,26 +50,23 @@ const NoUnlockedScoringWork = "no unlocked work to score"
 // original could not be saved, across current and retrieved preceding
 // attempts. Saved originals of any type are not counted.
 type PullAssignmentSummary struct {
-	Outcome           string // complete, filtered, skipped, failed, not-reached, listed
-	FailurePhase      string
-	FailureReason     string
-	CandidatesKnown   bool
-	Candidates        int
-	GroupID           int64 // retain explicit group scope on a retry
-	UnmatchedAttempts int
-	Course            string
-	AssignmentID      int64
-	Title             string
-	Students          int
-	Late              int
-	Missing           int
-	Excused           int
-	Inactive          int
-	Unsupported       int
-	Handled           int
-	// NotTurnedIn counts students recorded with nothing turned in, for the
-	// course's minimum grade.
-	NotTurnedIn            int `json:",omitempty"`
+	Outcome                string // complete, filtered, skipped, failed, not-reached, listed
+	FailurePhase           string
+	FailureReason          string
+	CandidatesKnown        bool
+	Candidates             int
+	GroupID                int64 // retain explicit group scope on a retry
+	UnmatchedAttempts      int
+	Course                 string
+	AssignmentID           int64
+	Title                  string
+	Students               int
+	Late                   int
+	Missing                int
+	Excused                int
+	Inactive               int
+	Unsupported            int
+	Handled                int
 	ScoringLocked          int
 	UnavailableAttachments int
 	// BlankWritten lists written quiz items left blank, e.g. "Q12 (id 5): 9 of
@@ -417,12 +414,6 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					return e
 				}
 				candidates := []Submission{}
-				// Students with nothing turned in, recorded only when the
-				// course has a minimum grade and Canvas does not already
-				// grade missing work itself.
-				var missingSubs []Submission
-				minimumSet := s.gradeMinimums(course.ID).Blank != nil
-				policyHold, policyRead := "", false
 				for _, sub := range basic {
 					if builtin != nil && sub.UserID != builtin.ID {
 						continue
@@ -464,18 +455,6 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						} else if sub.SubmittedAt != nil && sub.Attempt >= 1 {
 							summary.Unsupported++
 						}
-						if minimumSet && notTurnedInReason(sub, a, time.Now()) == "" {
-							if !policyRead {
-								policyHold, policyRead = s.missingPolicyHold(ctx, course.ID), true
-								if policyHold != "" {
-									report.Warnings = append(report.Warnings, fmt.Sprintf("%s assignment %d: work not turned in is not recorded for the minimum grade: %s.", course.Nickname, a.ID, policyHold))
-								}
-							}
-							if policyHold == "" {
-								missingSubs = append(missingSubs, sub)
-								continue
-							}
-						}
 						report.Skipped = append(report.Skipped, fmt.Sprintf("assignment %d: %s", a.ID, why))
 						continue
 					}
@@ -493,7 +472,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				}
 				summary.CandidatesKnown = true
 				summary.Candidates = len(candidates)
-				if len(candidates) == 0 && len(missingSubs) == 0 {
+				if len(candidates) == 0 {
 					if summary.ScoringLocked > 0 {
 						summary.SkipReason = NoUnlockedScoringWork
 					}
@@ -554,24 +533,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					d = omitLockedScoringHistory(locks, s.Client.Origin(), course.ID, a.ID, d.UserID, d)
 					detailed = append(detailed, d)
 				}
-				for _, sub := range missingSubs {
-					st, ok, e := notTurnedInStudent(students, s.Client.Origin(), sub)
-					if e != nil {
-						return e
-					}
-					if !ok {
-						report.Skipped = append(report.Skipped, fmt.Sprintf("assignment %d: a student with nothing turned in is not in the saved roster yet; pull the class once to add them", a.ID))
-						continue
-					}
-					due, _ := submissionEffectiveDue(sub, a)
-					nt := domain.NotTurnedInStudent{StudentRef: st.Ref, Alias: st.Alias, DueAt: due}
-					if !s.Config.Aliases {
-						nt.Alias = st.Name
-					}
-					packet.NotTurnedIn = append(packet.NotTurnedIn, nt)
-				}
-				summary.NotTurnedIn = len(packet.NotTurnedIn)
-				if len(detailed) == 0 && len(packet.NotTurnedIn) == 0 && summary.ScoringLocked > 0 {
+				if len(detailed) == 0 && summary.ScoringLocked > 0 {
 					summary.SkipReason = NoUnlockedScoringWork
 					return nil
 				}
@@ -671,6 +633,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 						summary.noteBlankWritten(packet.WrittenItems, row.Responses)
 						doc.Current.AutoScored, doc.Current.AutoScoredNote = row.AutoScored, row.AutoScoredNote
 						doc.Current.WrittenFiles, doc.ObservedQuizResult = nqReads[i].files, nqReads[i].version
+						doc.QuizResult, doc.QuizResultReason = nqReads[i].result, nqReads[i].reason
 					}
 					for _, prior := range priorAttempts(sub) {
 						doc.Prior = append(doc.Prior, s.attemptWork(prior, attachments[attemptKey{st.Ref, prior.Attempt}]))
@@ -703,7 +666,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					rel, _ := filepath.Rel(s.Root, file)
 					packet.Students = append(packet.Students, filepath.ToSlash(rel))
 				}
-				if len(packet.Students) == 0 && len(packet.NotTurnedIn) == 0 {
+				if len(packet.Students) == 0 {
 					if summary.UnmatchedAttempts > 0 {
 						return errors.New("New Quiz report did not match eligible attempts")
 					}
@@ -1034,6 +997,8 @@ func (s *Service) prefetchAttachments(ctx context.Context, relDir string, downlo
 type newQuizRead struct {
 	files   []domain.WrittenFile
 	version string
+	result  *domain.QuizResult
+	reason  string
 }
 
 // prefetchNewQuizReads reads each eligible student's New Quiz files and
@@ -1057,13 +1022,18 @@ func (s *Service) prefetchNewQuizReads(ctx context.Context, sessions *quizSessio
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			participantSession, quizSession := newQuizSessionIDs(sub)
-			out[i].files, out[i].version = s.downloadNewQuizFiles(ctx, sessions, relDir, roster[i].Ref, sub.UserID, courseID, assignmentID, sub.Attempt, row, participantSession, quizSession)
-			// The file read already saw the result version; read it on its
-			// own only for a student without one (typed answers only, or a
-			// file read that failed).
-			if out[i].version == "" && (len(row.Responses) > 0 || len(row.FileItemIDs) > 0) {
-				out[i].version = s.quizResultVersion(ctx, sessions, courseID, assignmentID, sub)
+			files, g := s.downloadNewQuizFiles(ctx, sessions, relDir, roster[i].Ref, sub.UserID, courseID, assignmentID, sub.Attempt, row, participantSession, quizSession)
+			out[i].files = files
+			// The file read already has these facts. For essays, read the result once.
+			if g == nil && participantSession != "" {
+				if session, err := sessions.get(ctx, s, courseID, assignmentID); err == nil {
+					g, _ = session.Grading(ctx, participantSession, quizSession)
+				}
 			}
+			if g != nil {
+				out[i].version = g.ResultID
+			}
+			out[i].result, out[i].reason = quizResultFacts(g, sub.Attempt)
 		}()
 	}
 	wg.Wait()

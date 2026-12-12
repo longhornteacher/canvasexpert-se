@@ -290,8 +290,7 @@ func buildResultsReview(root, path string) (ReviewModel, error) {
 	if doc.Assignment.NewQuiz {
 		kind = "New Quiz comments"
 	}
-	m := ReviewModel{Kind: kind, Title: doc.Assignment.Title, }
-	floor := courseMinimums(root, doc.Assignment.CourseID)
+	m := ReviewModel{Kind: kind, Title: doc.Assignment.Title}
 	for i, r := range doc.Students {
 		v := validated[i]
 		c := ReviewCard{Ref: r.StudentRef, Alias: aliases[r.StudentRef], Operation: r.Operation, Hold: v.Hold, Done: resultComplete(r)}
@@ -308,7 +307,9 @@ func buildResultsReview(root, path string) (ReviewModel, error) {
 			feedback = g.Feedback
 			if v.Assessment != nil {
 				c.Total = v.Assessment.Posted.String() + " / " + doc.Assignment.Points.String()
-				c.Total += enteredNote(g.Assessment, doc.Assignment.Points, floor, g.HonestEffort, g.BlankWork)
+				if g.EnteredGrade != "" {
+					c.Total = "assessed " + c.Total + " · entered " + g.EnteredGrade
+				}
 			}
 			c.RubricComments = rubricCommentFacts(doc.Assignment.Rubric, v.Assessment)
 		case r.ReviseFeedback != nil:
@@ -317,19 +318,20 @@ func buildResultsReview(root, path string) (ReviewModel, error) {
 		case r.CommentOnly != nil:
 			c.Attempt = r.CommentOnly.Attempt.Attempt
 			feedback = r.CommentOnly.Feedback
+			if r.CommentOnly.ItemScores {
+				if val := r.CommentOnly.FudgePoints; val != "" {
+					c.Facts = append(c.Facts, ReviewFact{Label: "Quiz result", Value: "sets fudge " + val})
+				} else if result := works[r.StudentRef].QuizResult; result != nil && result.FudgePoints != nil && !sameNumber(*result.FudgePoints, "0") {
+					c.Facts = append(c.Facts, ReviewFact{Label: "Quiz result", Value: "keeps fudge " + *result.FudgePoints})
+				}
+			}
 		case r.LateOnly != nil:
 			c.Attempt = r.LateOnly.Attempt.Attempt
 			c.Late = lateSummary(r.LateOnly.LateTiming)
 			c.LateBasis = r.LateOnly.LateTiming.Basis
 			c.Facts = append(c.Facts, timingReviewFacts(r.LateOnly.LateTiming)...)
 		case r.NotTurnedIn != nil:
-			feedback = r.NotTurnedIn.Feedback
-			c.Submission = "Nothing turned in."
-			if pct := floor.Blank; pct == nil {
-				c.Total = "no minimum grade is set for this course; nothing will be entered"
-			} else {
-				c.Total = domain.MinimumPoints(doc.Assignment.Points, *pct).String() + " / " + doc.Assignment.Points.String() + " (minimum grade for work not turned in)"
-			}
+			c.Total = "Previously posted missing-work grade"
 		}
 		if r.Grade != nil && r.Grade.LateTiming != nil {
 			c.Facts = append(c.Facts, timingReviewFacts(*r.Grade.LateTiming)...)
@@ -356,7 +358,7 @@ func buildResultsReview(root, path string) (ReviewModel, error) {
 			}
 		}
 		if c.Hold == "" && r.Grade != nil && doc.Basis() != nil {
-			text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *doc.Basis(), Interpretation: v.Interpretation, Components: r.Grade.Components, Assessment: r.Grade.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: feedback, Late: isLate(r.Grade.LateTiming), Entered: floor.Entered(r.Grade.Assessment, doc.Assignment.Points, r.Grade.HonestEffort, r.Grade.BlankWork), EnteredBlank: r.Grade.BlankWork, Header: r.Grade.Header})
+			text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *doc.Basis(), Interpretation: v.Interpretation, Components: r.Grade.Components, Assessment: r.Grade.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: feedback, Late: isLate(r.Grade.LateTiming), Header: r.Grade.Header})
 			if e != nil {
 				c.Hold = e.Error()
 			} else {
@@ -525,37 +527,6 @@ func submissionText(w domain.StudentWorkDocument, attempt int) string {
 
 // rubricCommentFacts lists the criterion comments a rubric assessment will
 // carry, so the teacher approves every student-facing text.
-// courseEffortFloor reads the course's honest-effort floor so previews match
-// what posting enters; an unreadable course file previews without a floor.
-func courseMinimums(root string, courseID int64) domain.GradeMinimums {
-	var config domain.CourseConfig
-	if _, e := workspace.ReadTeacherDocument(root, "context/courses.md", &config); e != nil {
-		return domain.GradeMinimums{}
-	}
-	for _, c := range config.Courses {
-		if c.ID == courseID {
-			return domain.GradeMinimums{Floor: c.EffortFloor, Blank: c.MinimumGrade}
-		}
-	}
-	return domain.GradeMinimums{}
-}
-
-// enteredNote tells the teacher when the effort floor or minimum grade will
-// enter a higher grade.
-func enteredNote(assessment, points domain.Decimal, m domain.GradeMinimums, honestEffort, blankWork bool) string {
-	if blankWork && m.Blank == nil {
-		return " (marked blank work; this course has no minimum grade, so the earned score is entered)"
-	}
-	if entered := m.Entered(assessment, points, honestEffort, blankWork); entered.Cmp(assessment) != 0 {
-		which := "effort floor"
-		if blankWork {
-			which = "minimum grade"
-		}
-		return " (entered as " + entered.String() + ", " + which + ")"
-	}
-	return ""
-}
-
 func rubricCommentFacts(rubric *domain.Rubric, a *domain.Assessment) []ReviewFact {
 	if rubric == nil || a == nil {
 		return nil

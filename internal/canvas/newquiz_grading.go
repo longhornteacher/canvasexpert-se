@@ -116,6 +116,7 @@ func (s *NewQuizSession) ResultVersion(ctx context.Context, participantSessionID
 type NewQuizFilesRead struct {
 	Files         []NewQuizFile
 	ResultVersion string
+	Result        *NewQuizGrading
 }
 
 // Files reads one attempt's uploaded files, as Client.NewQuizFiles does,
@@ -123,8 +124,12 @@ type NewQuizFilesRead struct {
 // needs no separate ResultVersion read for that student.
 func (s *NewQuizSession) Files(ctx context.Context, userID int64, attempt int, itemIDs map[string]bool, participantSessionID, quizSessionID string) (NewQuizFilesRead, error) {
 	return withNative(ctx, s, func(n *nqNative) (NewQuizFilesRead, error) {
-		files, version, err := n.files(ctx, userID, attempt, itemIDs, participantSessionID, quizSessionID)
-		return NewQuizFilesRead{Files: files, ResultVersion: version}, err
+		files, result, err := n.files(ctx, userID, attempt, itemIDs, participantSessionID, quizSessionID)
+		read := NewQuizFilesRead{Files: files, Result: result}
+		if result != nil {
+			read.ResultVersion = result.ResultID
+		}
+		return read, err
 	})
 }
 

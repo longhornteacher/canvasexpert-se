@@ -38,7 +38,7 @@ Do not add Due Soon, first/current score history, a complete inventory of passin
 - List **every current released assignment score below 70%** in that term, including a recorded zero. Set `below_percent: 70` in the draft; the Engine compares each released score to its points possible. Exactly 70% is not below 70: 34/50 is listed, 35/50 is not.
 - The report already uses published, student-visible, non-excused work and each student's own effective due date. An individualized deadline controls term membership.
 - Low-scoring work is listed whether or not it was turned in. A recorded zero does not prove that work was never submitted.
-- A zero from a course's late-work cutoff is not "not turned in" unless Canvas shows no submission; say the work came in after the course's limit, never guess.
+- A late-cutoff zero alone cannot show whether work was turned in. Use the submission status and the teacher’s policy. Never guess why the grade is zero.
 - The Engine uses the latest released grade. An earlier failing score raised to 70% or above is no longer listed.
 - An absent or unreleased grade is not a zero and is never listed as below 70.
 
@@ -49,7 +49,7 @@ The threshold applies to assignments, not the overall course average. Do not sup
 The report gives each row a `submission` value. Word them for families in `submission_labels`; the seed wording is:
 
 - `turned_in` → **Turned in**: Canvas records a submission or completed quiz attempt, including work that earned zero or lost late points.
-- `not_turned_in` → **Not turned in**: Canvas shows no submission for online work that is past due, or the work is marked missing with no positive grade, or the only grade is the course's minimum grade on work with no submission (say nothing was turned in and the minimum was entered; never call it earned).
+- `not_turned_in` → **Not turned in**. An explicit Canvas Missing status counts even with a positive grade. Canvas’s automatic missing flag counts without a positive grade. For older work, the saved course minimum with no submission still counts. Explain a minimum as a policy grade. Any other positive grade without a submission or an explicit Missing mark leaves the status unknown.
 - `no_online_submission` → **No online submission required**: paper or offline work. Physical work may have been turned in; it is never called unsubmitted for lacking an upload.
 - `unknown` → **Status unavailable**: the evidence cannot establish it, for example a positive grade on online work with no upload.
 

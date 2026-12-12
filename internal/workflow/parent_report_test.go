@@ -222,7 +222,7 @@ func TestWorkDueStatesGradeAndSubmissionSeparately(t *testing.T) {
 	}
 	want := map[int64][2]string{
 		1: {"no_grade", "not_turned_in"},
-		2: {"no_grade", "not_turned_in"},
+		2: {"no_grade", "unknown"},
 		3: {"no_grade", "no_online_submission"},
 		6: {"graded", "turned_in"},
 		9: {"awaiting_grading", "turned_in"},
@@ -250,6 +250,7 @@ func TestParentGradeAndSubmissionAreIndependent(t *testing.T) {
 		percent            string
 	}{
 		{name: "positive score resolves a stale missing flag", sub: Submission{Missing: true, Score: num("8")}, status: "graded", submission: "unknown", percent: "80"},
+		{name: "explicit missing remains missing with a positive score", sub: Submission{LatePolicyStatus: str("missing"), Score: num("8")}, status: "graded", submission: "not_turned_in", percent: "80"},
 		{name: "entered score only", sub: Submission{Missing: true, EnteredScore: num("8")}, status: "graded", submission: "unknown", percent: "80"},
 		{name: "submitted work can earn zero", sub: Submission{Attempt: 1, SubmittedAt: str("2026-10-16T12:00:00Z"), Score: num("0")}, status: "graded", submission: "turned_in", percent: "0"},
 		{name: "zero with nothing turned in", sub: Submission{Missing: true, Score: num("0.0")}, status: "graded", submission: "not_turned_in", percent: "0"},

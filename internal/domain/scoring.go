@@ -303,6 +303,9 @@ func validateNumericTarget(s AssignmentSnapshot) error {
 	return nil
 }
 func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
+	if err := RetiredScoringRows(doc.Students, nil); err != nil {
+		return nil, err
+	}
 	if doc.Schema != 1 || doc.Kind != "results" {
 		return nil, fmt.Errorf("expected schema: 1 and kind: results")
 	}
@@ -383,7 +386,14 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 		}
 		switch s.Operation {
 		case "grade":
-			if e := validateNumericTarget(doc.Assignment); e != nil {
+			if s.Grade != nil && s.Grade.EnteredGrade != "" {
+				if doc.Assignment.AnonymousGrading || doc.Assignment.ModeratedGrading || doc.Assignment.GroupCategoryID != 0 {
+					return fail(fmt.Errorf("anonymous, moderated, or group scoring is unsupported"))
+				}
+				if err := ValidateEnteredGrade(s.Grade.EnteredGrade, doc.Assignment.GradingType); err != nil {
+					return fail(err)
+				}
+			} else if e := validateNumericTarget(doc.Assignment); e != nil {
 				return fail(e)
 			}
 			if s.Grade == nil || s.ReviseFeedback != nil || s.LateOnly != nil {
@@ -423,9 +433,6 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			if !PointsOnly(g.Feedback, g.Components) && strings.TrimSpace(g.Feedback) == "" && !(ItemFeedback(g.Components) && fullHeader(g.Header)) {
 				return fail(fmt.Errorf("feedback must be written overall, on every part with header: full, or left empty everywhere for points only"))
 			}
-			if g.HonestEffort && g.BlankWork {
-				return fail(fmt.Errorf("honest_effort and blank_work exclude each other; mark one"))
-			}
 			if prior := g.StrongestPrior; prior != nil {
 				if e := validateAttempt(prior.Attempt); e != nil {
 					return fail(e)
@@ -448,6 +455,14 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 				return fail(fmt.Errorf("comment-only requires a supported individual assignment or New Quiz"))
 			}
 			c := s.CommentOnly
+			if c.FudgePoints != "" {
+				if !c.ItemScores || !doc.Assignment.NewQuiz {
+					return fail(fmt.Errorf("fudge_points requires item_scores on a New Quiz"))
+				}
+				if _, err := ParseDecimal(c.FudgePoints); err != nil {
+					return fail(fmt.Errorf("fudge_points must be a decimal"))
+				}
+			}
 			if e := validateAttempt(c.Attempt); e != nil {
 				return fail(e)
 			}
@@ -480,15 +495,6 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 				if e := validateOutcome(c.ItemScoresOutcome); e != nil {
 					return fail(e)
 				}
-			}
-			if c.HonestEffort && !c.ItemScores {
-				return fail(fmt.Errorf("honest_effort in comment_only needs item_scores on a New Quiz"))
-			}
-			if c.BlankWork && !c.ItemScores {
-				return fail(fmt.Errorf("blank_work in comment_only needs item_scores on a New Quiz"))
-			}
-			if c.HonestEffort && c.BlankWork {
-				return fail(fmt.Errorf("honest_effort and blank_work exclude each other; mark one"))
 			}
 			if !validHeader(c.Header) {
 				return fail(fmt.Errorf("header must be score, full or none"))
@@ -558,12 +564,6 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			if s.NotTurnedIn == nil || s.Grade != nil || s.CommentOnly != nil || s.ReviseFeedback != nil || s.LateOnly != nil {
 				return fail(fmt.Errorf("not-turned-in operation requires not_turned_in only"))
 			}
-			if e := validateNumericTarget(doc.Assignment); e != nil {
-				return fail(e)
-			}
-			if e := validateOutcome(s.NotTurnedIn.Outcome); e != nil {
-				return fail(e)
-			}
 		default:
 			return fail(fmt.Errorf("unsupported operation %q", s.Operation))
 		}
@@ -628,3 +628,62 @@ func validateEvidence(a AssignmentSnapshot, ev *EvidenceSelection) error {
 	return nil
 }
 
+func ValidateEnteredGrade(value, gradingType string) error {
+	if gradingType == "not_graded" {
+		return fmt.Errorf("this assignment is not graded")
+	}
+	grade := strings.TrimSpace(value)
+	if grade == "" {
+		return fmt.Errorf("grade cannot be blank")
+	}
+	if d, err := ParseDecimal(strings.TrimSuffix(grade, "%")); err == nil && d.Sign() < 0 {
+		return fmt.Errorf("grade cannot be negative")
+	}
+	return nil
+}
+
+func (o ActionOutcome) Definite() bool {
+	return o.Status == "succeeded" || o.Status == "preserved" || o.Status == "not-requested"
+}
+func (g *GradeOperation) Complete() bool {
+	return g != nil && g.Outcomes.Comment.Definite() && g.Outcomes.Rubric.Definite() && g.Outcomes.Grade.Definite() && g.Outcomes.Late.Definite()
+}
+
+// RetiredScoringRows refuses all unfinished policy instructions together. Saved
+// outcomes remain valid receipts and must not trigger another write.
+func RetiredScoringRows(rows []StudentResult, alias func(string) string) error {
+	var problems []string
+	for _, row := range rows {
+		var reason string
+		switch {
+		case row.Operation == "not-turned-in" || row.NotTurnedIn != nil:
+			if row.NotTurnedIn != nil && row.NotTurnedIn.Outcome.Definite() && row.Operation == "not-turned-in" {
+				continue
+			}
+			reason = "not_turned_in rows were removed in 3.0: enter a missing-work grade with set_submission (missing: true, expected: {unsubmitted: true, ungraded: true})"
+		case row.Grade != nil && (row.Grade.HonestEffort || row.Grade.BlankWork):
+			if row.Grade.Complete() {
+				continue
+			}
+			reason = "honest_effort / blank_work were removed in 3.0: put the grade the teacher's rule gives in entered_grade and say so in the feedback"
+		case row.CommentOnly != nil && (row.CommentOnly.HonestEffort || row.CommentOnly.BlankWork):
+			if row.CommentOnly.Outcome.Definite() && (!row.CommentOnly.ItemScores || row.CommentOnly.ItemScoresOutcome.Definite()) {
+				continue
+			}
+			reason = "honest_effort / blank_work were removed in 3.0: put the teacher's adjustment in fudge_points with item_scores and say so in the feedback"
+		default:
+			continue
+		}
+		who := row.StudentRef
+		if alias != nil {
+			if a := alias(who); a != "" {
+				who += " (" + a + ")"
+			}
+		}
+		problems = append(problems, who+": "+reason)
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "\n"))
+	}
+	return nil
+}

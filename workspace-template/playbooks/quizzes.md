@@ -23,7 +23,7 @@ Before authoring, read `engine_reference` topic `formats-quiz` (CLI `help format
 - Give every scored item an explicit `points` value the teacher chose or approved. The Engine won't invent points.
 - Put `stimulus_id` on every item attached to a stimulus, including items inside a STIMULUS..STIMULUS_END span. Give each STIMULUS a short student-facing `title` (for example the passage or text name); the Engine makes it a real Canvas stimulus beside its questions. Set `"layout": "below"` for a short passage, code snippet or image that reads better above the questions; leave it out for longer passages students scroll beside the questions.
 - Keep HTML to what `help fields` records as kept; the Engine sends it unfiltered. Show code as `<pre><code>...</code></pre>` (colored as Python; add `class="language-html"` or similar to leave it uncolored). Put TEKS codes in `metadata.teks`.
-- A course's late-work limit (`late_cutoff_school_days`) sets the lock date when the quiz has none; students with extra time get personal dates from `personal_dates` (`gradebook.md`), and quiz accommodations stay in `set_quiz_accommodations`.
+- Calculate the closing date from the teacher's applicable rule using `school_calendar`. Set `metadata.canvas.lock_at` explicitly and arrange personal dates with `set_dates` as in `gradebook.md`. Use `set_quiz_accommodations` for quiz settings such as extra minutes.
 - Quiz settings (time limit, attempts, due date, publication, module) go in `metadata.canvas`. Answer choices shuffle unless `shuffle_answers: false`; leave it on.
 - For a quiz only selected book clubs should see, add `metadata.canvas.audience` with `mode: individual`, `policy: snapshot` and the exact `source` set/club IDs, then run `prepare_audience` before the check-in and push. The quiz stays one gradebook column and each student answers independently; the clubs are only the audience. See `group-work.md`'s quiz instructions.
 - Quizzes get one attempt by default; add attempts only when the teacher asks or `Teacher_Override.md` sets them. For one attempt, omit `allowed_attempts` and multiple-attempt settings. For two or more set `allow_multiple_attempts: true` and the desired `allowed_attempts`; omit the limit or use `"unlimited"` for unlimited attempts.
@@ -72,9 +72,25 @@ Pull the assignment with `pull` (kind `assignment`) to change `omit_from_final_g
 
 `metadata.canvas.retake_for` pairs a new quiz with one original assignment ID in the same course. The original must exist, cannot itself be a retake and cannot have another retake. The Engine records a hidden marker and uses the authored title and settings. For a private retake use `Retake: <original title>`, `published: false`, `only_visible_to_overrides: true`, `omit_from_final_grade: true`, `post_to_sis: false` and any required `access_code` at creation.
 
+### Assign a retake at the teacher's request
+
+1. Read `gradebook_facts` with `assignment_ids` for both columns, `view: scores` and `overrides: true`. Confirm the pairing, settings, current audience and eligible students using `TEACHER.md` and `context/grading.md`. Check that the retake is restricted to overrides, omitted from the final grade and excluded from SIS sync. Resolve discrepancies before expanding access.
+2. Read `school_calendar` for the selected students. Batch `shift_days` for their windows from the date specified by the teacher's rule.
+3. Preview `set_dates` with the retake assignment ID, selected students and their dates. Each new override can grant access (`changes_visibility`). Confirm the audience and times, then apply with each row's preview `current` copied to `expected`. Report any holds.
+4. Before publication, if a required code was not set at creation, use `pull` with `kind: quiz`, edit the access-code settings above and call `push_document`. Hold publication if the required setting failed or is uncertain.
+5. Publish last. Use `pull` with `kind: assignment`, set `published: true` and use `push_document`. It applies saved accommodations first. Check the outcome before reporting access.
+
+### Apply credit at the teacher's request
+
+1. Read `gradebook_facts` with `view: scores` for both assignments. Confirm the pairing, student, attempt and final scores. Apply the teacher's retake rule from `TEACHER.md` and `context/grading.md`. For capped credit, convert the lesser of the retake percentage and the cap to the original point scale. Preserve a higher original grade and any late deduction.
+2. For an ordinary original, preview `set_submission` with the resulting grade, `expected` containing the original `entered_score` and `attempt`, and a short comment stating the credit, for example `Retake credit: 70/100`. Show the exact text and changes to the teacher, then apply the agreed rows.
+3. For a New Quiz original, use `pull_work` for the result, current fudge and version. Preview `set_quiz_result` with the original attempt, `expected_version` and the absolute final `fudge_points` in quiz points, preserving unrelated adjustments. If `scales_differ` and the conversion is uncertain, tell the teacher which score to check in SpeedGrader. Otherwise apply approved changes and send any assignment comment separately with `set_submission` after confirming the result.
+
 ## Written items: rubric and grading
 
 When the quiz has ECR/SCR items, attach a rubric right after it is created; don't ask first. Follow "Attach a rubric" in `edit.md`, building the criteria from the `rubric_hint`s: one rubric for all written items, each item's criteria totaling that item's points and named with its item number. For scoring, use `score.md`: pull the New Quiz with `--session` by title or ID, assess typed answers and retrieved files against the attached rubric or a local `scoring_basis`, and prepare each written item's points and comment for the teacher's go-ahead. A missing rubric does not block scoring. CE-SE writes those item points and comments into the quiz, as SpeedGrader does, with no rubric-assessment or late writes; when a part cannot name one item (a choice among prompts) it posts a comment and the teacher enters those points in SpeedGrader.
+
+For written scoring, follow `score.md` for the course’s floor and minimum. Blank written items earn zero. When changing item points on a result with nonzero fudge, explicitly set `comment_only.fudge_points` with `item_scores: true`. Read the pulled `quiz_result` and separate prior floor credit from the teacher’s other adjustments using the previous result’s `quiz_floor_added` or the previous teacher comment for that attempt. Ask the teacher if the split is unknown. Recalculate the shortfall, keep the teacher’s other adjustments, and give the absolute final fudge in quiz points as a string (`"0"` clears it). Explain adjustments in feedback.
 
 ## What to tell the teacher
 

@@ -7,10 +7,10 @@ import (
 )
 
 func definite(o domain.ActionOutcome) bool {
-	return o.Status == "succeeded" || o.Status == "preserved" || o.Status == "not-requested"
+	return o.Definite()
 }
 func gradeComplete(g *domain.GradeOperation) bool {
-	return g != nil && definite(g.Outcomes.Comment) && definite(g.Outcomes.Rubric) && definite(g.Outcomes.Grade) && definite(g.Outcomes.Late)
+	return g.Complete()
 }
 func failedOutcome(err error) domain.ActionOutcome {
 	status := "failed"

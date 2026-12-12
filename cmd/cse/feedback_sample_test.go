@@ -71,7 +71,7 @@ func TestValidateShowExactFeedbackOfflineAndPrivate(t *testing.T) {
 				t.Fatal(err)
 			}
 			g := doc.Students[0].Grade
-			want, err := render.RenderFeedback(render.FeedbackInput{Rubric: *doc.Basis(), Interpretation: rows[0].Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: g.Feedback, Entered: domain.EnteredGrade(g.Assessment, doc.Assignment.Points, nil, g.HonestEffort), Header: g.Header})
+			want, err := render.RenderFeedback(render.FeedbackInput{Rubric: *doc.Basis(), Interpretation: rows[0].Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: g.Feedback, Header: g.Header})
 			if err != nil || sample.Comment != want || sample.Hold != "" {
 				t.Fatalf("sample differs from post renderer: %q vs %q (%v)", sample.Comment, want, err)
 			}

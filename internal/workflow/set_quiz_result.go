@@ -133,18 +133,10 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 		hold("could not read the current quiz result: " + err.Error())
 		return
 	}
-	raw := strings.TrimSpace(string(g.FudgePoints))
-	if raw == "" {
-		hold("the quiz result did not report its fudge points")
+	currentFudge, err := quizFudge(g)
+	if err != nil {
+		hold(err.Error())
 		return
-	}
-	currentFudge := domain.MustDecimal("0")
-	if raw != "null" {
-		currentFudge, err = domain.ParseDecimal(raw)
-		if err != nil {
-			hold("the quiz result's fudge points could not be read")
-			return
-		}
 	}
 	row.Current = map[string]any{"version": g.ResultID}
 	row.Requested = map[string]any{}
@@ -256,15 +248,9 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 		row.Status = "change"
 		return
 	}
-	if input.FudgePoints != "" {
-		g.FudgePoints = json.RawMessage("null")
-		if fudge.Sign() != 0 {
-			g.FudgePoints, err = json.Marshal(fudge)
-			if err != nil {
-				hold("fudge points could not be encoded: " + err.Error())
-				return
-			}
-		}
+	if err := setQuizFudge(g, input.FudgePoints); err != nil {
+		hold(err.Error())
+		return
 	}
 	version, err := g.PostScores(ctx, scores, comments)
 	if err != nil {
@@ -303,4 +289,34 @@ func appendUniqueFlag(flags []string, flag string) []string {
 		}
 	}
 	return append(flags, flag)
+}
+
+func quizFudge(g *canvas.NewQuizGrading) (domain.Decimal, error) {
+	raw := strings.TrimSpace(string(g.FudgePoints))
+	if raw == "null" {
+		return domain.MustDecimal("0"), nil
+	}
+	if raw == "" {
+		return domain.Decimal{}, fmt.Errorf("the quiz result did not report its fudge points")
+	}
+	d, err := domain.ParseDecimal(raw)
+	if err != nil {
+		return domain.Decimal{}, fmt.Errorf("the quiz result's fudge points could not be read")
+	}
+	return d, nil
+}
+func setQuizFudge(g *canvas.NewQuizGrading, raw string) error {
+	if raw == "" {
+		return nil
+	}
+	value, err := domain.ParseDecimal(raw)
+	if err != nil {
+		return fmt.Errorf("fudge points must be a decimal")
+	}
+	if value.Sign() == 0 {
+		g.FudgePoints = json.RawMessage("null")
+		return nil
+	}
+	g.FudgePoints, err = json.Marshal(value)
+	return err
 }

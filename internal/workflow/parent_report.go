@@ -254,7 +254,7 @@ func (s *Service) ParentReportWithOptions(ctx context.Context, nicknames []strin
 				}
 			}
 			rc.upcomingEnd = upcomingEnd
-			buildStudentReport(&rc, studentSubs, byAssignment, reportEnd, loc, periodStart, s.gradeMinimums(course.ID).Blank)
+			buildStudentReport(&rc, studentSubs, byAssignment, reportEnd, loc, periodStart, course.MinimumGrade)
 			courseWorkCount += len(rc.WorkDue)
 			rs := byRef[en.st.Ref]
 			if rs == nil {
@@ -667,15 +667,14 @@ func workDueRow(item ParentReportItem, sub Submission, a Assignment, submitted b
 		row.Status = "no_grade"
 	}
 	switch {
+	case sub.LatePolicyStatus != nil && *sub.LatePolicyStatus == "missing":
+		row.Submission = "not_turned_in"
 	case submitted:
 		row.Submission = "turned_in"
 	case sub.Missing && !positive, minimumGradeOnly(sub, a, minimum):
 		row.Submission = "not_turned_in"
 	case !isOnline(a):
 		row.Submission = "no_online_submission"
-	case !positive:
-		// Online work past due with no Canvas submission.
-		row.Submission = "not_turned_in"
 	default:
 		// A positive grade without an online submission: the teacher may have
 		// accepted it another way.
@@ -703,4 +702,17 @@ func percentRat(score, possible string) (*big.Rat, bool) {
 		return nil, false
 	}
 	return new(big.Rat).Mul(new(big.Rat).Quo(s, p), big.NewRat(100, 1)), true
+}
+
+// minimumGradeOnly recognizes legacy minimum grades on unsubmitted work in family reports.
+func minimumGradeOnly(sub Submission, a Assignment, minimum *domain.Decimal) bool {
+	if minimum == nil || sub.SubmittedAt != nil || sub.Attempt >= 1 || sub.EnteredScore == nil {
+		return false
+	}
+	points, err := domain.ParseDecimal(a.Points.String())
+	entered := decimalPointer(sub.EnteredScore)
+	if err != nil || entered == nil || points.Sign() <= 0 {
+		return false
+	}
+	return entered.Cmp(domain.RoundRat(new(big.Rat).Quo(new(big.Rat).Mul(points.Rat(), minimum.Rat()), big.NewRat(100, 1)), 2)) == 0
 }

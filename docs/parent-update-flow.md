@@ -31,7 +31,7 @@ The report covers the current grading period from its start through `as_of`; `fu
 
 - `status`: `graded`, `awaiting_grading`, `grade_not_released` (no score shown) or `no_grade` (including `not_graded` assignments);
 - `canvas_score`, `points_possible`, `percent` (two places; selection compares the exact ratio), `points_deducted`;
-- `submission`: `turned_in` (a submission or attempt exists), `not_turned_in` (online work past due with no submission, or marked missing, with no positive grade), `no_online_submission` (paper/offline work) or `unknown` (for example a positive grade on online work with no upload).
+- `submission` records `turned_in` for submitted work, `no_online_submission` for paper or offline work, or `unknown` where evidence is insufficient. Count `not_turned_in` when Canvas explicitly marks Missing (`late_policy_status: missing`), including with a positive grade. Also count Canvas’s automatic missing flag without a positive grade and the legacy course minimum with no submission. Other positive grades without a submission and without the explicit mark remain `unknown`.
 
 A positive teacher-entered grade resolves a stale missing flag. A recorded zero is a graded score and does not establish that nothing was turned in. Absent or unreleased grades are never zeros. `upcoming` lists later work through the period end for the printed sheet. The report holds no sections, skip advice, comments or grade history; the gradebook-history read was removed.
 

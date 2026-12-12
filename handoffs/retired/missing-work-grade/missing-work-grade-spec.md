@@ -1,3 +1,7 @@
+# Retired 2026-12-12
+
+Version 3.0 replaced this workflow with `set_submission` and `missing: true`.
+
 # Spec: minimum grade for missing and blank work
 
 Status: implemented in Dev 2026-12-10, local tests only; Canvas Live check pending.

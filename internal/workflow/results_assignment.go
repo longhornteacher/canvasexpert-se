@@ -23,6 +23,32 @@ func ReadResultsDocument(root, path string, out any) (string, error) {
 		return "", fmt.Errorf("%s: %w", path, err)
 	}
 	body, err := workspace.ParseDocument(b, out)
+	if err == nil {
+		var rows []domain.StudentResult
+		var instance string
+		switch doc := out.(type) {
+		case *domain.ResultsDocument:
+			rows = doc.Students
+			instance = doc.Assignment.Instance
+		case *domain.GroupResultsDocument:
+			instance = doc.Assignment.Instance
+			for _, group := range doc.Groups {
+				rows = append(rows, group.Students...)
+			}
+		}
+		var store *workspace.StudentStore
+		err = domain.RetiredScoringRows(rows, func(ref string) string {
+			if store == nil {
+				store, _ = workspace.OpenStudents(root)
+			}
+			if store != nil {
+				if student, e := store.Resolve(instance, ref); e == nil {
+					return student.Alias
+				}
+			}
+			return ""
+		})
+	}
 	if err == nil && snapshot != nil {
 		if doc, ok := out.(*domain.ResultsDocument); ok {
 			for _, row := range doc.Students {

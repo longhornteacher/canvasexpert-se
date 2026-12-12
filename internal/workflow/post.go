@@ -304,16 +304,12 @@ func (s *Service) postStudent(ctx context.Context, doc *domain.ResultsDocument, 
 		holdGrade(r.Grade, "assignment/rubric grading basis changed; pull-work for reassessment")
 		return false, save()
 	}
-	if r.Operation == "not-turned-in" && !run.basisMatches {
-		holdOutcome(&r.NotTurnedIn.Outcome, "assignment points or rubric changed since the pull; pull-work again")
-		return false, save()
-	}
 	if r.Operation == "comment-only" && !run.basisMatches {
 		holdOutcome(&r.CommentOnly.Outcome, "assignment/rubric basis changed; pull-work for reassessment")
 		return false, save()
 	}
 	source.quizSessions = run.quiz
-	if run.guard != nil && r.Operation != "late-only" && r.Operation != "not-turned-in" {
+	if run.guard != nil && r.Operation != "late-only" {
 		if hold := run.guard.hold(s, *r, source); hold != "" {
 			holdStudentResult(r, hold)
 			return false, save()
@@ -335,8 +331,6 @@ func (s *Service) postStudent(ctx context.Context, doc *domain.ResultsDocument, 
 		return false, fmt.Errorf("live submission identity disagrees with requested target")
 	}
 	switch r.Operation {
-	case "not-turned-in":
-		return false, s.postNotTurnedIn(ctx, doc, r, source, live, run.liveAssignment, save)
 	case "revise-feedback":
 		return false, s.postRevision(ctx, doc, r, v, source, live, save)
 	case "comment-only":
@@ -408,24 +402,20 @@ func (s *Service) postCommentOnly(ctx context.Context, doc *domain.ResultsDocume
 	}
 	text := workspace.ReplaceStudentName(c.Feedback, source.student)
 	if c.ItemScores {
-		// Each item's rationale is in its own item comment; the whole comment
-		// states the quiz total Canvas reported, then any closing remarks.
-		if c.QuizScore == "" {
-			holdOutcome(&c.Outcome, "Canvas did not report the quiz total after the item scores; check SpeedGrader")
-			return save()
-		}
-		whole := fmt.Sprintf("Score: %s (attempt %d)", c.QuizScore, c.Attempt.Attempt)
-		if c.QuizFloorAdded != "" {
-			prefix := floorCommentPrefix
-			if c.BlankWork {
-				prefix = blankCommentPrefix
+		if c.Outcome.PostedText != "" {
+			text = c.Outcome.PostedText
+		} else if c.Header != "none" {
+			// Older saved item outcomes carried the total separately.
+			if c.QuizScore == "" {
+				holdOutcome(&c.Outcome, "Canvas did not report the quiz total after the item scores; check SpeedGrader")
+				return save()
 			}
-			whole += "\n" + prefix + "+" + c.QuizFloorAdded
+			header := fmt.Sprintf("Score: %s (attempt %d)", c.QuizScore, c.Attempt.Attempt)
+			if strings.TrimSpace(text) != "" {
+				header += "\n\n" + strings.TrimSpace(text)
+			}
+			text = header
 		}
-		if strings.TrimSpace(text) != "" {
-			whole += "\n\n" + strings.TrimSpace(text)
-		}
-		text = whole
 	}
 	if !c.FeedbackOnly() && !c.ItemScores {
 		computed, err := domain.ComputeAssessment(*doc.Basis(), v.Interpretation, c.Components, doc.Assignment.Points)
@@ -547,15 +537,6 @@ func (s *Service) effortFloor(courseID int64) *domain.Decimal {
 	return nil
 }
 
-// gradeMinimums are the course's honest-effort floor and minimum grade.
-func (s *Service) gradeMinimums(courseID int64) domain.GradeMinimums {
-	for _, c := range s.Config.Courses {
-		if c.ID == courseID {
-			return domain.GradeMinimums{Floor: c.EffortFloor, Blank: c.MinimumGrade}
-		}
-	}
-	return domain.GradeMinimums{}
-}
 func holdGrade(g *domain.GradeOperation, message string) {
 	for _, o := range []*domain.ActionOutcome{&g.Outcomes.Rubric, &g.Outcomes.Grade, &g.Outcomes.Comment, &g.Outcomes.Late} {
 		if !definite(*o) {
@@ -619,10 +600,6 @@ func (s *Service) postSources(doc domain.ResultsDocument) (map[string]postSource
 		}
 		workByRef[work.StudentRef] = work
 	}
-	notTurnedIn := map[string]bool{}
-	for _, nt := range packet.NotTurnedIn {
-		notTurnedIn[nt.StudentRef] = true
-	}
 	sources := map[string]postSource{}
 	for _, r := range doc.Students {
 		if resultComplete(r) || s.Skip[r.StudentRef] {
@@ -631,13 +608,6 @@ func (s *Service) postSources(doc domain.ResultsDocument) (map[string]postSource
 		st, e := store.Resolve(s.Client.Origin(), r.StudentRef)
 		if e != nil {
 			return nil, e
-		}
-		if r.NotTurnedIn != nil {
-			if !notTurnedIn[r.StudentRef] {
-				return nil, fmt.Errorf("student %s is not listed as not turned in by the source packet", r.StudentRef)
-			}
-			sources[r.StudentRef] = postSource{student: st}
-			continue
 		}
 		work, ok := workByRef[r.StudentRef]
 		if !ok {
@@ -766,17 +736,19 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 			g.Outcomes.Rubric.Message = "rubric write completion remains uncertain; inspect current assessment"
 		}
 	}
-	// The course's effort floor may raise the entered grade above the honest
-	// assessment; the rubric and the comment's score lines stay as assessed.
-	entered := s.gradeMinimums(doc.Assignment.CourseID).Entered(g.Assessment, doc.Assignment.Points, g.HonestEffort, g.BlankWork)
-	// Retake credit already awarded is never silently taken back by a re-score.
-	if amount, ok := retakeCreditAmount(live); ok && entered.Rat().Cmp(amount) < 0 && !definite(g.Outcomes.Grade) {
-		holdGrade(g, fmt.Sprintf("retake credit of %s applied; not lowered", shortRat(amount)))
-		return save()
+	entered := g.EnteredGrade
+	if entered == "" {
+		entered = g.Assessment.String()
+	}
+	gradeBody := map[string]any{"submission": map[string]any{"posted_grade": entered}}
+	if _, err := domain.ParseDecimal(strings.TrimSpace(entered)); err == nil {
+		gradeBody["prefer_points_over_scheme"] = true
 	}
 	if ambiguous(g.Outcomes.Grade) {
-		if grade := decimalPointer(live.EnteredScore); grade != nil && grade.Cmp(entered) == 0 {
-			g.Outcomes.Grade = domain.ActionOutcome{Status: "preserved", Message: "computed assessment is present on intended attempt"}
+		points, numeric := submissionGradePoints(entered, doc.Assignment.Points)
+		grade := decimalPointer(live.EnteredScore)
+		if numeric && grade != nil && grade.Rat().Cmp(points) == 0 || !numeric && live.EnteredGrade != nil && *live.EnteredGrade == strings.TrimSpace(entered) {
+			g.Outcomes.Grade = domain.ActionOutcome{Status: "preserved", Message: "requested grade is present on intended attempt"}
 		} else {
 			g.Outcomes.Grade.Status = "uncertain"
 			g.Outcomes.Grade.Message = "grade completion remains uncertain; a different live score is not proof of failure"
@@ -821,7 +793,8 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 			return err
 		}
 		var response Submission
-		err := s.Client.Write(ctx, "PUT", submissionPath(*doc, source.student.UserID), map[string]any{"rubric_assessment": rubricFields(*v.Assessment), "submission": map[string]any{"posted_grade": entered.String()}}, &response)
+		gradeBody["rubric_assessment"] = rubricFields(*v.Assessment)
+		err := s.Client.Write(ctx, "PUT", submissionPath(*doc, source.student.UserID), gradeBody, &response)
 		if err != nil {
 			g.Outcomes.Rubric, g.Outcomes.Grade = failedOutcome(err), failedOutcome(err)
 		} else {
@@ -850,7 +823,7 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 				return err
 			}
 			var response Submission
-			e = s.Client.Write(ctx, "PUT", submissionPath(*doc, source.student.UserID), map[string]any{"submission": map[string]any{"posted_grade": entered.String()}}, &response)
+			e = s.Client.Write(ctx, "PUT", submissionPath(*doc, source.student.UserID), gradeBody, &response)
 			if e != nil {
 				g.Outcomes.Grade = failedOutcome(e)
 			} else {
@@ -869,7 +842,7 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 		}
 	}
 	if !definite(g.Outcomes.Comment) {
-		text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *rubric, Interpretation: v.Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: workspace.ReplaceStudentName(g.Feedback, source.student), Late: isLate(g.LateTiming), Entered: entered, EnteredBlank: g.BlankWork, Header: g.Header})
+		text, e := render.RenderFeedback(render.FeedbackInput{Rubric: *rubric, Interpretation: v.Interpretation, Components: g.Components, Assessment: g.Assessment, AssignmentPoints: doc.Assignment.Points, Feedback: workspace.ReplaceStudentName(g.Feedback, source.student), Late: isLate(g.LateTiming), Header: g.Header})
 		if e != nil {
 			return e
 		}

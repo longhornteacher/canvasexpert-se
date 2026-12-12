@@ -215,10 +215,10 @@ func autoScoredTotal(items []writtenQuizItem, row quizReportRow) (*domain.AutoSc
 }
 
 // downloadNewQuizFiles saves each answer file under the per-file limit; one
-// file's failure never stops the others or later students. version is the
-// attempt's current quiz result version when the file read saw it for the
+// file's failure never stops the others or later students. grading is the
+// attempt's current quiz result when the file read saw it for the
 // submission's own quiz session, so the pull needs no second read for it.
-func (s *Service) downloadNewQuizFiles(ctx context.Context, sessions *quizSessions, relDir, studentRef string, userID int64, courseID, assignmentID int64, attempt int, row newQuizRow, participantSessionID, quizSessionID string) (written []domain.WrittenFile, version string) {
+func (s *Service) downloadNewQuizFiles(ctx context.Context, sessions *quizSessions, relDir, studentRef string, userID int64, courseID, assignmentID int64, attempt int, row newQuizRow, participantSessionID, quizSessionID string) (written []domain.WrittenFile, grading *canvas.NewQuizGrading) {
 	var read canvas.NewQuizFilesRead
 	var err error
 	if len(row.FileItemIDs) == 0 {
@@ -233,11 +233,11 @@ func (s *Service) downloadNewQuizFiles(ctx context.Context, sessions *quizSessio
 			row.Files[i].Status = "not-retrieved"
 			row.Files[i].Reason = unavailable(err.Error())
 		}
-		return row.Files, ""
+		return row.Files, nil
 	}
 	files := read.Files
 	if participantSessionID != "" {
-		version = read.ResultVersion
+		grading = read.Result
 	}
 	result := append([]domain.WrittenFile(nil), row.Files...)
 	used := make([]bool, len(result))
@@ -257,7 +257,7 @@ func (s *Service) downloadNewQuizFiles(ctx context.Context, sessions *quizSessio
 			result = append(result, item)
 		}
 	}
-	return result, version
+	return result, grading
 }
 
 // saveNewQuizFile saves one answer file. A positive declared size is checked

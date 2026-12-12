@@ -18,12 +18,9 @@ type Course struct {
 	Timezone string `yaml:"timezone,omitempty" json:"timezone,omitempty"`
 	// Owner is legacy data, preserved on save and not used for routing.
 	Owner string `yaml:"owner,omitempty" json:"owner,omitempty"`
-	// EffortFloor is the lowest grade the teacher enters for an honest attempt,
-	// as a percent of the assignment's points; nil means no floor.
+	// EffortFloor is a stored teacher rule. The agent applies it when scoring.
 	EffortFloor *Decimal `yaml:"effort_floor,omitempty" json:"effort_floor,omitempty"`
-	// MinimumGrade is the grade the teacher enters for work not turned in and
-	// for blank or non-effort work, as a percent of the assignment's points;
-	// nil means no minimum. The Engine enters it only per student on go-ahead.
+	// MinimumGrade is stored for the agent. Family reports recognize pre-3.0 minimum grades.
 	MinimumGrade *Decimal `yaml:"minimum_grade,omitempty" json:"minimum_grade,omitempty"`
 	// LateWork holds this course's own late-work settings; a line set here wins
 	// over the same line in context/grading.md.
@@ -325,9 +322,7 @@ type PacketDocument struct {
 	DirectionImages []Attachment `yaml:"direction_images,omitempty"`
 	// WrittenItems lists a New Quiz's written items with their Canvas points.
 	WrittenItems []WrittenItem `yaml:"written_items,omitempty"`
-	// NotTurnedIn lists assigned students with no submission and no grade
-	// after their own due date, recorded only when the course has a
-	// minimum_grade. They have no student-work file.
+	// Retired packet field kept for old files.
 	NotTurnedIn []NotTurnedInStudent `yaml:"not_turned_in,omitempty"`
 }
 
@@ -338,8 +333,7 @@ type NotTurnedInStudent struct {
 	DueAt      string `yaml:"due_at"`
 }
 
-// NotTurnedInOperation enters the course's minimum_grade for a student who
-// turned nothing in. It is a policy grade, not an assessment of work.
+// NotTurnedInOperation is retained to recognize pre-3.0 outcomes.
 type NotTurnedInOperation struct {
 	// Feedback is an optional comment; empty posts the grade alone.
 	Feedback string        `yaml:"feedback,omitempty"`
@@ -479,12 +473,14 @@ type StudentWorkDocument struct {
 	// ObservedQuizResult is a New Quiz attempt's current result version at
 	// pull time. Every SpeedGrader save, even an item-comment-only one, makes
 	// a new version, so item scores hold when it has changed.
-	ObservedQuizResult     string   `yaml:"observed_quiz_result,omitempty"`
-	ObservedPointsDeducted *Decimal `yaml:"observed_points_deducted,omitempty"`
-	EnteredGradeReason     string   `yaml:"entered_grade_reason,omitempty"`
-	Excused                bool     `yaml:"excused"`
-	Monitored              bool     `yaml:"monitored"`
-	ExtraTime              *bool    `yaml:"extra_time,omitempty"` // private saved fact; absent in older packets
+	QuizResult             *QuizResult `yaml:"quiz_result,omitempty"`
+	QuizResultReason       string      `yaml:"quiz_result_reason,omitempty"`
+	ObservedQuizResult     string      `yaml:"observed_quiz_result,omitempty"`
+	ObservedPointsDeducted *Decimal    `yaml:"observed_points_deducted,omitempty"`
+	EnteredGradeReason     string      `yaml:"entered_grade_reason,omitempty"`
+	Excused                bool        `yaml:"excused"`
+	Monitored              bool        `yaml:"monitored"`
+	ExtraTime              *bool       `yaml:"extra_time,omitempty"` // private saved fact; absent in older packets
 	// ExtraTimeSchoolDays is the teacher's saved late-turn-in allowance for this
 	// student, in school days; absent when no number is saved. Private like ExtraTime.
 	ExtraTimeSchoolDays int `yaml:"extra_time_school_days,omitempty"`
@@ -638,16 +634,13 @@ type EvidenceSelection struct {
 }
 
 type GradeOperation struct {
-	Attempt    AttemptRef         `yaml:"attempt"`
-	Evidence   *EvidenceSelection `yaml:"evidence,omitempty"`
-	Components []ComponentScore   `yaml:"components"`
-	Assessment Decimal            `yaml:"assessment"`
-	// HonestEffort is the agent's judgment that this is a genuine attempt, which
-	// lets the course's effort floor raise the entered grade (never the assessment).
-	HonestEffort bool `yaml:"honest_effort,omitempty"`
-	// BlankWork is the agent's judgment that this is blank, placeholder or
-	// non-effort work, which lets the course's minimum_grade raise the entered
-	// grade (never the assessment). It excludes HonestEffort.
+	EnteredGrade string             `yaml:"entered_grade,omitempty"`
+	Attempt      AttemptRef         `yaml:"attempt"`
+	Evidence     *EvidenceSelection `yaml:"evidence,omitempty"`
+	Components   []ComponentScore   `yaml:"components"`
+	Assessment   Decimal            `yaml:"assessment"`
+	// Retired policy marks remain readable for completed results.
+	HonestEffort   bool             `yaml:"honest_effort,omitempty"`
 	BlankWork      bool             `yaml:"blank_work,omitempty"`
 	Feedback       string           `yaml:"feedback"`
 	Header         string           `yaml:"header,omitempty"`
@@ -692,31 +685,23 @@ type LateOnlyOperation struct {
 // CommentOnlyOperation posts an attempt-scoped comment without grade, rubric,
 // or late writes. Header none with no components sends feedback without scores.
 type CommentOnlyOperation struct {
-	Attempt    AttemptRef         `yaml:"attempt"`
-	Evidence   *EvidenceSelection `yaml:"evidence,omitempty"`
-	Components []ComponentScore   `yaml:"components,omitempty"`
-	Feedback   string             `yaml:"feedback"`
-	Header     string             `yaml:"header,omitempty"`
-	Outcome    ActionOutcome      `yaml:"outcome,omitempty"`
+	FudgePoints string             `yaml:"fudge_points,omitempty"`
+	Attempt     AttemptRef         `yaml:"attempt"`
+	Evidence    *EvidenceSelection `yaml:"evidence,omitempty"`
+	Components  []ComponentScore   `yaml:"components,omitempty"`
+	Feedback    string             `yaml:"feedback"`
+	Header      string             `yaml:"header,omitempty"`
+	Outcome     ActionOutcome      `yaml:"outcome,omitempty"`
 	// ItemScores, on a New Quiz, first writes each part's item points (the
 	// numbers the comment shows) into the quiz result, then posts the comment.
 	// It uses an undocumented internal New Quizzes call.
 	ItemScores bool `yaml:"item_scores,omitempty"`
-	// HonestEffort is the agent's explicit judgment that the written work is a
-	// genuine try. With item_scores and a course effort_floor it raises the
-	// whole-quiz total to the floor, never lowering it.
-	HonestEffort bool `yaml:"honest_effort,omitempty"`
-	// BlankWork is the agent's judgment that the work is blank or non-effort.
-	// With item_scores and a course minimum_grade it raises the whole-quiz
-	// total to that minimum, never lowering it. It excludes HonestEffort.
+	// Retired policy marks remain readable for completed results.
+	HonestEffort      bool          `yaml:"honest_effort,omitempty"`
 	BlankWork         bool          `yaml:"blank_work,omitempty"`
 	ItemScoresOutcome ActionOutcome `yaml:"item_scores_outcome,omitempty"`
-	// QuizScore is the quiz total Canvas reported once item scores landed,
-	// as X/Y; the whole-assignment comment states it. The Engine owns it.
-	QuizScore string `yaml:"quiz_score,omitempty"`
-	// QuizFloorAdded is the fudge-point raise the Engine wrote for the honest-
-	// effort floor in this save, as a number; the whole-assignment comment
-	// says so, and a later re-score reads it back to unwind it. Engine-owned.
+	// Retained for old files only.
+	QuizScore      string `yaml:"quiz_score,omitempty"`
 	QuizFloorAdded string `yaml:"quiz_floor_added,omitempty"`
 }
 
