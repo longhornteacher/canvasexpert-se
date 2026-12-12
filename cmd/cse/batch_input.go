@@ -9,6 +9,14 @@ import (
 	"os"
 )
 
+func printDirectReport(out io.Writer, report any, counts map[string]int) int {
+	fmt.Fprintln(out, mustJSON(report))
+	if counts["held"] > 0 || counts["uncertain"] > 0 {
+		return 3
+	}
+	return 0
+}
+
 func readBatchInput(args []string, stdin io.Reader, dest any) (bool, error) {
 	flags := flag.NewFlagSet("batch input", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -17,6 +25,7 @@ func readBatchInput(args []string, stdin io.Reader, dest any) (bool, error) {
 	if err := flags.Parse(args); err != nil {
 		return false, err
 	}
+
 	if *path == "" || flags.NArg() != 0 {
 		return false, errors.New("expected --input PATH|- and optional --preview")
 	}

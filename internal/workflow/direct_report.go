@@ -31,6 +31,15 @@ type DirectMember struct {
 	Observed   map[string]any `json:"observed,omitempty"`
 }
 
+func appendUniqueFlag(flags []string, flag string) []string {
+	for _, existing := range flags {
+		if existing == flag {
+			return flags
+		}
+	}
+	return append(flags, flag)
+}
+
 func (r *DirectReport) countRows() {
 	r.Counts = make(map[string]int)
 	for _, row := range r.Rows {

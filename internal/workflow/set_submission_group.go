@@ -303,38 +303,3 @@ func (s *Service) setGroupExcuses(ctx context.Context, row *DirectRow, input Sub
 		row.Status = "nothing"
 	}
 }
-
-func submissionWriteBody(changes submissionChanges) map[string]any {
-	body := map[string]any{}
-	if len(changes.submission) != 0 {
-		body["submission"] = changes.submission
-	}
-	if _, hasGrade := changes.submission["posted_grade"]; hasGrade && changes.preferPoints {
-		body["prefer_points_over_scheme"] = true
-	}
-	if len(changes.comment) != 0 {
-		body["comment"] = changes.comment
-	}
-	return body
-}
-
-func submissionObserved(input SubmissionRow, seconds *int64, observed Submission) map[string]any {
-	out := map[string]any{}
-	if input.Grade != "" {
-		out["entered_grade"] = observed.EnteredGrade
-		out["entered_score"] = observed.EnteredScore
-		out["score"] = observed.Score
-		out["points_deducted"] = observed.PointsDeducted
-	}
-	if seconds != nil || input.Missing {
-		out["late_policy_status"] = observed.LatePolicyStatus
-		out["seconds_late"] = observed.SecondsLate
-	}
-	if input.Excused != nil {
-		out["excused"] = observed.Excused
-	}
-	if input.Comment != "" {
-		out["comment"] = input.Comment
-	}
-	return out
-}

@@ -1,16 +1,41 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
+func TestPrintDirectReportExitsForIncompleteRows(t *testing.T) {
+	for _, status := range []string{"changed", "held", "uncertain"} {
+		t.Run(status, func(t *testing.T) {
+			report := struct {
+				Counts map[string]int `json:"counts"`
+			}{Counts: map[string]int{status: 1}}
+			var out bytes.Buffer
+			code := printDirectReport(&out, report, report.Counts)
+			want := 0
+			if status != "changed" {
+				want = 3
+			}
+			var decoded struct {
+				Counts map[string]int `json:"counts"`
+			}
+			if code != want || json.Unmarshal(out.Bytes(), &decoded) != nil || decoded.Counts[status] != 1 {
+				t.Fatalf("code=%d output=%q", code, out.String())
+			}
+		})
+	}
+}
+
 func TestReadBatchInput(t *testing.T) {
 	type input struct {
 		Course string `json:"course"`
 	}
+
 	path := filepath.Join(t.TempDir(), "input.json")
 	if err := os.WriteFile(path, []byte(`{"course":"TEST"}`), 0600); err != nil {
 		t.Fatal(err)

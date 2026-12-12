@@ -281,15 +281,6 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 	}
 }
 
-func appendUniqueFlag(flags []string, flag string) []string {
-	for _, existing := range flags {
-		if existing == flag {
-			return flags
-		}
-	}
-	return append(flags, flag)
-}
-
 func quizFudge(g *canvas.NewQuizGrading) (domain.Decimal, error) {
 	raw := strings.TrimSpace(string(g.FudgePoints))
 	if raw == "null" {

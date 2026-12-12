@@ -362,25 +362,13 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		return s.longCommand(ctx, args...)
 	})
 	addActionTool(server, "set_submission", "Preview or write specified grade, lateness, excuse, Missing status or comments for students or groups on an assignment. Identify each target by student_ref, alias, Canvas user ID or group; use expected fields to guard against changes. preview returns current, requested, flags and change/nothing/held rows; apply returns changed/nothing/held/uncertain. An identical completed request is nothing before freshness checks. See engine_reference formats for fields and group behavior.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetSubmissionInput) (TextOutput, error) {
-		args, err := s.batchInputArgs(in)
-		if err != nil {
-			return TextOutput{}, err
-		}
-		return s.longCommand(ctx, append([]string{"set-submission"}, args...)...)
+		return s.longBatchCommand(ctx, "set-submission", in)
 	})
 	addActionTool(server, "set_dates", "Preview or write personal due, unlock and lock dates across assignments. Name each student by student_ref, alias or Canvas user ID; omitted dates stay unchanged and remove deletes that student own override. Copy preview current into expected to guard against changes. Rows report current, requested, resulting, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. See engine_reference formats for fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
-		args, err := s.batchInputArgs(in)
-		if err != nil {
-			return TextOutput{}, err
-		}
-		return s.longCommand(ctx, append([]string{"set-dates"}, args...)...)
+		return s.longBatchCommand(ctx, "set-dates", in)
 	})
 	addActionTool(server, "set_quiz_result", "Preview or write exact item points, comments and absolute fudge points for named New Quiz students. Student targets accept student_ref, alias or Canvas user ID. Supply attempt and expected_version when needed; an already matching result is nothing before the version check. Preview reports current values, flags and holds; apply reports changed/nothing/held/uncertain. Omitted fields remain unchanged. See engine_reference formats for input fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
-		args, err := s.batchInputArgs(in)
-		if err != nil {
-			return TextOutput{}, err
-		}
-		return s.longCommand(ctx, append([]string{"set-quiz-result"}, args...)...)
+		return s.longBatchCommand(ctx, "set-quiz-result", in)
 	})
 	addActionTool(server, "pull_parent_report", "Read Canvas assignment facts for parent updates into a pseudonymized report. Defaults to the current grading period; choose an inclusive date range or named period for another scope. Released scores and submission evidence are current as of the pull; future work is listed separately. No contacts are included.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReportInput) (TextOutput, error) {
 		args := append(append([]string{"parent-report"}, in.Courses...), in.Students...)

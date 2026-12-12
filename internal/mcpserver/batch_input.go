@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,14 @@ import (
 
 	"canvasexpertse/internal/workspace"
 )
+
+func (s *Server) longBatchCommand(ctx context.Context, command string, input any) (TextOutput, error) {
+	args, err := s.batchInputArgs(input)
+	if err != nil {
+		return TextOutput{}, err
+	}
+	return s.longCommand(ctx, append([]string{command}, args...)...)
+}
 
 // batchInputArgs stores a canonical input outside the command line so retries
 // join the same long-running command.

@@ -40,6 +40,33 @@ func TestLongPullReturnsPendingAndRepeatWaitsOnSameRun(t *testing.T) {
 	}
 }
 
+func TestLongBatchCommandRetryJoinsSameRun(t *testing.T) {
+	old := pullWait
+	pullWait = time.Millisecond
+	t.Cleanup(func() { pullWait = old })
+	release := make(chan struct{})
+	var starts atomic.Int32
+	s := &Server{root: t.TempDir(), ctx: context.Background(), run: func(_ context.Context, args ...string) (TextOutput, error) {
+		starts.Add(1)
+		<-release
+		return TextOutput{Text: args[0]}, nil
+	}}
+	input := struct {
+		Course string `json:"course"`
+	}{"TEST"}
+	for i := 0; i < 2; i++ {
+		out, err := s.longBatchCommand(context.Background(), "set-dates", input)
+		if err != nil || out.State != "pending" {
+			t.Fatalf("call: %+v %v", out, err)
+		}
+	}
+	close(release)
+	out, err := s.longBatchCommand(context.Background(), "set-dates", input)
+	if err != nil || out.Text != "set-dates" || starts.Load() != 1 {
+		t.Fatalf("result: %+v %v starts=%d", out, err, starts.Load())
+	}
+}
+
 func TestLongPullPartialResultKeepsTheSameRun(t *testing.T) {
 	old := pullWait
 	pullWait = time.Millisecond
@@ -56,6 +83,7 @@ func TestLongPullPartialResultKeepsTheSameRun(t *testing.T) {
 		if err != nil || out.State != "pending" {
 			t.Fatalf("poll = %+v %v", out, err)
 		}
+
 	}
 	close(release)
 	out, err := s.longCommand(context.Background(), "pull-work", "Synthetic", "--session")

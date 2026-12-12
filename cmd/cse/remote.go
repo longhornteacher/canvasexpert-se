@@ -862,10 +862,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
-		fmt.Fprintln(out, mustJSON(report))
-		if report.Counts["held"] > 0 || report.Counts["uncertain"] > 0 {
-			return 3
-		}
+		return printDirectReport(out, report, report.Counts)
 	case "set-dates":
 		var input workflow.SetDatesInput
 		preview, e := readBatchInput(args, os.Stdin, &input)
@@ -877,10 +874,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
-		fmt.Fprintln(out, mustJSON(report))
-		if report.Counts["held"] > 0 || report.Counts["uncertain"] > 0 {
-			return 3
-		}
+		return printDirectReport(out, report, report.Counts)
 	case "set-quiz-result":
 		var input workflow.SetQuizResultInput
 		preview, e := readBatchInput(args, os.Stdin, &input)
@@ -892,10 +886,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
-		fmt.Fprintln(out, mustJSON(report))
-		if report.Counts["held"] > 0 || report.Counts["uncertain"] > 0 {
-			return 3
-		}
+		return printDirectReport(out, report, report.Counts)
 	case "school-calendar":
 		var input workflow.SchoolCalendarInput
 		if _, e := readBatchInput(args, os.Stdin, &input); e != nil {

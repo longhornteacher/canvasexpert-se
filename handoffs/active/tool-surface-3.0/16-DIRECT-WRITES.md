@@ -14,3 +14,9 @@ Read [00-BRIEF](00-BRIEF.md#internal-cleanup) first. Use its local validation st
 ## Local proof
 
 Use existing CLI and MCP batch tests. Check that preview cannot be disabled by the other input source, reports print once, held or uncertain rows retain exit 3, and retries use the same long command. Preserve workflow error handling. Skip new tests for pure helper moves.
+
+## Result — 2026-12-12
+
+Shared the direct-report printing/exit handling and the three write adapters' batch-to-long-command plumbing. Typed inputs, command choices and preview ORs remain at their call sites. Moved the flag helper and shared submission helpers beside their common logic. Focused tests cover report output and held/uncertain exit codes and a repeated batch joining one running command.
+
+`go test -count=1 ./...` passed on rerun. The first run failed the previously documented intermittent `TestPullDownloadsAttachmentsConcurrentlyAtClientCap` (peak five). `go vet ./...` and `git diff --check` passed. No Canvas Live check was made.
