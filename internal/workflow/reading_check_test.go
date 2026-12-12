@@ -27,35 +27,35 @@ func readingPassageWords(t *testing.T) []readingWord {
 
 func spoken(text string) []readingWord { return readingWords(text, -1, -1) }
 
-func TestCompareReadingCoverageSkipsAndFlags(t *testing.T) {
+func TestCompareReadingCoverageAndSpans(t *testing.T) {
 	p := readingPassageWords(t)
 	full := "The lantern flickered on the porch as the storm rolled over the hills. Mara counted the seconds between the flash and the thunder, just as her grandfather had taught her. By eighteen sixty-five the old farmhouse had stood for forty years, and it had seen many storms like this one. She pulled her blanket tighter and decided the storm would pass before morning came."
 	c := compareReading(p, spoken(full), false)
-	if c.Coverage != 100 || len(c.Skipped) != 0 || len(c.Flags) != 0 || c.WordDifferences != 0 || c.ReadingSeconds != nil {
+	if c.Coverage != 100 || len(c.Skipped) != 0 || c.WordDifferences != 0 || c.ReadingSeconds != nil {
 		t.Fatalf("full read with spelled-out year: %+v", c)
 	}
 
 	// The second sentence (17 words) is skipped.
 	skip := strings.Replace(full, "Mara counted the seconds between the flash and the thunder, just as her grandfather had taught her. ", "", 1)
 	c = compareReading(p, spoken(skip), false)
-	if len(c.Skipped) != 1 || c.Skipped[0].Words != 17 || !strings.HasPrefix(c.Skipped[0].Starts, "Mara counted") || !strings.HasSuffix(c.Skipped[0].Ends, "taught her") || len(c.Flags) != 0 {
+	if len(c.Skipped) != 1 || c.LongestSkippedRun != 17 || c.Skipped[0].Words != 17 || !strings.HasPrefix(c.Skipped[0].Starts, "Mara counted") || !strings.HasSuffix(c.Skipped[0].Ends, "taught her") {
 		t.Fatalf("skipped sentence: %+v", c)
 	}
 
 	// Stops after the first two sentences.
 	c = compareReading(p, spoken(strings.SplitAfter(full, "taught her.")[0]), false)
-	if !hasFlag(c, "stopped_early") || hasFlag(c, "wrong_passage") {
+	if c.LastMatchedPosition <= 0 || c.LastMatchedPosition >= 1 || c.LongestSkippedRun == 0 {
 		t.Fatalf("early stop: %+v", c)
 	}
 
 	c = compareReading(p, spoken("Once upon a time a fox and a crow argued about a piece of cheese in the forest near a river."), false)
-	if !hasFlag(c, "wrong_passage") || len(c.Extra) != 1 || c.Extra[0].Kind != "unrelated" {
+	if len(c.Extra) != 1 || c.Extra[0].RereadShare != 0 {
 		t.Fatalf("wrong passage: %+v", c)
 	}
 
 	reread := strings.Replace(full, "taught her.", "taught her. Mara counted the seconds between the flash and the thunder.", 1)
 	c = compareReading(p, spoken(reread), false)
-	if c.Coverage != 100 || len(c.Extra) != 1 || c.Extra[0].Kind != "reread" {
+	if c.Coverage != 100 || len(c.Extra) != 1 || c.Extra[0].RereadShare != 1 {
 		t.Fatalf("reread line: %+v", c)
 	}
 
@@ -65,18 +65,9 @@ func TestCompareReadingCoverageSkipsAndFlags(t *testing.T) {
 		t.Fatalf("misread word: %+v", c)
 	}
 
-	if c = compareReading(p, nil, false); len(c.Flags) != 1 || c.Flags[0] != "no_speech" {
+	if c = compareReading(p, nil, true); c.TranscriptWords != 0 || c.Coverage != 0 || c.MatchedWords != 0 || c.LastMatchedPosition != 0 {
 		t.Fatalf("empty transcript: %+v", c)
 	}
-}
-
-func hasFlag(c ReadingCheck, flag string) bool {
-	for _, f := range c.Flags {
-		if f == flag {
-			return true
-		}
-	}
-	return false
 }
 
 func TestNormalizeReadingNumbers(t *testing.T) {
@@ -155,7 +146,7 @@ She pulled her blanket tighter and decided the storm would pass before morning c
 	if a.TranscriptSource != "listened directly (test model)" || len(a.Skipped) != 1 || a.Skipped[0].At != "0:05" || a.ReadingSeconds == nil || a.WordsPerMinute == nil {
 		t.Fatalf("vtt check: %+v", a)
 	}
-	if b.TranscriptSource != "whisper.cpp small" || b.ReadingSeconds != nil || b.Skipped[0].At != "" || !hasFlag(b, "stopped_early") {
+	if b.TranscriptSource != "whisper.cpp small" || b.ReadingSeconds != nil || b.Skipped[0].At != "" || b.LastMatchedPosition >= 1 || b.TranscriptWords == 0 {
 		t.Fatalf("text check: %+v", b)
 	}
 }

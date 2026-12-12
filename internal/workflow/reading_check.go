@@ -17,33 +17,29 @@ import (
 	"canvasexpertse/internal/workspace"
 )
 
-// Starting thresholds from docs/reading-check-spec.md; adjust after the
-// first real class set.
-const (
-	readingRunWords      = 6
-	readingWrongCoverage = 25.0
-	readingStopFraction  = 0.10
-)
+const readingRunWords = 6
 
 // ReadingCheck is one attempt's comparison of a verbatim transcript with the
 // assigned passage. It measures coverage, not word accuracy.
 type ReadingCheck struct {
-	Schema           int            `yaml:"schema"`
-	Kind             string         `yaml:"kind"`
-	StudentRef       string         `yaml:"student_ref"`
-	Alias            string         `yaml:"alias,omitempty"`
-	Attempt          int            `yaml:"attempt"`
-	Transcript       string         `yaml:"transcript"`
-	TranscriptSource string         `yaml:"transcript_source"`
-	PassageWords     int            `yaml:"passage_words"`
-	MatchedWords     int            `yaml:"matched_words"`
-	Coverage         float64        `yaml:"coverage"`
-	Skipped          []ReadingSkip  `yaml:"skipped,omitempty"`
-	Extra            []ReadingExtra `yaml:"extra,omitempty"`
-	WordDifferences  int            `yaml:"word_differences"`
-	ReadingSeconds   *float64       `yaml:"reading_seconds,omitempty"`
-	WordsPerMinute   *float64       `yaml:"words_per_minute,omitempty"`
-	Flags            []string       `yaml:"flags,omitempty"`
+	Schema              int            `yaml:"schema"`
+	Kind                string         `yaml:"kind"`
+	StudentRef          string         `yaml:"student_ref"`
+	Alias               string         `yaml:"alias,omitempty"`
+	Attempt             int            `yaml:"attempt"`
+	Transcript          string         `yaml:"transcript"`
+	TranscriptSource    string         `yaml:"transcript_source"`
+	PassageWords        int            `yaml:"passage_words"`
+	MatchedWords        int            `yaml:"matched_words"`
+	Coverage            float64        `yaml:"coverage"`
+	Skipped             []ReadingSkip  `yaml:"skipped,omitempty"`
+	Extra               []ReadingExtra `yaml:"extra,omitempty"`
+	WordDifferences     int            `yaml:"word_differences"`
+	ReadingSeconds      *float64       `yaml:"reading_seconds,omitempty"`
+	WordsPerMinute      *float64       `yaml:"words_per_minute,omitempty"`
+	TranscriptWords     int            `yaml:"transcript_words"`
+	LongestSkippedRun   int            `yaml:"longest_skipped_run"`
+	LastMatchedPosition float64        `yaml:"last_matched_position"`
 }
 
 // ReadingSkip is a run of passage words with no match in the transcript.
@@ -58,10 +54,10 @@ type ReadingSkip struct {
 
 // ReadingExtra is a run of transcript words with no place in the passage.
 type ReadingExtra struct {
-	Words int    `yaml:"words"`
-	Text  string `yaml:"text"`
-	At    string `yaml:"at,omitempty"`
-	Kind  string `yaml:"kind"` // reread or unrelated
+	Words       int     `yaml:"words"`
+	Text        string  `yaml:"text"`
+	At          string  `yaml:"at,omitempty"`
+	RereadShare float64 `yaml:"reread_share"`
 }
 
 // ReadingCheckReport summarizes a check-reading run.
@@ -171,9 +167,6 @@ func readingSummary(c ReadingCheck) string {
 	s := fmt.Sprintf("coverage %.1f%% (%d of %d words), %d skipped, %d extra, %d word differences", c.Coverage, c.MatchedWords, c.PassageWords, len(c.Skipped), len(c.Extra), c.WordDifferences)
 	if c.WordsPerMinute != nil {
 		s += fmt.Sprintf(", %.0f wpm", *c.WordsPerMinute)
-	}
-	if len(c.Flags) > 0 {
-		s += ", flags: " + strings.Join(c.Flags, ", ")
 	}
 	return s + "; source: " + c.TranscriptSource
 }
@@ -381,11 +374,7 @@ func clock(sec float64) string {
 // compareReading aligns the transcript to the passage in order (longest
 // common subsequence of words) and reports coverage, runs and timing.
 func compareReading(passage, said []readingWord, timed bool) ReadingCheck {
-	c := ReadingCheck{PassageWords: len(passage)}
-	if len(said) == 0 {
-		c.Flags = []string{"no_speech"}
-		return c
-	}
+	c := ReadingCheck{PassageWords: len(passage), TranscriptWords: len(said)}
 	n, m := len(passage), len(said)
 	// LCS table, kept in int32 rows: a few thousand words each way fits easily.
 	dp := make([][]int32, n+1)
@@ -438,9 +427,10 @@ func compareReading(passage, said []readingWord, timed bool) ReadingCheck {
 		}
 	}
 	matched := 0
-	for _, j := range pMatch {
+	for i, j := range pMatch {
 		if j >= 0 {
 			matched++
+			c.LastMatchedPosition = float64(i+1) / float64(n)
 		}
 	}
 	c.MatchedWords = matched
@@ -451,12 +441,15 @@ func compareReading(passage, said []readingWord, timed bool) ReadingCheck {
 				return said[pMatch[k]].at, true
 			}
 		}
-		if timed && said[0].at >= 0 {
+		if timed && m > 0 && said[0].at >= 0 {
 			return said[0].at, true
 		}
 		return 0, false
 	}
 	for _, run := range unmatchedRuns(pMatch) {
+		if size := run[1] - run[0] + 1; size > c.LongestSkippedRun {
+			c.LongestSkippedRun = size
+		}
 		if run[1]-run[0]+1 < readingRunWords {
 			c.WordDifferences++
 			continue
@@ -477,13 +470,11 @@ func compareReading(passage, said []readingWord, timed bool) ReadingCheck {
 			}
 			continue
 		}
-		extra :=ReadingExtra{Words: run[1] - run[0] + 1, Text: rawSpan(said, run[0], run[1]), Kind: "unrelated"}
+		extra := ReadingExtra{Words: run[1] - run[0] + 1, Text: rawSpan(said, run[0], run[1])}
 		if timed && said[run[0]].at >= 0 {
 			extra.At = clock(said[run[0]].at)
 		}
-		if rereadShare(said[run[0]:run[1]+1], grams) >= 0.5 {
-			extra.Kind = "reread"
-		}
+		extra.RereadShare = rereadShare(said[run[0]:run[1]+1], grams)
 		c.Extra = append(c.Extra, extra)
 	}
 	if timed {
@@ -503,20 +494,6 @@ func compareReading(passage, said []readingWord, timed bool) ReadingCheck {
 				c.ReadingSeconds, c.WordsPerMinute = &secs, &wpm
 			}
 		}
-	}
-	tail := int(math.Ceil(float64(n) * (1 - readingStopFraction)))
-	stopped := tail < n
-	for i := tail; i < n; i++ {
-		if pMatch[i] >= 0 {
-			stopped = false
-			break
-		}
-	}
-	if stopped {
-		c.Flags = append(c.Flags, "stopped_early")
-	}
-	if c.Coverage < readingWrongCoverage {
-		c.Flags = append(c.Flags, "wrong_passage")
 	}
 	return c
 }
