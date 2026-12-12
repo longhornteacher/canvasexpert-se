@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## 3.0.0
 
+- Canvas Live, CS8, 2026-12-12: created an unpublished disposable assignment, restricted it to one developer-chosen student, read back its settings and audience, updated a personal due date and published it after audience verification. A fresh read confirmed the date, while the write report incorrectly showed an unset override date and attributed the mismatch to another override. A local fix handles direct Canvas responses and no longer guesses the cause; live verification of the fix is pending.
+
 ### Breaking
 
 | Removed or renamed tools | Replacement |

@@ -12,13 +12,14 @@ import (
 )
 
 type datesCanvas struct {
-	mu          sync.Mutex
-	assignments map[int]map[string]any
-	overrides   map[int][]map[string]any
-	cached      map[string]any // "a/u" -> cached_due_date
-	events      []string
-	bodies      []map[string]any
-	nextID      int
+	mu             sync.Mutex
+	assignments    map[int]map[string]any
+	overrides      map[int][]map[string]any
+	cached         map[string]any // "a/u" -> cached_due_date
+	events         []string
+	bodies         []map[string]any
+	nextID         int
+	directResponse bool
 }
 
 func newDatesCanvas() *datesCanvas {
@@ -117,7 +118,11 @@ func datesFixture(t *testing.T, d *datesCanvas) *Service {
 				}
 				d.ev("put:%d/%d", a, id)
 				d.bodies = append(d.bodies, body.Override)
-				write(map[string]any{"id": id, "assignment_override": o})
+				if d.directResponse {
+					write(o)
+				} else {
+					write(map[string]any{"id": id, "assignment_override": o})
+				}
 				return
 			}
 			http.NotFound(w, r)
@@ -126,6 +131,22 @@ func datesFixture(t *testing.T, d *datesCanvas) *Service {
 		}
 	})
 	return svc
+}
+
+func TestSetDatesReportsDirectCanvasResponseWithoutInventingOverride(t *testing.T) {
+	d := newDatesCanvas()
+	d.directResponse = true
+	d.overrides[1] = []map[string]any{ov(501, []int{10}, map[string]any{"due_at": "2026-11-11T17:00:00Z"})}
+	d.cached["1/10"] = nil
+	rep := runDates(t, datesFixture(t, d), false, DateRow{Student: "10", AssignmentID: 1, DueAt: "2026-11-14T17:00:00Z"})
+	row := rep.Rows[0]
+	observed, ok := row.Observed["own_override"].(map[string]any)
+	if row.Status != "changed" || !ok || observed["due_at"] != "2026-11-14T11:00:00-06:00" {
+		t.Fatalf("direct Canvas response not reported: %+v", row)
+	}
+	if strings.Contains(strings.Join(row.Notes, ";"), "another override") {
+		t.Fatalf("invented cause for cached date: %+v", row.Notes)
+	}
 }
 
 type float64OrInt int
@@ -260,7 +281,7 @@ func TestSetDatesVisibilityFlagAndLaterSectionDate(t *testing.T) {
 	}
 	d.cached["6/10"] = "2026-11-20T17:00:00Z"
 	rep = runDates(t, svc, false, DateRow{Student: "10", AssignmentID: 6, DueAt: "2026-11-12T17:00:00Z"})
-	if rep.Rows[0].Status != "changed" || !strings.Contains(strings.Join(rep.Rows[0].Notes, ";"), "Canvas uses a later due date from another override") {
+	if rep.Rows[0].Status != "changed" || !strings.Contains(strings.Join(rep.Rows[0].Notes, ";"), "cached due date differs") {
 		t.Fatalf("apply: %+v", rep.Rows[0])
 	}
 }

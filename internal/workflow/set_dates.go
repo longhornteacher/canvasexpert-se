@@ -497,10 +497,7 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 
 	// Write: one call, never retried.
 	base := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/overrides", assignment.CourseID, assignment.ID)
-	var response struct {
-		ID       int64                  `json:"id"`
-		Override AssignmentOverrideLive `json:"assignment_override"`
-	}
+	var response json.RawMessage
 	var err error
 	switch {
 	case input.Remove:
@@ -523,11 +520,22 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 	if input.Remove {
 		row.Observed["own_override"] = nil
 	} else {
-		o := response.Override
-		if o.ID == 0 {
-			o.ID = response.ID
+		var wrapper struct {
+			Override *AssignmentOverrideLive `json:"assignment_override"`
 		}
-		row.Observed["own_override"] = map[string]any{"id": o.ID, "unlock_at": *ownOverrideField(o.UnlockAt, o.UnlockAtOverridden, loc), "due_at": *ownOverrideField(o.DueAt, o.DueAtOverridden, loc), "lock_at": *ownOverrideField(o.LockAt, o.LockAtOverridden, loc)}
+		_ = json.Unmarshal(response, &wrapper)
+		o := wrapper.Override
+		if o == nil {
+			var direct AssignmentOverrideLive
+			if json.Unmarshal(response, &direct) == nil && direct.ID != 0 {
+				o = &direct
+			}
+		}
+		if o == nil || o.ID == 0 {
+			row.Observed["own_override"] = "unknown"
+		} else {
+			row.Observed["own_override"] = map[string]any{"id": o.ID, "unlock_at": *ownOverrideField(o.UnlockAt, o.UnlockAtOverridden, loc), "due_at": *ownOverrideField(o.DueAt, o.DueAtOverridden, loc), "lock_at": *ownOverrideField(o.LockAt, o.LockAtOverridden, loc)}
+		}
 	}
 	if fresh, err := GetSubmission(ctx, s.Client, assignment.CourseID, assignment.ID, userID); err != nil {
 		row.Observed["readback_note"] = "Canvas accepted the write but the student's submission could not be read: " + err.Error()
@@ -537,7 +545,7 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 		cached := parseOptionalDue(fresh.CachedDueDate)
 		row.Observed["cached_due_date"] = factsDue(cached, loc)
 		if due.asked && !sameFactsInstant(cached, due.ptr()) {
-			row.Notes = append(row.Notes, "Canvas uses a later due date from another override")
+			row.Notes = append(row.Notes, "Canvas's cached due date differs from the requested date; check the effective date")
 		}
 	}
 	return row
