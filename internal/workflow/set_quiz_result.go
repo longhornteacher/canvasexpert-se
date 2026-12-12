@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
-	"strconv"
 	"strings"
 	"time"
 
@@ -133,6 +132,10 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 		hold("could not read the current quiz result: " + err.Error())
 		return
 	}
+	if resultAttemptConflict(g, sub.Attempt) != "" {
+		hold("the quiz result does not match the current attempt")
+		return
+	}
 	currentFudge, err := quizFudge(g)
 	if err != nil {
 		hold(err.Error())
@@ -181,12 +184,8 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 			hold("item " + id + " is not in this student's result; a blank answer has no row and already counts 0")
 			return
 		}
-		if current.Attempt != strconv.Itoa(sub.Attempt) {
-			hold("the quiz result does not match the current attempt")
-			return
-		}
 		oldPoints := domain.MustDecimal("0")
-		if current.Score != "<nil>" && current.Score != "null" {
+		if current.Score != "" {
 			oldPoints, err = domain.ParseDecimal(current.Score)
 		}
 		if err != nil {
@@ -210,7 +209,7 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 			changed = changed || current.Comment != comment
 		}
 		currentItems[id], requestedItems[id] = currentItem, requestedItem
-		if oldPoints.Cmp(points) != 0 || current.Score == "<nil>" || current.Score == "null" {
+		if oldPoints.Cmp(points) != 0 || current.Score == "" {
 			scores[id] = string(encodedPoints)
 			changed = true
 			resulting.Add(resulting, new(big.Rat).Sub(points.Rat(), oldPoints.Rat()))

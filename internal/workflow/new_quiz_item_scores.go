@@ -163,6 +163,10 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 	if len(cleared) > 0 {
 		summary += "; unnamed 0-point written item scored 0 to clear pending review: item " + strings.Join(cleared, ", item ")
 	}
+	if other := resultAttemptConflict(g, c.Attempt.Attempt); other != "" {
+		holdOutcome(o, fmt.Sprintf("the quiz result is for attempt %s, not the pulled attempt %d; pull-work for this student", other, c.Attempt.Attempt))
+		return save()
+	}
 	landed := true
 	if c.FudgePoints != "" {
 		current, readErr := quizFudge(g)
@@ -177,10 +181,6 @@ func (s *Service) postItemScores(ctx context.Context, doc *domain.ResultsDocumen
 		current, ok := g.Item(entry)
 		if !ok {
 			holdOutcome(o, "item "+entry+" is not in the current quiz result")
-			return save()
-		}
-		if current.Attempt != strconv.Itoa(c.Attempt.Attempt) {
-			holdOutcome(o, fmt.Sprintf("the quiz result is for attempt %s, not the pulled attempt %d; pull-work for this student", current.Attempt, c.Attempt.Attempt))
 			return save()
 		}
 		if !sameNumber(current.Score, score) || current.Comment != comments[entry] {
@@ -317,16 +317,16 @@ func quizResultFacts(g *canvas.NewQuizGrading, attempt int) (*domain.QuizResult,
 		n := trimZeros(fudge.String())
 		result.FudgePoints = &n
 	}
+	if resultAttemptConflict(g, attempt) != "" {
+		return unknown, "the result belongs to a different attempt"
+	}
 	for _, id := range g.ItemIDs() {
 		item, _ := g.Item(id)
-		if item.Attempt != strconv.Itoa(attempt) {
-			return unknown, "the result belongs to a different attempt"
-		}
 		if _, err := domain.ParseDecimal(item.PointsPossible); err != nil {
 			return unknown, "item points possible were not reported"
 		}
 		row := domain.QuizResultItem{ItemID: id, PointsPossible: trimZeros(item.PointsPossible)}
-		if item.Score != "<nil>" && item.Score != "null" {
+		if item.Score != "" {
 			if _, err := domain.ParseDecimal(item.Score); err != nil {
 				return unknown, "item score was unreadable"
 			}
@@ -336,6 +336,19 @@ func quizResultFacts(g *canvas.NewQuizGrading, attempt int) (*domain.QuizResult,
 		result.Items = append(result.Items, row)
 	}
 	return result, ""
+}
+
+// resultAttemptConflict returns the attempt an item row reports when it is not
+// the expected one, or "" when every row agrees. A result with no item rows has
+// no attempt evidence to contradict.
+func resultAttemptConflict(g *canvas.NewQuizGrading, attempt int) string {
+	want := strconv.Itoa(attempt)
+	for _, id := range g.ItemIDs() {
+		if item, _ := g.Item(id); item.Attempt != want {
+			return item.Attempt
+		}
+	}
+	return ""
 }
 
 // quizTotal is the quiz total Canvas reported, as X/Y, or empty if unknown.

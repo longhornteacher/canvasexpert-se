@@ -122,3 +122,30 @@ func TestSetQuizResultReportsDifferentScalesWithoutRealNames(t *testing.T) {
 		t.Fatalf("report exposed a real name instead of the saved alias: %+v", row)
 	}
 }
+
+func TestSetQuizResultFudgeOnlyHoldsOnConflictingItemAttempt(t *testing.T) {
+	f := newFudgeFixture(t, "2")
+	f.secondAttempt = 3
+	in := SetQuizResultInput{Course: "TEST", AssignmentID: 10, Rows: []QuizResultRow{{Student: f.ref(t, 5), FudgePoints: "4"}}}
+	report, err := f.s.SetQuizResult(context.Background(), in)
+	if err != nil || report.Rows[0].Status != "held" || len(f.posts) != 0 {
+		t.Fatalf("conflicting attempt: err=%v rows=%+v posts=%d", err, report.Rows, len(f.posts))
+	}
+	f.secondAttempt = 0
+	report, err = f.s.SetQuizResult(context.Background(), in)
+	if err != nil || report.Rows[0].Status != "changed" || len(f.posts) != 1 {
+		t.Fatalf("fudge-only: err=%v rows=%+v posts=%d", err, report.Rows, len(f.posts))
+	}
+}
+
+func TestSetQuizResultTreatsUngradedAndZeroDifferently(t *testing.T) {
+	f := newFudgeFixture(t, "2")
+	in := SetQuizResultInput{Course: "TEST", AssignmentID: 10, Preview: true, Rows: []QuizResultRow{{Student: f.ref(t, 5), Items: []QuizItemChange{{ItemID: "8001", Points: "0"}}}}}
+	for score, want := range map[string]string{"null": "change", "0": "nothing"} {
+		f.itemScore = score
+		report, err := f.s.SetQuizResult(context.Background(), in)
+		if err != nil || report.Rows[0].Status != want {
+			t.Fatalf("item score %s: err=%v rows=%+v", score, err, report.Rows)
+		}
+	}
+}

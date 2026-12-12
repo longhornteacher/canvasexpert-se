@@ -28,6 +28,8 @@ type fudgeFixture struct {
 	itemComment  string
 	version      string
 	quizPossible string
+	// secondAttempt is the attempt item 8002's row reports; 0 means 2.
+	secondAttempt int
 }
 
 func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
@@ -78,7 +80,7 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 			fmt.Fprintf(w, `{"authoritative_result":{"id":"%s","fudge_points":%s,"score":%v,"points_possible":%s}}`, f.version, f.fudge, total(), f.quizPossible)
 		case r.URL.Path == "/api/quiz_sessions/qs1/results/"+f.version+"/session_item_results":
 			comment, _ := json.Marshal(f.itemComment)
-			fmt.Fprintf(w, `[{"item_id":"8001","attempt":2,"score":%s,"points_possible":15.0,"position":1,"graded_at":"2026-10-07T13:00:00Z","grading_method":"manual_grading","feedback":{"item_feedback":{},"grader_feedback":{"content":%s}},"scored_data":{"grade_status":"graded","value":"<p>x</p>"}},{"item_id":"8002","attempt":2,"score":5.0,"points_possible":5.0,"position":2,"graded_at":null,"grading_method":"auto","feedback":{},"scored_data":{"value":"a"}}]`, f.itemScore, comment)
+			fmt.Fprintf(w, `[{"item_id":"8001","attempt":2,"score":%s,"points_possible":15.0,"position":1,"graded_at":"2026-10-07T13:00:00Z","grading_method":"manual_grading","feedback":{"item_feedback":{},"grader_feedback":{"content":%s}},"scored_data":{"grade_status":"graded","value":"<p>x</p>"}},{"item_id":"8002","attempt":%d,"score":5.0,"points_possible":5.0,"position":2,"graded_at":null,"grading_method":"auto","feedback":{},"scored_data":{"value":"a"}}]`, f.itemScore, comment, max(f.secondAttempt, 2))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/quiz_sessions/qs1/results":
 			var body map[string]any
 			dec := json.NewDecoder(r.Body)

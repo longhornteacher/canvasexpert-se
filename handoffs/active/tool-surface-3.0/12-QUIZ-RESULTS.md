@@ -17,3 +17,7 @@ Read [00-BRIEF](00-BRIEF.md#internal-cleanup) first. Use its local validation st
 ## Local proof
 
 Extend `set_quiz_result_test.go` with a matching submission and session but a conflicting item attempt on a fudge-only change. Expect a held row and no result PUT. Retain a successful fudge-only case. Exercise null and scored zero through the adapter and existing scoring fixtures. Assigning zero to an ungraded item still counts as a change.
+
+## Result — 2026-12-12
+
+Done. `NewQuizItemResult.Score` is empty for an ungraded item (absent or null), `"0"` for a scored zero; other values pass through and still hold as unreadable. `resultAttemptConflict` is shared by `quizResultFacts`, the `item_scores` write and `set_quiz_result`; both writes now check every item row before planning, so a fudge-only change holds on conflicting attempt evidence (results with no item rows are unchanged). New tests: fudge-only conflict held with no PUT, then a successful fudge-only change; ungraded vs scored zero through the adapter. `go vet ./...`, `git diff --check` and `go test -count=1 ./...` passed.

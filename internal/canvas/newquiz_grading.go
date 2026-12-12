@@ -213,6 +213,8 @@ func (n *nqNative) session(ctx context.Context, participantSessionID, quizSessio
 
 // NewQuizItemResult is one item's current state in the quiz result.
 type NewQuizItemResult struct {
+	// Score is empty when the item is ungraded (no score or null); an explicit
+	// zero is "0". Any other value is passed through for the caller to parse.
 	Score, GradeStatus, Attempt string
 	// Comment is the grader's item comment (HTML), empty when there is none.
 	Comment string
@@ -245,7 +247,11 @@ func (g *NewQuizGrading) Item(entryID string) (NewQuizItemResult, bool) {
 		default:
 			answered = true
 		}
-		return NewQuizItemResult{Score: fmt.Sprint(it["score"]), GradeStatus: fmt.Sprint(scored["grade_status"]), Attempt: fmt.Sprint(it["attempt"]), Comment: comment, PointsPossible: fmt.Sprint(it["points_possible"]), Answered: answered}, true
+		score := ""
+		if v, ok := it["score"]; ok && v != nil {
+			score = fmt.Sprint(v)
+		}
+		return NewQuizItemResult{Score: score, GradeStatus: fmt.Sprint(scored["grade_status"]), Attempt: fmt.Sprint(it["attempt"]), Comment: comment, PointsPossible: fmt.Sprint(it["points_possible"]), Answered: answered}, true
 	}
 	return NewQuizItemResult{}, false
 }
