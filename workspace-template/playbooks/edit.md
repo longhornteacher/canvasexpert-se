@@ -12,7 +12,7 @@ Read the relevant course/assignment context under `teacher-context.md`. After an
 
 If several assignments match, choose from the returned candidates with the teacher; don't guess. Edit the pulled file, changing only what the teacher asked. Keep its identity, `observed` baseline and the Canvas HTML you aren't changing.
 
-After moving a base date, review personal overrides and any student-facing dates in the body. Set the closing date explicitly. An existing timetable is ordinary HTML and remains unchanged unless you edit it.
+After moving a base date, review personal overrides and any student-facing dates in the body. For individual extensions, follow `gradebook.md` and use `set_dates` with each preview's `current` copied to `expected`. Set the closing date explicitly. An existing timetable is ordinary HTML and remains unchanged unless you edit it.
 
 To move an assignment or New Quiz between gradebook categories such as Daily, Major Grade and Imported Assignments, read the destination course's assignment groups with `canvas_get` (CLI `cse api /api/v1/courses/COURSE_ID/assignment_groups?per_page=100`, following pages) and set `assignment_group_id` to the requested group's exact ID. Group names can differ between courses; do not reuse an ID from another course. A move between weighted groups can change course grades, so say which group is changing and the effect before writing.
 

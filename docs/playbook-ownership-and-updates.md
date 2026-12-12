@@ -73,13 +73,10 @@ Neither choice makes that decision disposable during a product update.
   offers no further submission, extra credit or correction points. Feedback
   still explains how to improve, and rationales and exemplars stay. A teacher's
   own correction system, from `Teacher_Override.md` or `context/grading.md`,
-  governs; remember it when expressed. A teacher-set `correction_school_days`
-  window puts a corrections row in the Engine timetable and lets `personal_dates`
-  reopen on-time work, and it never mentions points.
+  governs; remember it when expressed. The agent applies a teacher-set `correction_school_days` window when authoring directions and may reopen work with `set_dates` when directed; it never invents points.
 - During Major scoring the agent writes the tutorial retake from what students
   missed and creates it privately: unpublished, assigned to nobody, omitted from
-  the final grade. `retake assign` and `retake apply` run only on explicit
-  teacher direction. Implemented in Dev with local tests only; no Canvas Live
+  the final grade. The agent assigns it with `set_dates` and applies credit with `set_submission` or `set_quiz_result` only on explicit teacher direction. Implemented in Dev with local tests only; no Canvas Live
   check of this behavior.
 - Parent updates use Engine-resolved Missing/0 classifications: a positive
   teacher-entered grade overrides stale missing/no-submission indicators;

@@ -43,6 +43,6 @@ students:
           has_custom_status: false
 ---
 
-This synthetic row shows the reviewed result shape after `cse prepare-late-timing` resolved the decision against the referenced packet. Canvas due is Wednesday at 6 p.m.; the documented accommodated deadline is Thursday at 6 p.m.; first genuine work arrives Friday at 9 a.m. The Engine counts Thursday 6 hours plus Friday 9 hours, or 54,000 seconds. The `attempt`, `school_time`, and `observed` values come from the packet and preparation; the agent reviews them before using the row.
+This synthetic row shows the reviewed result shape after the agent calculated school time using `school_calendar`. Canvas due is Wednesday at 6 p.m.; the documented accommodated deadline is Thursday at 6 p.m.; first genuine work arrives Friday at 9 a.m. The school calendar calculation counts Thursday 6 hours plus Friday 9 hours, or 54,000 seconds. The `attempt` and `observed` values come from the packet; `school_time` is legacy provenance and is not required.
 
 The example does not set a grade, comments or rubric. `late_policy_status` and `seconds_late_override` are the only Canvas fields this operation changes. Group-mode shape uses `late_only.late_timing`, complete `observed_members` and (when school-time provenance is present) `member_school_time` keyed by each member's stable ref.
