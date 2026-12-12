@@ -127,4 +127,3 @@ func (f *fudgeFixture) ref(t *testing.T, user int64) string {
 	}
 	return st.Ref
 }
-

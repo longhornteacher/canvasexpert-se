@@ -341,14 +341,14 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.command(ctx, "help", in.Topic)
 	})
-	addActionTool(server, "pull_work", "Pull current Canvas work using the CE-SE Engine. Set session for targeted scoring discovery (Canvas needs-grading counts) Student identity is pseudonymized by the Engine; never access .cse. Group assignments produce group-packet/group-work evidence while preserving each member's submission identity. A group_id requires an explicit assignment. With session and list, it only lists the assignments that have work to score (no assignment or group_id) and downloads nothing; then pull the chosen ones with session. A long pull returns state pending; call again with the same inputs to keep waiting on the same run.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullWorkInput) (TextOutput, error) {
+	addActionTool(server, "pull_work", "Pull current student work for scoring into workspace files. Use session for unfinished-work discovery; session with list reports assignments without pulling work. group_id requires an explicit assignment and creates group-packet/group-work evidence. Returns packet paths and per-assignment outcomes; repeat identical inputs to wait when pending.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullWorkInput) (TextOutput, error) {
 		args, err := pullWorkArgs(in)
 		if err != nil {
 			return TextOutput{}, err
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "clear_work", "Remove the entered grades and/or the teacher's own comments from one assignment's submissions, so the gradebook and comments are empty again. Students' own comments, submitted work and files are never touched. An excused student keeps the excuse (no grade write; their teacher comments are still deleted), a teacher-final scoring lock is flagged `locked` rather than held, and a shared group grade is cleared once per group with its members listed. Refused: anonymous, moderated and closed-grading-period assignments. Preview first to see each row's grade and number of comments to delete (statuses change/nothing/held); then write after the teacher's go-ahead (changed/nothing/held/uncertain). After writing it reads the submissions back and holds any row whose grade or comment is still present. A quiz's item points and fudge points are not changed, so check quizzes in SpeedGrader.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
+	addActionTool(server, "clear_work", "Preview or clear entered grades and/or teacher comments from an assignment. Set grades and/or comments, and preview first; group grades clear once per group. Rows report current, requested, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. Student work and student comments are retained. See engine_reference formats for limits.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
 		args := []string{"clear-work", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		if in.Grades {
 			args = append(args, "--grades")
@@ -361,21 +361,21 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "set_submission", "Write grade, lateness, excuse, Missing status and comments for named students or groups on an ordinary assignment or graded discussion, writing only the requested fields. The Engine checks all affected rows against their original values before changing excuses. A grade is points, a percent, complete/incomplete or a grading-scheme value, entered before Canvas applies its own late policy. A group row writes a shared group grade once and sends its comment to every member; an already-excused member keeps the excuse (flag kept_excused). A row combining an excuse change with a grade, lateness or comment runs the excuses first, then the grade or lateness, then the comment, and stops at the first step that fails or is uncertain. Preview shows current and new values, flags and holds; the apply never retries, and a timeout is reported uncertain. Held with the reason and nothing written: bad input, an unknown or duplicate student, no submission, a changed expected value, a typed grade on a New Quiz (use set_quiz_result), or a grade on a not-graded assignment. Refused: anonymous, moderated, closed-period, checkpointed-discussion and classic-quiz assignments.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetSubmissionInput) (TextOutput, error) {
+	addActionTool(server, "set_submission", "Preview or write specified grade, lateness, excuse, Missing status or comments for students or groups on an assignment. Identify each target by student_ref, alias, Canvas user ID or group; use expected fields to guard against changes. preview returns current, requested, flags and change/nothing/held rows; apply returns changed/nothing/held/uncertain. An identical completed request is nothing before freshness checks. See engine_reference formats for fields and group behavior.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetSubmissionInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err
 		}
 		return s.longCommand(ctx, append([]string{"set-submission"}, args...)...)
 	})
-	addActionTool(server, "set_dates", "Write exact personal due, unlock and lock dates for named students across any number of assignments, as each student's own ad hoc override: an existing own override is updated (omitted fields keep their values) and otherwise one is created carrying all three dates, the unrequested ones taken from the student's current effective dates. remove deletes the student's own override. preview shows current effective dates, requested and resulting dates (a section or group override can keep a later date; the row says so) and flags earlier_than_current, after_lock and changes_visibility. Pass a preview row's current as expected so a date changed in Canvas meanwhile holds the row. Held with the reason and nothing written: bad input, an unknown student, a shared override or an unassignment (change those in Canvas), a checkpointed discussion, or a Canvas refusal such as a closed grading period. A rerun writes nothing for rows already done; a timeout is reported uncertain, never retried.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
+	addActionTool(server, "set_dates", "Preview or write personal due, unlock and lock dates across assignments. Name each student by student_ref, alias or Canvas user ID; omitted dates stay unchanged and remove deletes that student own override. Copy preview current into expected to guard against changes. Rows report current, requested, resulting, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. See engine_reference formats for fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err
 		}
 		return s.longCommand(ctx, append([]string{"set-dates"}, args...)...)
 	})
-	addActionTool(server, "set_quiz_result", "Set New Quiz item points, item comments and fudge points on named students' results, as the teacher would in SpeedGrader. Each value is exact, not an amount to add. Items and fudge go in one save per student; unnamed items, comments and fudge points stay as Canvas has them. Preview shows each row's current values, quiz total and version; a row whose version changed since is held. Held with the reason and nothing written: an unknown or duplicate student, no attempt, attempt or version mismatch, an item not in the result (a blank answer has no row and already counts 0), negative points, or an unreadable result. Refused: not a New Quiz, anonymous, moderated and closed-period assignments. Locks and excuses are flagged, not held.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
+	addActionTool(server, "set_quiz_result", "Preview or write exact item points, comments and absolute fudge points for named New Quiz students. Student targets accept student_ref, alias or Canvas user ID. Supply attempt and expected_version when needed; an already matching result is nothing before the version check. Preview reports current values, flags and holds; apply reports changed/nothing/held/uncertain. Omitted fields remain unchanged. See engine_reference formats for input fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err
@@ -394,24 +394,24 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addReadTool(server, "school_calendar", "Read the school calendar and the student facts that go with it, from local files (no Canvas call): timezone, start and end dates, grading periods, the current period and closures. With students or roster, each student's absences in the date range and saved extra-time allowances (days or percent, null when none saved); quiz accommodations and real names are never returned. Math does exact school-day calculations by id: school_time (late time between two instants, skipping weekends, closures and exclude_dates), school_dates (school days in a range) and shift_days (move a time by school days, keeping its wall-clock time across daylight saving). Each math result is {id, ...result} or {id, error}.", func(ctx context.Context, _ *mcp.CallToolRequest, in SchoolCalendarInput) (TextOutput, error) {
+	addReadTool(server, "school_calendar", "Read the school calendar, closures, grading periods and optional students absences and saved extra time. Supply math operations school_time, school_dates or shift_days for school-day calculations; results are keyed by id with individual errors. See engine_reference formats for inputs.", func(ctx context.Context, _ *mcp.CallToolRequest, in SchoolCalendarInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err
 		}
 		return s.command(ctx, append([]string{"school-calendar"}, args...)...)
 	})
-	addActionTool(server, "gradebook_facts", "Read compact Canvas facts for a grading period, a date range or named assignments, without writing to Canvas. Views: scores (entered and posted scores, status flags), timing (effective due date, attempt, submitted_at, lateness; history adds every attempt), dates (effective unlock, due and lock dates per student, the override that supplied the due date, and canvas_due_at when Canvas's own cached due date disagrees) and turn_in (due, submitted, submission types, lateness, graded, and before_enrollment for work due before the student's enrollment began; submission_types plus submitted_at tell offline work from a missing submission). Output is columnar tables of students (student_ref and alias, never names), assignments and rows with coverage and gaps; a Canvas null is null and a field Canvas did not return is the string unknown. Filters only (OR) and graded_since (AND) narrow rows. A result over 48 KB is written as one file per assignment plus manifest.json under courses/<course>/gradebook-facts/<run>/ and the reply carries the tables and the manifest. No submission bodies, attachments, comments or override titles are read out.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in GradebookFactsInput) (TextOutput, error) {
+	addActionTool(server, "gradebook_facts", "Read Canvas score, timing, date or turn-in facts for a period, date range or named assignments. Choose view scores, timing, dates or turn_in; only and graded_since filter rows. Results use student refs and aliases, with coverage and gaps. Large results are saved under courses/ with a manifest. See engine_reference formats for columns and inputs.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in GradebookFactsInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err
 		}
 		return s.longCommand(ctx, append([]string{"gradebook-facts"}, args...)...)
 	})
-	addActionTool(server, "copy_module", "Copies one module, by exact title, into each listed course using the teacher's key. A confirmed repeat proceeds with a note; an uncertain prior copy is held for reconciliation. State the module and the course list to the teacher before calling.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyModuleInput) (TextOutput, error) {
+	addActionTool(server, "copy_module", "Copies one module, by exact title, into each listed course using the teacher's key. A confirmed repeat proceeds with a note; an uncertain prior copy is held for reconciliation. State the module and the course list to the teacher before calling.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyModuleInput) (TextOutput, error) {
 		return s.longCommand(ctx, append([]string{"copy-module", in.SourceCourse, in.Module}, in.Courses...)...)
 	})
-	addActionTool(server, "copy_assignment", "Copy a plain assignment between configured courses, copying embedded Canvas files and preserving directions, points, dates and any rubric. Defaults unpublished. Optional module and assignment group IDs belong to the destination. Reuse the saved receipt to resume without duplicate assignments; no submissions, grades or overrides are copied.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyAssignmentInput) (TextOutput, error) {
+	addActionTool(server, "copy_assignment", "Copy a plain assignment between configured courses, copying embedded Canvas files and preserving directions, points, dates and any rubric. Defaults unpublished. Optional module and assignment group IDs belong to the destination. Reuse the saved receipt to resume without duplicate assignments; no submissions, grades or overrides are copied.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in CopyAssignmentInput) (TextOutput, error) {
 		if in.ModuleID < 0 || in.AssignmentGroupID < 0 {
 			return TextOutput{}, fmt.Errorf("module_id and assignment_group_id must be positive when supplied")
 		}
@@ -538,7 +538,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_send", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "canvas_get":
 		return true
 	default:
 		return false

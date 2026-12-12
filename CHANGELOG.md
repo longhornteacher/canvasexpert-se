@@ -2,19 +2,40 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
-## Unreleased
+## 3.0.0
 
-- Retired `prepare_late_timing`, `late_sweep`, `personal_dates`, `carry_grades` and `retake`; the agent uses `gradebook_facts`, `school_calendar`, `set_dates`, `set_submission` and `set_quiz_result` for those jobs.
+### Breaking
 
-- Tool surface 3.0, slice 04: `school-calendar --input PATH|-` (MCP `school_calendar`) reads the school calendar, closures, periods, named students' absences and saved extra-time allowances and does exact school-day math (`school_time`, `school_dates`, `shift_days`) without calling Canvas; `gradebook-facts --input PATH|-` (MCP `gradebook_facts`) reads scores, timing, effective dates and turn-in facts as compact columnar tables and writes large results to files. `work-habits` (`work_habits`) was retired; `gradebook_facts` with `view: turn_in` replaces it. Local tests only.
-- Tool surface 3.0, slice 03: one `pull` (`cse pull KIND COURSE TARGET [--group ID]`, MCP `pull`) replaces the eight baseline pulls (`pull-item`, `pull-assignment-dates`, `pull-quiz`, `pull-page`, `pull-discussion`, `pull-rubric`, `pull-group-set`, `pull-group-memberships`); one `validate` recognises QuizForge by content and replaces `validate_document` and `validate_quiz`; `write_workspace_file` also writes `courses/` drafts and replaces `write_draft`, and now refuses a bare `score.md` that resolves to a git-owned playbook; `start_local_ui` with page `family_review` and `local_ui_status` replace `start_parent_review` and `review_status` (a `session_id` replaces `review_id`); `assign-modules` / `assign_modules_by_tag` is retired (build an `assign-to` draft from `list_modules` and `list_tags`). The Engine's behavior is unchanged; local tests only.
-- Team teaching was removed; courses use the teacher's key, legacy course and review data remain usable, and old teammate keys are deleted when the WebUI starts. ZIP installs may delete `playbooks/team.md` themselves; git installs remove it on update. Local tests only.
-- Classroom team points (STAD) and its tools were removed; existing teacher data is left untouched. ZIP installs may delete `playbooks/stad.md` themselves; git installs remove it on update. Local tests only.
-- Results accept explicit grade and fudge values. Course rules and reading-completion decisions move to the agent. Missing status and earlier minimum marks remain visible in family reports.
-- Assignment and New Quiz edits support final-grade omission, publication with accommodations, access codes and item points. Retake settings and closing dates are explicit.
-- `set_dates` previews and writes personal dates across assignments, preserving inherited dates and checking preview baselines. Local tests only.
-- `set-submission --input PATH|- [--preview]` (MCP `set_submission`) writes grade, lateness, excuse, Missing status and comments for named students or groups on an ordinary assignment or graded discussion in Canvas. It checks the original values before changing excuses, then saves any grade or status before sending the accompanying comment. Local tests only; not yet checked in Canvas Live.
-- `set-quiz-result --input PATH|- [--preview]` (MCP `set_quiz_result`) sets New Quiz item points, item comments and fudge points in one save per student; it replaces `fudge-points` (`set_fudge_points`) and `item-score` (`set_item_score`). Local tests only for the merged path; the fudge-points write was checked live on CS8 on 2026-12-06. `clear_work` now flags scoring locks instead of holding, keeps excused students excused, clears a shared group grade once, and reports `rows` with `change`/`changed` statuses.
+| Removed or renamed tools | Replacement |
+|---|---|
+| Eight individual pull tools | `pull` |
+| `validate_document`, `validate_quiz` | `validate` |
+| `write_draft` | `write_workspace_file` |
+| `start_parent_review`, `review_status` | `start_local_ui`, `local_ui_status` |
+| `list_quiz_points`, `set_quiz_points` | `pull` and `push_document` |
+| `assign_modules_by_tag` | `assign_to` |
+| `prepare_late_timing`, `late_sweep`, `personal_dates`, `carry_grades`, `retake` | `gradebook_facts`, `school_calendar`, `set_dates`, `set_submission`, `set_quiz_result` |
+| `set_fudge_points`, `set_grade`, `set_late`, `set_item_score` | `set_submission`, `set_quiz_result` |
+| `work_habits` | `gradebook_facts` with `view: turn_in` |
+
+### Removed
+
+Team teaching and STAD are removed. Courses use the teacher's key; existing teacher data and copy records remain usable.
+
+### Changed
+
+Scoring accepts explicit entered grades and absolute quiz fudge values. The agent applies the teacher's floor, minimum, lateness and retake rules. Rubrics and feedback retain the honest assessment. Scoring locks suppress automated discovery and batch posting; explicit grade writes flag locks. Reading checks return measurements for the agent to judge. Assignment and New Quiz edits support explicit settings and points.
+
+### Added
+
+`pull`, `validate`, `gradebook_facts`, `school_calendar`, `set_submission`, `set_quiz_result` and `set_dates` replace the narrower tools above. Changed workflows have local fake-Canvas tests; live verification remains pending except where existing capability entries identify exact earlier observed routes.
+
+### Upgrade notes
+
+- WebUI startup deletes old saved teammate keys.
+- Existing `courses.md` loads unchanged. Teacher data in `context/` and UserSync is untouched.
+- Replace incomplete legacy scoring marks and missing-work operations row by row; keep completed rows and outcomes.
+- ZIP installs can delete `playbooks/team.md` and `playbooks/stad.md`; git installs remove them on update.
 
 ## 2.10.0 (2026-12-10)
 

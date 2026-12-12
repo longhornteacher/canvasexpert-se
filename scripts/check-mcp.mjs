@@ -68,7 +68,18 @@ try {
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const discovered = await request('tools/list', {});
   const names = discovered.result.tools.map(t => t.name);
-  assert.equal(names.length, 52); // 3.0 slice 06 inventory
+  const expectedNames = [
+    'list_workspace_files', 'read_workspace_file', 'write_workspace_file', 'write_asset', 'read_workspace_asset', 'read_audio', 'engine_reference', 'engine_info', 'start_local_ui', 'local_ui_status',
+    'list_courses', 'list_modules', 'canvas_get', 'list_external_resources', 'copy_module',
+    'pull', 'validate', 'list_page_revisions', 'list_rubrics', 'copy_assignment', 'replace_text', 'push_document', 'push_quiz', 'upload_file', 'set_file_access', 'save_draft_pdf',
+    'list_group_sets', 'list_groups', 'list_tags', 'set_tags', 'assign_to', 'audience_report', 'prepare_audience', 'set_quiz_accommodations',
+    'pull_work', 'init_results', 'post_results', 'gradebook_facts', 'school_calendar', 'set_submission', 'set_quiz_result', 'set_dates', 'clear_work', 'check_reading',
+    'pull_parent_report', 'prepare_family_contact', 'print_student_reports', 'inbox_list', 'inbox_read', 'inbox_reply', 'inbox_send', 'inbox_set_state',
+  ].sort();
+  assert.equal(names.length, expectedNames.length, 'unexpected tool count');
+  assert.deepEqual([...names].sort(), expectedNames, 'tool inventory differs');
+  for (const name of ['copy_module', 'copy_assignment']) assert.equal(discovered.result.tools.find(t => t.name === name).annotations.destructiveHint, true, `${name} writes to Canvas`);
+  assert.equal(discovered.result.tools.find(t => t.name === 'inbox_send').annotations.openWorldHint, true, 'inbox_send accesses Canvas');
   const dates = discovered.result.tools.find(t => t.name === 'set_dates');
   for (const key of ['course', 'rows', 'preview']) assert.ok(dates?.inputSchema.properties[key]);
   assert.equal(dates.annotations.destructiveHint, true);
