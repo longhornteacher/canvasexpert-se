@@ -2,6 +2,8 @@
 
 ## Status update — 2026-12-12
 
+**Next up is [slice 11](11-QUIZ-RESUME.md).** The [internal cleanup](#internal-cleanup) handoffs are written and awaiting implementation. Continue directly from the current branch. No remaining live observation or cold read blocks this work.
+
 Slices 01–09 are committed locally through `0a4d176`; the live date-report correction is `0fe5fa2` and initial live evidence is `6ca8944`. Slice 10's scoped results and remaining observations are recorded in `10-LIVE-CHECKS.md`. The developer approved deferring the student-submission-dependent checks; they do not block finishing the slices or the larger process. Do not describe deferred checks as passed. The disposable assignment was deleted after confirming no student submission. Cold read remains pending; release and merge remain the developer's responsibility.
 
 ## Resume in Dev
@@ -47,7 +49,7 @@ What the Engine does with an explicit teacher-directed write:
 
 - **One breaking release, `3.0.0`, built on the branch `tool-surface-3.0`.** `dev` stays shippable for fixes while the branch is open. No deprecated alias tools or CLI commands. Old names simply disappear in the release that replaces them.
 - Commit locally by slice with the session attribution. No push or delegation unless the developer explicitly requests it.
-- **Never** merge into `dev` and never release: the developer does both after slice 10.
+- **Never** merge into `dev` or release. The developer handles both.
 
 ## Slices
 
@@ -65,6 +67,21 @@ Run them in order, one at a time. Each slice's tool count assumes every earlier 
 | 08 | [Retire the policy workflows](08-RETIRE-POLICY-WORKFLOWS.md) | Mostly deletion plus playbook rewrites |
 | 09 | [Descriptions, docs and release check](09-DESCRIPTIONS-DOCS-RELEASE.md) | Mechanical sweep |
 | 10 | [Live checks](10-LIVE-CHECKS.md) | Developer-run, after 09 |
+
+## Internal cleanup
+
+Run 11–15 in order. Take 16 only where it reduces repetition without obscuring the operations. These slices finish the existing branch with no new teacher-facing features, tool changes or separate release. Slice 10 tracks evidence independently. Leave pending checks open and proceed with local fixtures.
+
+| # | Slice | Focus |
+|---|---|---|
+| 11 | [Keep one quiz resume record](11-QUIZ-RESUME.md) | Publication and resume safety |
+| 12 | [Consolidate quiz result interpretation](12-QUIZ-RESULTS.md) | Attempt identity and ungraded scores |
+| 13 | [Unify timing and custom status checks](13-TIMING.md) | Pull and post consistency |
+| 14 | [Use typed personal date overrides](14-DATE-OVERRIDES.md) | Preview and readback consistency |
+| 15 | [Remove retired workflow remnants](15-RETIRED-WORKFLOWS.md) | Deletion and smaller Canvas reads |
+| 16 | [Trim repeated direct-write plumbing](16-DIRECT-WRITES.md) | Optional adapter cleanup |
+
+Follow [local validation](#validation-every-slice) and record the actual result with each slice. Preserve the 52 tools, CLI spellings, existing drafts, saved outcomes and teacher policy. Update both capability records only when a capability, limitation or evidence changes. Leave versioning, packaging, merge and release to the developer.
 
 ## Final MCP inventory (52)
 

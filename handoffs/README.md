@@ -4,7 +4,7 @@ Open implementation lives in `active/`; completed or superseded instructions liv
 
 ## Active
 
-- [Engine tool surface 3.0](active/tool-surface-3.0/00-BRIEF.md): slices 01–09 are complete on `tool-surface-3.0`; [10](active/tool-surface-3.0/10-LIVE-CHECKS.md) records the live checks and the developer-approved deferral of student-dependent checks. The developer handles merge and release. Its planning history (Passes 1-6) is retired in [tool-surface-3.0-planning](retired/tool-surface-3.0-planning/SPEC_Engine_Tool_Surface_Minimalism_2026-12-11.md).
+- [Engine tool surface 3.0](active/tool-surface-3.0/00-BRIEF.md) on `tool-surface-3.0`. Slices 01–09 are complete. Continue with [internal cleanup 11–16](active/tool-surface-3.0/00-BRIEF.md#internal-cleanup), starting at 11. [Live observations](active/tool-surface-3.0/10-LIVE-CHECKS.md) remain open independently. The developer handles merge and release. [Planning history](retired/tool-surface-3.0-planning/SPEC_Engine_Tool_Surface_Minimalism_2026-12-11.md) is retired.
 
 ## Execution
 
