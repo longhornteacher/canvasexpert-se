@@ -2,7 +2,7 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
-## 2.20.0
+## 2.20.0 (2026-12-12)
 
 - Canvas Live, CS8, 2026-12-12: created an unpublished disposable assignment, restricted it to one developer-chosen student, read back its settings and audience, updated a personal due date and published it after audience verification. A fresh read confirmed the date, while the write report incorrectly showed an unset override date and attributed the mismatch to another override. A local fix handles direct Canvas responses and no longer guesses the cause; on live retest it reported the saved override correctly and accurately warned that the cached date differed. A points-plus-Missing write, percent grade, excuse and excuse removal succeeded on the unsubmitted disposable assignment; grade reruns wrote nothing.
 
