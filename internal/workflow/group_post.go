@@ -487,7 +487,7 @@ func groupLateStaticHold(row domain.GroupResult, work domain.GroupWorkDocument, 
 		}
 		attempt = m.Attempt
 		baseline, ok := row.LateOnly.ObservedMembers[ref]
-		if !ok || !sameObservedTiming(m.ObservedTiming, &baseline) {
+		if !ok || !baseline.MatchedBy(m.ObservedTiming) {
 			return "member " + ref + " timing baseline differs from the pulled group work"
 		}
 	}
@@ -519,20 +519,6 @@ func SameGroupIndividualTimingMode(want, live domain.AssignmentSnapshot) bool {
 		isNumericGradingType(want.GradingType) && isNumericGradingType(live.GradingType) &&
 		want.GradeGroupStudentsIndividually != nil && *want.GradeGroupStudentsIndividually &&
 		live.GradeGroupStudentsIndividually != nil && *live.GradeGroupStudentsIndividually
-}
-
-func sameObservedTiming(a, b *domain.ObservedTiming) bool {
-	if !knownObservedTiming(a) || !knownObservedTiming(b) || a.Late != b.Late || a.SecondsLate != b.SecondsLate {
-		return false
-	}
-	if a.LatePolicyStatus == nil {
-		if b.LatePolicyStatus != nil {
-			return false
-		}
-	} else if b.LatePolicyStatus == nil || *a.LatePolicyStatus != *b.LatePolicyStatus {
-		return false
-	}
-	return !a.CustomStatusKnown || (b.CustomStatusKnown && a.HasCustomStatus == b.HasCustomStatus)
 }
 
 // groupPreflight renews every live precondition immediately before one
@@ -989,7 +975,7 @@ func (s *Service) checkGroupGradeLateTiming(row domain.GroupResult, src groupSou
 		if !ok {
 			return "live timing for member " + ref + " could not be verified; grade and feedback may continue"
 		}
-		if member.ObservedTiming == nil || !knownObservedTiming(member.ObservedTiming) || !timingMatchesBaseline(sub, member.ObservedTiming) {
+		if member.ObservedTiming == nil || !member.ObservedTiming.Known() || !timingMatchesBaseline(sub, member.ObservedTiming) {
 			return "Canvas timing changed or was not observed for member " + ref + "; the timing action was held while grade and feedback continued"
 		}
 		if hasCustomStatus(sub) {
@@ -1362,7 +1348,7 @@ func (s *Service) postGroupIndividual(ctx context.Context, doc *domain.GroupResu
 			probe = groupLive{subs: map[string]Submission{}}
 			if r.LateOnly != nil {
 				m := src.members[r.StudentRef]
-				if m.EffectiveDueAt == "" || !sameDate(&m.EffectiveDueAt, &r.LateOnly.LateTiming.DueAt) || !sameObservedTiming(m.ObservedTiming, r.LateOnly.LateTiming.Observed) {
+				if m.EffectiveDueAt == "" || !sameDate(&m.EffectiveDueAt, &r.LateOnly.LateTiming.DueAt) || !r.LateOnly.LateTiming.Observed.MatchedBy(m.ObservedTiming) {
 					hold = "timing deadline or observed baseline differs from the pulled work"
 				} else {
 					hold = s.checkGroupIndividualTimingMember(ctx, a, *row, src, r.StudentRef, *r.LateOnly.LateTiming.Observed, r.LateOnly.LateTiming, &probe)
@@ -1532,7 +1518,7 @@ func individualReviewCards(root string, doc domain.GroupResultsDocument, row dom
 				c.Hold = "member is not a current, non-excused submitter in this group"
 			case mem.Attempt != attempt:
 				c.Hold = "target attempt differs from the pulled work"
-			case r.LateOnly != nil && (mem.EffectiveDueAt == "" || !sameDate(&mem.EffectiveDueAt, &r.LateOnly.LateTiming.DueAt) || !sameObservedTiming(mem.ObservedTiming, r.LateOnly.LateTiming.Observed)):
+			case r.LateOnly != nil && (mem.EffectiveDueAt == "" || !sameDate(&mem.EffectiveDueAt, &r.LateOnly.LateTiming.DueAt) || !r.LateOnly.LateTiming.Observed.MatchedBy(mem.ObservedTiming)):
 				c.Hold = "timing deadline or observed baseline differs from the pulled work"
 			}
 		}

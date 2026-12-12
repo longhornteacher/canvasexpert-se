@@ -554,7 +554,7 @@ func ValidateResults(doc *ResultsDocument) ([]ValidatedStudent, error) {
 			if e := validateLateTiming(&s.LateOnly.LateTiming); e != nil {
 				return fail(e)
 			}
-			if !observedTimingKnown(s.LateOnly.LateTiming.Observed) {
+			if !s.LateOnly.LateTiming.Observed.Known() {
 				return fail(fmt.Errorf("late-only requires the observed Canvas timing baseline from the pulled attempt"))
 			}
 			if e := validateOutcome(s.LateOnly.Outcome); e != nil {
@@ -602,14 +602,33 @@ func validateLateTiming(t *LateTiming) error {
 	if strings.TrimSpace(t.Basis) == "" {
 		return fmt.Errorf("late_timing: basis is required")
 	}
-	if t.Observed != nil && !observedTimingKnown(t.Observed) {
+	if t.Observed != nil && !t.Observed.Known() {
 		return fmt.Errorf("late_timing.observed: status and seconds_late must both be known")
 	}
 	return nil
 }
 
-func observedTimingKnown(t *ObservedTiming) bool {
+// Known reports whether the late policy status, late flag and seconds late
+// were all observed.
+func (t *ObservedTiming) Known() bool {
 	return t != nil && t.StatusKnown && t.LateKnown && t.SecondsLateKnown
+}
+
+// MatchedBy reports whether an observation still agrees with this saved
+// baseline. Custom status is compared only when the baseline recorded it; the
+// observation must then know it too. Older baselines without it stay usable.
+func (baseline *ObservedTiming) MatchedBy(observed *ObservedTiming) bool {
+	if !baseline.Known() || !observed.Known() || baseline.Late != observed.Late || baseline.SecondsLate != observed.SecondsLate {
+		return false
+	}
+	if baseline.LatePolicyStatus == nil {
+		if observed.LatePolicyStatus != nil {
+			return false
+		}
+	} else if observed.LatePolicyStatus == nil || *baseline.LatePolicyStatus != *observed.LatePolicyStatus {
+		return false
+	}
+	return !baseline.CustomStatusKnown || observed.CustomStatusKnown && baseline.HasCustomStatus == observed.HasCustomStatus
 }
 func (d *ResultsDocument) Validate() error { _, e := ValidateResults(d); return e }
 

@@ -24,7 +24,7 @@ func TestSubmissionNullableTimingAndDueFieldsPreservePresence(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"cached_due_date":null,"late_policy_status":null,"custom_grade_status_id":null}`), &explicitNull); err != nil {
 		t.Fatal(err)
 	}
-	if !explicitNull.CachedDueDatePresent || explicitNull.CachedDueDate != nil || !explicitNull.LatePolicyStatusKnown || explicitNull.LatePolicyStatus != nil || hasCustomGradeStatus(explicitNull) {
+	if !explicitNull.CachedDueDatePresent || explicitNull.CachedDueDate != nil || !explicitNull.LatePolicyStatusKnown || explicitNull.LatePolicyStatus != nil || hasCustomStatus(explicitNull) {
 		t.Fatalf("explicit nulls were not preserved: %+v", explicitNull)
 	}
 	var explicitTiming Submission
@@ -32,7 +32,7 @@ func TestSubmissionNullableTimingAndDueFieldsPreservePresence(t *testing.T) {
 		t.Fatal(err)
 	}
 	observed := observedTiming(explicitTiming)
-	if !explicitTiming.LatePolicyStatusKnown || !explicitTiming.SecondsLateKnown || !explicitTiming.LateKnown || !hasCustomGradeStatus(explicitTiming) || observed == nil || !observed.CustomStatusKnown || !observed.HasCustomStatus {
+	if !explicitTiming.LatePolicyStatusKnown || !explicitTiming.SecondsLateKnown || !explicitTiming.LateKnown || !hasCustomStatus(explicitTiming) || observed == nil || !observed.CustomStatusKnown || !observed.HasCustomStatus {
 		t.Fatalf("returned current timing not represented: %+v / %+v", explicitTiming, observed)
 	}
 }

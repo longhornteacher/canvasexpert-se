@@ -851,7 +851,7 @@ func hasLiveGrade(s Submission) bool {
 func timingCandidate(s Submission) bool {
 	// Explicit Canvas policy statuses and custom statuses already establish a
 	// teacher-owned outcome; elapsed seconds may still be present on `none`.
-	if hasCustomGradeStatus(s) || s.LatePolicyStatusKnown && s.LatePolicyStatus != nil && *s.LatePolicyStatus != "" && *s.LatePolicyStatus != "late" {
+	if hasCustomStatus(s) || s.LatePolicyStatusKnown && s.LatePolicyStatus != nil && *s.LatePolicyStatus != "" && *s.LatePolicyStatus != "late" {
 		return false
 	}
 	if s.Late || s.SecondsLate > 0 {
@@ -861,11 +861,6 @@ func timingCandidate(s Submission) bool {
 		return true
 	}
 	return false
-}
-
-func hasCustomGradeStatus(s Submission) bool {
-	raw := strings.TrimSpace(string(s.CustomGradeStatusID))
-	return raw != "" && raw != "null" && raw != `""` && raw != "0"
 }
 
 func observedTiming(s Submission) *domain.ObservedTiming {
@@ -885,7 +880,7 @@ func observedTiming(s Submission) *domain.ObservedTiming {
 		SecondsLateKnown:  s.SecondsLateKnown,
 		SecondsLate:       s.SecondsLate,
 		CustomStatusKnown: len(s.CustomGradeStatusID) > 0,
-		HasCustomStatus:   hasCustomGradeStatus(s),
+		HasCustomStatus:   hasCustomStatus(s),
 	}
 }
 

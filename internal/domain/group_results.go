@@ -371,7 +371,7 @@ func ValidateGroupResults(doc *GroupResultsDocument) ([]ValidatedGroup, error) {
 			}
 			for _, ref := range g.MemberRefs {
 				baseline, ok := g.LateOnly.ObservedMembers[ref]
-				if !ok || !observedTimingKnown(&baseline) {
+				if !ok || !baseline.Known() {
 					return fail(fmt.Errorf("late-only is missing a known timing baseline for member %s", ref))
 				}
 			}

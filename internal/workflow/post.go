@@ -620,7 +620,7 @@ func (s *Service) postSources(doc domain.ResultsDocument) (map[string]postSource
 			if !sameAttempt(r.LateOnly.Attempt, work.Current.Ref) {
 				return nil, fmt.Errorf("%s target attempt differs from pulled work", r.StudentRef)
 			}
-			if !timingMatchesBaselineFromWork(r.LateOnly.LateTiming.Observed, work.Current.ObservedTiming) {
+			if !r.LateOnly.LateTiming.Observed.MatchedBy(work.Current.ObservedTiming) {
 				return nil, fmt.Errorf("%s timing baseline differs from source packet", r.StudentRef)
 			}
 		} else {

@@ -23,49 +23,14 @@ func timingMatches(sub Submission, t domain.LateTiming) bool {
 }
 
 func timingMatchesBaseline(sub Submission, t *domain.ObservedTiming) bool {
-	if t == nil || !t.StatusKnown || !t.LateKnown || !t.SecondsLateKnown || !sub.LateKnown || !sub.SecondsLateKnown || !sub.LatePolicyStatusKnown {
-		return false
-	}
-	if sub.Late != t.Late || sub.SecondsLate != t.SecondsLate {
-		return false
-	}
-	if t.LatePolicyStatus == nil {
-		if sub.LatePolicyStatus != nil {
-			return false
-		}
-	} else if sub.LatePolicyStatus == nil || *sub.LatePolicyStatus != *t.LatePolicyStatus {
-		return false
-	}
-	if t.CustomStatusKnown {
-		return hasCustomStatus(sub) == t.HasCustomStatus
-	}
-	return true
+	return t.MatchedBy(observedTiming(sub))
 }
 
-func timingMatchesBaselineFromWork(target, observed *domain.ObservedTiming) bool {
-	if target == nil || observed == nil || !knownObservedTiming(target) || !knownObservedTiming(observed) {
-		return false
-	}
-	if target.Late != observed.Late || target.SecondsLate != observed.SecondsLate {
-		return false
-	}
-	if target.LatePolicyStatus == nil {
-		if observed.LatePolicyStatus != nil {
-			return false
-		}
-	} else if observed.LatePolicyStatus == nil || *target.LatePolicyStatus != *observed.LatePolicyStatus {
-		return false
-	}
-	return !target.CustomStatusKnown || (observed.CustomStatusKnown && target.HasCustomStatus == observed.HasCustomStatus)
-}
-
-func knownObservedTiming(t *domain.ObservedTiming) bool {
-	return t != nil && t.StatusKnown && t.LateKnown && t.SecondsLateKnown
-}
-
+// hasCustomStatus treats null, an empty string and numeric zero as no custom
+// status, the same way for pull, gradebook facts and posting.
 func hasCustomStatus(sub Submission) bool {
-	value := strings.TrimSpace(string(sub.CustomGradeStatusID))
-	return value != "" && value != "null"
+	raw := strings.TrimSpace(string(sub.CustomGradeStatusID))
+	return raw != "" && raw != "null" && raw != `""` && raw != "0"
 }
 
 // postLate writes the lateness the agent worked out. The Engine only checks that

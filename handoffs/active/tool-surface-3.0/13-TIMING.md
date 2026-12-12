@@ -18,3 +18,9 @@ In `internal/workflow`, `pull_work.go:hasCustomGradeStatus` treats JSON zero and
 ## Local proof
 
 Use a small pull-to-post fixture for the two disputed representations. Check that an unchanged observation matches and a real custom-status change is detected. Reuse individual and group tests for unknown fields, older baselines and changed attempts. No saved work rewrite.
+
+## Result — 2026-12-12
+
+Pull, gradebook facts and posting share the custom-status interpretation; individual and group posting share the directional saved-baseline comparison. A fake-Canvas pull-to-post fixture covers empty string and zero, unchanged and changed to a real status.
+
+`go test -count=1 ./...` passed on rerun; the first run failed `TestPullSummaryCountsObservedStatesAndSeparatesFetch`, which passed when rerun alone. The first run's failure detail was not retained. `go vet ./...` and `git diff --check` passed. No Canvas Live check was made.

@@ -158,6 +158,67 @@ func TestLateOnlyHoldsInterveningTimingEdit(t *testing.T) {
 	}
 }
 
+func TestPulledCustomStatusBaselineUsedForPosting(t *testing.T) {
+	for _, raw := range []string{`""`, `0`} {
+		for _, changed := range []bool{false, true} {
+			name := raw + "/unchanged"
+			if changed {
+				name = raw + "/changed"
+			}
+			t.Run(name, func(t *testing.T) {
+				due := "2026-10-08T18:00:00Z"
+				live := fixtureSubmission(5)
+				live.CachedDueDate = &due
+				live.LateKnown, live.SecondsLateKnown, live.LatePolicyStatusKnown = true, true, true
+				live.CustomGradeStatusID = json.RawMessage(raw)
+				writes := 0
+				s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+					switch {
+					case strings.HasSuffix(r.URL.Path, "/enrollments"):
+						_ = json.NewEncoder(w).Encode([]Enrollment{{UserID: 5, Type: "StudentEnrollment", State: "active", User: live.User}})
+					case strings.HasSuffix(r.URL.Path, "/submissions"):
+						_ = json.NewEncoder(w).Encode([]Submission{live})
+					case strings.HasSuffix(r.URL.Path, "/submissions/5"):
+						if r.Method == http.MethodPut {
+							writes++
+						}
+						_ = json.NewEncoder(w).Encode(live)
+					default:
+						_ = json.NewEncoder(w).Encode(fixtureAssignment())
+					}
+				})
+				pulled, err := s.PullWork(context.Background(), "TEST", "10")
+				if err != nil || len(pulled.Packets) != 1 {
+					t.Fatalf("pull: %+v, %v", pulled, err)
+				}
+				var packet domain.PacketDocument
+				if _, err := workspace.ReadDocument(pulled.Packets[0], &packet); err != nil {
+					t.Fatal(err)
+				}
+				var work domain.StudentWorkDocument
+				if _, err := workspace.ReadDocument(filepath.Join(s.Root, filepath.FromSlash(packet.Students[0])), &work); err != nil {
+					t.Fatal(err)
+				}
+				baseline := work.Current.ObservedTiming
+				if baseline == nil || !baseline.CustomStatusKnown || baseline.HasCustomStatus {
+					t.Fatalf("pull recorded wrong custom status: %+v", baseline)
+				}
+				if changed {
+					live.CustomGradeStatusID = json.RawMessage(`12`)
+				}
+				target := &domain.LateTiming{Status: "late", SecondsLate: 3600, DueAt: due, Basis: "school time", Observed: baseline}
+				var outcome domain.ActionOutcome
+				if err := s.postLateTiming(context.Background(), packet.Assignment, 5, work.Current.Ref, target, &outcome, func() error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+				if changed && (writes != 0 || outcome.Status != "held") || !changed && (writes != 1 || outcome.Status != "succeeded") {
+					t.Fatalf("changed=%v: outcome=%+v writes=%d", changed, outcome, writes)
+				}
+			})
+		}
+	}
+}
+
 func TestLateOnlyPostsNarrowTimingPatchAndAcceptsSparseSuccess(t *testing.T) {
 	due := "2026-10-08T18:00:00Z"
 	puts, gets := 0, 0
