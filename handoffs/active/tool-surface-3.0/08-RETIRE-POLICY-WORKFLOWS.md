@@ -1,6 +1,6 @@
 # 08: Retire the policy workflows and rewrite their playbooks
 
-**Depends on** 02, 04, 05, 06 and 07: every replacement must exist first. **Kind of work:** deletion, then careful playbook writing. Read [00-BRIEF](00-BRIEF.md) first. Make two commits: code, then playbooks.
+**Depends on** 02, 04, 05, 06 and 07: every replacement must exist first. **Kind of work:** deletion, then careful playbook writing. Read [00-BRIEF](00-BRIEF.md) first. Commit code and inventory checks together, then playbooks and documentation.
 
 **Outcome.** Five tools that encoded grading policy are gone:
 - `prepare_late_timing`
@@ -14,19 +14,19 @@ The playbooks now carry out those classroom jobs with general reads and writes. 
 ## A. Code
 
 **First, move the helpers that surviving code still calls** out of the files below:
-- `sweepAssignments` (`late_sweep.go:61`) goes into `retake.go`. `push_quiz`'s retake identity check calls it (`quiz_author.go:410`).
-- `workspacePathUnderCourses` (`late_prepare.go:142`) goes into `results_index.go`, its other caller.
+- `sweepAssignments` (`late_sweep.go`) goes into `retake.go`. `push_quiz`'s retake identity check calls it (`quiz_author.go`).
+- `workspacePathUnderCourses` (`late_prepare.go`) goes into `results_index.go`, its other caller.
 
-**Decision: scoring sessions stop re-surfacing accepted on-time decisions.** `sessionTimingCandidate` (`session_discovery.go:30-39`) currently also re-offers work whose earlier CE lateness decision was `none`, in case calendar or due inputs changed. That re-check belonged to the retired timing workflow.
+**Decision: scoring sessions stop re-surfacing accepted on-time decisions.** `sessionTimingCandidate` (`session_discovery.go`) currently also re-offers work whose earlier CE lateness decision was `none`, in case calendar or due inputs changed. That re-check belonged to the retired timing workflow.
 - From 3.0 it returns `timingCandidate(sub)` only.
 - The agent re-checks lateness course-wide with `gradebook_facts` when the teacher asks.
 - Delete `acceptedTimingOrigin`, `acceptedTimingRecordExists` and `acceptedTimingMatches`, plus the index's `timingOrigin` tracking if nothing else reads it. Update `session_discovery`'s tests.
 
 **Delete:**
 - MCP registrations and input types for the five tools. None of them has an `exit3Outcome` entry.
-- The `scripts/check-mcp.mjs` assertions on the `personal_dates`, `retake` and `late_sweep` schemas (`:72-77`).
+- Remove the schema assertions for `personal_dates`, `retake` and `late_sweep` in `scripts/check-mcp.mjs`. Change 57 to 52. Check the tool-name lists in `internal/mcpserver/server.go` too.
 - CLI `prepare-late-timing`, `late-sweep`, `personal-dates`, `carry-grades`, `retake assign|apply`: cases, arity, help and `known`.
-- `internal/workflow/` files: `late_prepare.go`, `late_sweep.go`, `personal_dates.go`, `carry_grades.go`, `retake_assign.go`, `retake_apply.go`, and their tests (`late_sweep_test.go`, `personal_dates_test.go`, `carry_grades_test.go`, `retake_assign_test.go`, `retake_apply_test.go`, `retake_hold_test.go`).
+- `internal/workflow/` files: `late_prepare.go`, `late_sweep.go`, `personal_dates.go`, `carry_grades.go`, `retake_assign.go`, `retake_apply.go`, and their tests (`late_sweep_test.go`, `personal_dates_test.go`, `carry_grades_test.go`, `retake_assign_test.go`, `retake_apply_test.go`).
 - For `late_allowance_test.go` and `late_newquiz_hold_test.go`: delete the cases whose subject was deleted; move any case that tests surviving code (`late_timing.go`, posting) to that code's test file.
 - Then delete what has no caller left. Expect at least:
   - `LoadLateWorkPolicy`, `CourseLateWorkPolicy`, `lateWorkFor`
@@ -34,7 +34,6 @@ The playbooks now carry out those classroom jobs with general reads and writes. 
   - `effortFloor`
   - `ensureRetakeProtected`
   - the retake-credit helpers
-  - `domain/effort_floor.go` except what the parent report keeps (slice 07)
 - Run `go vet` and a dead-code check (`staticcheck -checks U1000 ./...` if available, else grep each removed name).
 
 **Keep:**
@@ -48,53 +47,19 @@ The playbooks now carry out those classroom jobs with general reads and writes. 
 - Leave them on disk; nothing reads them now.
 - An interrupted old run is finished with the new tools. Their previews compare against live Canvas, so a write that already landed shows as `nothing` (B5).
 
-## B. Playbooks
+## B. Review the existing playbook edits
 
-Rewrite each procedure as the steps below. Keep each to what the agent decides and which tool does it. Name the teacher's rule files rather than restating rules.
+The 07 working tree already covers much of this in `gradebook.md` and `quizzes.md`. Slice 06 updated `authoring.md`. Compare those procedures with the following four jobs and fill gaps. Use the teacher's rules in UserInstall. Keep a single procedure for each job and link to it from other playbooks.
 
-**1. Course-wide lateness in school time** (seed `gradebook.md`; `score.md` points to it):
-1. `gradebook_facts` with `view: timing`, `only: [late]` (add `missing` or `resubmitted` as the teacher asks), and `history: true` when attempts matter.
-2. `school_calendar` with the affected `students` and the period: absences, closures, saved extra time.
-3. The agent chooses the counted attempt. A timestamp alone doesn't prove an upload was genuine; pull the work only for disputed attempts.
-4. Batch `school_calendar` `math`:
-   - `shift_days` first when an extension or absence moves the deadline;
-   - then `school_time` from the student's deadline to the counted submission, with that student's absences in `exclude_dates`.
-   - Never add extra time to a deadline that already includes it. A personal override in the `dates` view usually means it does.
-5. `set_submission` `preview: true`, one call per assignment, every row with `expected: {attempt, seconds_late}` from step 1. Then apply.
-6. Report the flags (`automatic_late`, `replaces_custom_status`, `locked`) in the check-in.
+**For every write**, preview, show the teacher the targets, changes, flags and exact comments, then apply agreed rows with the same guards. For `set_dates`, copy the entire preview `current` into each row's `expected`. Inspect held and uncertain outcomes before continuing dependent steps.
 
-**2. Personal due and lock dates** (seed `gradebook.md`). Five calls for day-based extensions:
-1. `gradebook_facts` with `view: dates`, `assignment_ids`.
-2. `school_calendar` with `students`.
-3. `school_calendar` `math` `shift_days`, batched.
-4. `set_dates` `preview: true`.
-5. Apply, with each row's `expected` copied from its preview `current`.
-
-Rules:
-- Percentage extensions add one `school_dates` count of the interval from unlock (or the assignment's `created_at`) to due.
-- Keep a more generous date already set by hand unless the teacher says otherwise; `earlier_than_current` shows it.
-- Shared overrides come back held. Tell the teacher to split them in Canvas.
-- Base dates for everyone still go through `pull(kind=assignment_dates)` + `push_document`.
-
-**3. Carrying grades into another column** (seed `gradebook.md`):
-1. `gradebook_facts` with `view: scores` on the sources and the target.
-2. The agent applies the teacher's conversion. Sources that conflict, or aren't fully graded, go to the teacher per student.
-3. `set_submission` preview on the target, every row with `expected: {entered_score}` of the target's current value, then apply. The comment is the agent's, and reviewed only in the preview (spec 6.2.7).
-
-**4. Tutorial retakes** (seed `quizzes.md`, with the creation part in `authoring.md`). About twelve calls:
-1. **Create** with `push_quiz` and `retake_for`. Set `published: false`, `only_visible_to_overrides: true`, `omit_from_final_grade: true` and `post_to_sis: false`, and the QuizForge `access_code` when the teacher's retakes use a code. Title it "Retake: <original title>".
-2. **Assign:**
-   1. `gradebook_facts` with `assignment_ids: [original, retake]`, `view: scores`, `overrides: true`: the pairing, settings, grades and current audience.
-   2. `school_calendar` for the chosen students, then `shift_days` for their windows.
-   3. `set_dates` preview, then apply with `expected` from the preview. Creating each student's override is what makes the retake visible to them (`changes_visibility`).
-   4. If the code wasn't set at creation and the teacher uses one, set it now through `pull(kind=quiz)` + `push_document`, **before** publishing.
-   5. Publish last, with `pull(kind=assignment)` + `push_document` `published: true`. That applies saved quiz accommodations first.
-3. **Apply the result:**
-   1. `gradebook_facts` `view: scores` on both.
-   2. The agent applies the teacher's retake rule from `docs/SCORING-RULES.md` and the teacher's context, for example capped credit.
-   3. `set_submission` on the original with `expected: {entered_score, attempt}` and a comment that states the credit.
-   4. If the original is a New Quiz: `pull_work` for its result facts, then `set_quiz_result` (fudge in quiz points), with any assignment comment sent separately.
-   5. If the point scales differ (`scales_differ`) and the conversion isn't certain, tell the teacher what to change in SpeedGrader.
+1. **School-time lateness** (`gradebook.md`, linked from `score.md`). Scope `gradebook_facts` to the period with `view: timing`, `only: [late]`, adding missing or resubmitted work as requested. Use history when attempts matter and inspect disputed work. Choose the genuine attempt. Read `school_calendar` for affected students and dates. Check existing allowances in the dates view, shift deadlines once with `shift_days` and batch `school_time` with absences in `exclude_dates`. Use `set_submission` per assignment with `seconds_late` and `expected: {attempt, seconds_late}` from live timing. Explain automatic lateness, custom statuses and locks before apply.
+2. **Personal dates** (`gradebook.md`). Read `gradebook_facts` with `view: dates` and `assignment_ids`, then `school_calendar` for the students. Percentage extensions use `school_dates` from unlock (or creation) to due. Batch `shift_days`, then `set_dates`. Preserve more generous dates unless directed. Explain shared overrides that need splitting in Canvas. Base dates use `pull(kind=assignment_dates)` and `push_document`.
+3. **Carry grades** (`gradebook.md`). Read source and target together in `view: scores`. Resolve conflicting or unfinished grades with the teacher. Apply the teacher's conversion. For a standard target use `set_submission` with the target's `expected.entered_score` (`"none"` when blank). Short direct comments get preview review only.
+4. **Tutorial retakes** (`authoring.md` for creation, `quizzes.md` for assignment and credit).
+   - Check for an existing pair. Create “Retake: <original title>” with `push_quiz` and `metadata.canvas` containing `retake_for`, `published: false`, `only_visible_to_overrides: true`, `omit_from_final_grade: true`, `post_to_sis: false` and any required `access_code`.
+   - Check pairing, settings and audience using both IDs in `gradebook_facts`, `view: scores`, `overrides: true`. Calculate windows using `school_calendar` and `shift_days`. Grant access with `set_dates` (`changes_visibility`). Set any outstanding code via a quiz draft. Publish last via the assignment draft so saved accommodations apply first.
+   - Refresh scores on both assignments and calculate credit from the teacher's rules. Choose **one** grade path on the original. Ordinary assignments use `set_submission` with `expected: {entered_score, attempt}` and a comment explaining credit. New Quizzes use `pull_work` then `set_quiz_result` with attempt, `expected_version` and absolute fudge in quiz points. Preserve unrelated adjustments. If scales differ and conversion is uncertain, identify the SpeedGrader check for the teacher. Send any separate assignment comment only after confirming the quiz result.
 
 **Also update:**
 - `workspace-template/AGENTS.md` and `TEACHER.md` lines that name the retired tools.
@@ -113,5 +78,5 @@ Rules:
 ## Done when
 
 - Tests, vet, diff check and the MCP check pass at **52** tools.
-- `grep` finds none of the five tool names, or their CLI spellings, outside CHANGELOG history, retired handoffs and the capability "replaced by" lines.
+- No active registration, CLI dispatch or teacher instruction invokes a removed tool. Keep pairing fields, ordinary uses of “retake”, historical records and replacement guidance.
 - Each rewritten procedure names only tools that exist.

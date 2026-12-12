@@ -1,6 +1,22 @@
 # Engine tool surface 3.0: execution brief
 
-Prepared 2026-12-11 against `dev` at `f99df5b` plus the uncommitted `set_late` work. The developer has made every product decision below, and so have I where the developer delegated a call to me. Do not reopen them. The planning documents behind them are retired in `handoffs/retired/tool-surface-3.0-planning/`. They are history, not instructions: if they disagree with these handoffs, these handoffs win.
+## Status update — 2026-12-12
+
+Slices 01–09 are committed locally through `0a4d176`; the live date-report correction is `0fe5fa2` and initial live evidence is `6ca8944`. Slice 10's scoped results and remaining observations are recorded in `10-LIVE-CHECKS.md`. The developer approved deferring the student-submission-dependent checks; they do not block finishing the slices or the larger process. Do not describe deferred checks as passed. The disposable assignment was deleted after confirming no student submission. Cold read remains pending; release and merge remain the developer's responsibility.
+
+## Resume in Dev
+
+As of 2026-12-12, use the existing local `tool-surface-3.0` checkout. The branch has no remote tracking branch. Fetch and compare `dev...origin/dev` per AGENTS.md. Compare the feature branch with its remote only if it exists. Keep the local edits and untracked files in place. A fresh clone will lack this work.
+
+| Completed work | Commits, oldest first |
+|---|---|
+| Initial set_late, 01 | b35fafd, 8a26c18, d3c150f |
+| 02 and subsequent direct-write fixes | d8fb5e7, 29b6740, 33feb3a, 0b7b636, 1f97085 |
+| 03, 04, 05 | 7f956af, 8e394ad, e3013f6 |
+| 06A–D | d3b4fc9, 4862b62, eda42ea, 258bf3f |
+| 07D, 07C | 09c365f, 9c8eb62 |
+
+Slices 07–09 are complete; [10](10-LIVE-CHECKS.md) records the checks actually run and the developer-approved deferral. The retired planning notes are historical. The decisions below govern remaining work.
 
 ## Goal
 
@@ -30,13 +46,7 @@ What the Engine does with an explicit teacher-directed write:
 ## Release shape
 
 - **One breaking release, `3.0.0`, built on the branch `tool-surface-3.0`.** `dev` stays shippable for fixes while the branch is open. No deprecated alias tools or CLI commands. Old names simply disappear in the release that replaces them.
-- **Branch setup (before slice 01):**
-  1. `git fetch`, then switch to `dev` and pull if behind. These handoffs are committed on `dev` already; if they are not, commit `handoffs/` alone on `dev` first, separately from the `set_late` code.
-  2. `git switch -c tool-surface-3.0`. The uncommitted `set_late` work comes along.
-  3. Run the full tests, then commit that work alone as `WIP: set_late (folded into set_submission in slice 02)`.
-- **Start of every slice, on any PC:** `git fetch`, then compare `tool-surface-3.0` with `origin/tool-surface-3.0`. If the local branch is behind, say so and pull before starting.
-- **Commits.** Each slice is one or more commits on the branch, with the session's attribution line.
-- **Pushing.** As [handoffs/README.md](../../README.md) says, a handoff authorizes no push and no subagents. The developer works on several PCs, so at the end of each slice ask whether to push the branch, unless the developer's kickoff message already said to.
+- Commit locally by slice with the session attribution. No push or delegation unless the developer explicitly requests it.
 - **Never** merge into `dev` and never release: the developer does both after slice 10.
 
 ## Slices
@@ -109,7 +119,7 @@ These apply in every slice; slice files refer to them by number.
   - preview: `change`, `nothing`, `held`
   - apply: `changed`, `nothing`, `held`, `uncertain`
 - The CLI exits 3 when any row is `held` or `uncertain`, as today.
-- **Fixed flag words:** `locked`, `excused`, `unexcuses`, `lowers_grade`, `above_points_possible`, `replaces_custom_status`, `automatic_late`, `earlier_than_current`, `after_lock`, `changes_visibility`, `scales_differ`, `group_write`. Add a word only by changing this brief.
+- **Fixed flag words:** `locked`, `excused`, `unexcuses`, `lowers_grade`, `above_points_possible`, `replaces_custom_status`, `automatic_late`, `earlier_than_current`, `after_lock`, `changes_visibility`, `scales_differ`, `group_write`, `kept_excused`. Add a word only by changing this brief.
 
 **B4. Scoring locks gate automation only.**
 - WebUI `Classroom → Scoring locks` suppresses automated discovery (`pull_work --session`) and batch `post_results`, as today.
@@ -117,7 +127,7 @@ These apply in every slice; slice files refer to them by number.
 - The same goes for an excused student: the flag is `excused`, plus `unexcuses` when the write would clear the excuse.
 
 **B5. Never re-send what may have landed.**
-- One write per row, except the per-member writes required for group excuses and related group grading in B6. Never retry a write automatically; report each member's outcome and keep processing independent members.
+- Send each required step once. For combined rows, check baselines before changing excuses, then apply the grade or status, then the comment (02 and B6). Stop dependent steps on failure or uncertainty and report partial progress. Continue independent rows.
 - A timeout or connection loss after sending is `uncertain`, with "check before repeating"; never `held`.
 - A rerun compares against live Canvas, so an applied row reads `nothing`. That comparison is the receipt for direct writes; they write no run files.
 - **Order of checks for every row,** in every direct write (`set_submission`, `set_quiz_result`, `set_dates`, `clear_work`). A successful apply changes the very baseline the row was guarded with (the entered score, the quiz result version, the override's dates), so "already done" must be checked before "stale":
@@ -143,9 +153,9 @@ These apply in every slice; slice files refer to them by number.
 
 **B7. Files teachers already have** (details in slices 01 and 07):
 - `context/courses.md` keeps loading and saving with `effort_floor`, `minimum_grade`, `owner`, `late_work` and the teacher's prose intact.
-  - The Engine stops acting on those fields, with one exception: a course with a legacy `owner` stays out of automatic scoring discovery (slice 01).
+  - Legacy `owner` excludes a course from automatic scoring discovery. Family reports still recognize legacy minimum grades (07B).
   - The Courses page keeps storing floor, minimum and late cutoff as the teacher's rules. `list_courses` returns them, and the playbooks apply them (slices 06, 07).
-- Results files in progress that use retired fields are refused with a message naming the replacement. They are never posted from an old shape.
+- Refuse incomplete rows using retired marks or operations (07B). Preserve completed rows, outcomes and historical packet fields.
 - Saved teammate Canvas keys are deleted.
 - Nothing in UserSync or a teacher's `context/` is deleted or renamed.
 
@@ -169,13 +179,14 @@ git diff --check
 ```
 
 - If `TestRulesBrowseDoesNotHoldHubMutex` is the only failure in a full run, rerun `go test -count=1 ./internal/localui/`. It is timing-sensitive under load, not a regression.
+- On 2026-12-12, `TestPullDownloadsAttachmentsConcurrentlyAtClientCap` intermittently reported five concurrent downloads on both the 07 working tree and unchanged `dev` (58b1d98). The full suite passed on rerun. If it recurs, report the initial failure and rerun result separately.
 - Report failures and the final pass/fail line, not full logs.
 - After any slice that adds, removes or renames an MCP tool:
   1. Update `scripts/check-mcp.mjs` (its asserted tool count and per-tool assertions).
-  2. Build: `go build -o dist/cse.exe ./cmd/cse`. CI builds it with `./scripts/package.ps1`.
+  2. Build: `go build -o dist/cse.exe ./cmd/cse`.
   3. Run `node scripts/check-mcp.mjs dist/cse.exe`. It makes its own temporary UserInstall and writes nothing to Canvas.
 
-`check-mcp.mjs` already fails at the branch point: it asserts 71 tools, and the source registers 76. Slice 01 corrects the count. From then on, every slice keeps it passing. The count reaches 52 in slice 08, and slice 09 replaces the count with the exact list of names.
+The current check verifies the exact final inventory of 52 tools.
 
 **Tests stay proportionate.**
 - One focused test per new rule, using the existing fake-Canvas fixtures.
@@ -189,5 +200,5 @@ git diff --check
 - Real classes: CS8 has real students. Live checks use the Test Student, a teacher-owned test course, or, where the Test Student can't exercise the behavior, a real student the developer names for that check (slice 10's rules). Always with the developer present.
 - Merging into `dev`, releasing, packaging, or changing any UserInstall or UserSync folder.
 - Product decisions. If the code contradicts a contract here, or a slice needs a choice these files don't make:
-  - **Consequential:** stop and report the conflict, with file:line evidence. That covers who is written to, what students see, grades, dates, credentials, or deleting teacher files.
+  - **Consequential:** pause the affected work, continue independent work and report the conflict, with file:line evidence. That covers who is written to, what students see, grades, dates, credentials, or deleting teacher files.
   - **Local:** helper names, file splits and test layout are yours; match the surrounding code.
