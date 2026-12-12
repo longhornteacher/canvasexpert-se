@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Live-check work is closed at the direction of the developer. Unrun observations remain unverified; this record does not authorize further checks.
+
 # 10: Canvas Live checks
 
-**Depends on** 09. **Run by** the developer, or an agent with the developer present who approves each write batch in the conversation. Read [00-BRIEF](00-BRIEF.md) first. This is the only slice allowed to write to Canvas.
+**Depends on** 09. **Run by** the developer, or an agent with the developer present who approves each write batch in the conversation. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first. This is the only slice allowed to write to Canvas.
 
 **Outcome.** Each new or changed Canvas write has one recorded live observation, or is explicitly listed as still pending. Local tests are never written up as live proof.
 
@@ -13,7 +15,7 @@ The developer selected CS8 and one named real student for a disposable assignmen
 - `set_dates` updated the student's own override, a fresh preview returned `nothing`, and a stale baseline held a different request. The initial write report misrepresented a direct Canvas response and incorrectly attributed a cached-date mismatch. The local correction (`0fe5fa2`) passed tests and a live retest: the direct response reported the requested override date and warned of the temporary cache mismatch; a later read confirmed the cache caught up. Create, clear, remove and competing overrides remain unverified.
 - `pull` assignment and assignment-dates and a scoped `gradebook_facts` dates-view read succeeded on that disposable assignment. The course-wide timing/filter/manifest check and other pull kinds remain pending.
 - Cleanup: Canvas confirmed the named student's assignment was unsubmitted; the disposable assignment was deleted and a subsequent read returned 404. No test object from this check remains. No student comment was sent.
-- Pending observations include actual submitted work, New Quiz item/fudge writes, explicit results posting, student views and notifications, remaining date operations, real-gradebook coverage, and the optional sandbox module copy. The cold read in slice 09 also remains pending. None is claimed as live proof.
+- Pending observations include actual submitted work, New Quiz item/fudge writes, explicit results posting, student views and notifications, remaining date operations, real-gradebook coverage, and the optional sandbox module copy. The [cold read in slice 09](../../retired/tool-surface-3.0/17-COLD-READ.md) also remains pending. None is claimed as live proof.
 
 ## Ground rules
 
@@ -63,4 +65,4 @@ Teammate key retirement is checked locally in slice 01's tests, and once by hand
   - what passed
   - what is pending, and why
   - the cleanup status
-- **After the release, with the developer:** move this folder to `handoffs/retired/tool-surface-3.0/`, with a dated banner, and update the `Active` entry in `handoffs/README.md`.
+- **After the release, with the developer:** retire the remaining active handoffs and update the `Active` entry in `handoffs/README.md`.

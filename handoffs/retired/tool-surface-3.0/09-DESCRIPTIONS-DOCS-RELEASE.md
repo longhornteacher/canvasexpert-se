@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 09: Descriptions, documentation sweep and release preparation
 
-**Depends on** 01–08. **Kind of work:** editing and checking. Read [00-BRIEF](00-BRIEF.md) first.
+**Depends on** 01–08. **Kind of work:** editing and checking. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first.
 
 **Outcome.**
 - The 52 tool descriptions are short and accurate.

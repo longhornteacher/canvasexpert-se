@@ -679,17 +679,17 @@ func RetiredScoringRows(rows []StudentResult, alias func(string) string) error {
 			if row.NotTurnedIn != nil && row.NotTurnedIn.Outcome.Definite() && row.Operation == "not-turned-in" {
 				continue
 			}
-			reason = "not_turned_in rows were removed in 3.0: enter a missing-work grade with set_submission (missing: true, expected: {unsubmitted: true, ungraded: true})"
+			reason = "not_turned_in rows were removed in 2.20: enter a missing-work grade with set_submission (missing: true, expected: {unsubmitted: true, ungraded: true})"
 		case row.Grade != nil && (row.Grade.HonestEffort || row.Grade.BlankWork):
 			if row.Grade.Complete() {
 				continue
 			}
-			reason = "honest_effort / blank_work were removed in 3.0: put the grade the teacher's rule gives in entered_grade and say so in the feedback"
+			reason = "honest_effort / blank_work were removed in 2.20: put the grade the teacher's rule gives in entered_grade and say so in the feedback"
 		case row.CommentOnly != nil && (row.CommentOnly.HonestEffort || row.CommentOnly.BlankWork):
 			if row.CommentOnly.Outcome.Definite() && (!row.CommentOnly.ItemScores || row.CommentOnly.ItemScoresOutcome.Definite()) {
 				continue
 			}
-			reason = "honest_effort / blank_work were removed in 3.0: put the teacher's adjustment in fudge_points with item_scores and say so in the feedback"
+			reason = "honest_effort / blank_work were removed in 2.20: put the teacher's adjustment in fudge_points with item_scores and say so in the feedback"
 		default:
 			continue
 		}

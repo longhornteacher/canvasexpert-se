@@ -4,7 +4,7 @@ The WebUI **Capabilities** page (`/capabilities`, data in [`internal/localui/cap
 
 The page's lights describe recorded evidence, not real-time Canvas health. Green means recorded checks within each feature's stated scope; it does not establish every client or student workflow. Yellow includes implemented features awaiting validation as well as partial support. Pending evidence alone does not prevent ordinary supported use. Keep three kinds of evidence distinct and never present one as another:
 
-The 3.0 scoring changes replace earlier automatic floor, minimum and school-time behavior recorded below. Those entries preserve historical evidence; current scoring uses explicit agent-supplied values and has local-test evidence only.
+The 2.20 scoring changes replace earlier automatic floor, minimum and school-time behavior recorded below. Those entries preserve historical evidence; current scoring uses explicit agent-supplied values and has local-test evidence only.
 
 - **Canvas Live**: observed against a real Canvas (course CS8, unless noted).
 - **Local tests**: Go tests, fakes, temporary fixtures, synthetic browser pages. They prove code behavior, not Canvas or client behavior.
@@ -103,7 +103,7 @@ Configured UserSync is the shared authority for reusable teacher setup, includin
 | Group work live check (Slices 01–03, 05a/05b, 06, 08–11, 16; CS8, 2026-10-17) | Yes, with disposable objects: group set and club create/read/pull/update; membership add, move and remove for two students; a member-editable group Page create, pull, edit, unpublish and revision history; ungraded distributed and direct-group discussions, a graded distributed discussion with rubric whose group set stayed on the topic while the linked assignment stayed individual, linked-topic rename syncing the assignment, whole-thread pull with child sources, and a teacher reply; a module with a SubHeader, Discussion and ExternalUrl; a group assignment with group overrides, visibility restricted to the club, and date edits; a real shared submission pull (status ready, one artifact, two members, complete audience, new attempts tracked); a shared grade and rubric that reached both members once, group and private comments with the right audience and no replay on rerun, plus a shared late timing write; an individual-mode assignment with different grades, rubrics and private comments per student; and the local review page rendering group and private cards. | Local fake-Canvas tests remain the regression net. | Self sign-up/allocation, graded-discussion scoring (needs a student's own post), checkpointed discussions, excused/hidden members, student views and notifications remain unobserved. |
 | Peer reviews, group calendars and conference sign-up (reviewed 2026-10-17) | No trial performed | Official Canvas API documentation establishes available REST surfaces, not CE-SE implementation or district availability. Generic GET can inspect permitted resources; no typed management workflow exists. Public Collaborations REST documents reads, not external-document creation | Implementation and intended-Canvas permissions/availability; any external provider provisioning remains separate |
 | Assignment create/edit/publish, module placement, resume | Yes (2026-10-09, CS8 Test Student and new objects): unpublished create, edits, publication, safety settings, repeat made 0 requests | Conflict and uncertain-write holds. 2026-11-20: online creates send `allowed_attempts: 1` unless the draft sets it (local tests only) | Ordinary student submission/resubmission, student-facing view; the one-attempt default has no Canvas Live check yet |
-| Grading timetable on new assignments | Removed in 3.0 | Dev 2026-12-11, local tests only. Drafts supply closing dates and body text. | None |
+| Grading timetable on new assignments | Removed in 2.20 | Dev 2026-12-11, local tests only. Drafts supply closing dates and body text. | None |
 | Assignment and New Quiz edits | Pending | Dev 2026-12-11, local tests only. Assignment edits support omission from the final grade and New Quiz publication with saved accommodations first. Quiz edits support redacted access codes and item points, including points-only changes on content-locked items. Retake creation records the pairing and uses explicit settings. Canvas Live verification of these changes is pending. | Live edit and publication |
 | Rubric create/attach (assignments) | Yes: numeric anchors, independent grading, coupled rubric+grade posting, repeat made 0 requests | Full-definition coupling update | None specific |
 | Honest grade/feedback posting | Yes (Oct 9 probes: computed grade replaced planted grade, revised feedback with no duplicates, private sentinel absent; Oct 11 real use: SCR 4/5/6 posted via review, SCR 4 confirmed present, SCR 5/6 not re-read) | Accepted-write rule (an accepted Canvas write counts as done) | Student-facing presentation; current MCP scoring/post workflow with real students |
@@ -209,7 +209,7 @@ Implemented in Dev slice 5: one club audience produces a course Page, an individ
 
 Local evidence: an integrated synthetic course with two collaborative clubs, an unassigned student and a pre-populated shared module proves the three resources share the same club union, no resource sets native group settings, the module keeps its unrelated entry and gains exactly three native entries in order, and the other club and unassigned student never appear in any audience. A refused quiz publication leaves the quiz unpublished and a rerun repeats no accepted question, settings, audience or module work. A membership refresh protects a student with a real submission while the refresh writes only the exact override row. Existing assignment, Page, quiz, Hub, module and audience checks remain green. No Canvas Live, UserInstall/UserSync adoption, direct student-access, module-list or student-rendering observation was performed for this slice.
 
-## Team teaching and STAD removed (3.0, reviewed 2026-12-11)
+## Team teaching and STAD removed (2.20, reviewed 2026-12-11)
 
 Existing course files, family reviews and module-copy records remain usable. Old teammate keys listed in the active team file are deleted when the WebUI starts. A confirmed module-copy repeat proceeds with a note; an uncertain earlier copy is held for reconciliation. Local tests only; no new Canvas Live check was performed. Historical evidence is in the [retired team plan](../handoffs/retired/team-1.2b1/PRODUCT-README.md).
 
@@ -266,7 +266,7 @@ Native New Quiz file-read compatibility (Dev, 2026-10-28): numeric and string `e
 
 ## Classroom team points removed — Dev, 2026-12-11
 
-The classroom team points and standings tools were removed in 3.0. Existing teacher files and records remain untouched. Local tests only.
+The classroom team points and standings tools were removed in 2.20. Existing teacher files and records remain untouched. Local tests only.
 
 ## School calendar reader (`school_calendar`) — Dev, 2026-12-11, local tests only
 

@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 01: Remove team teaching and STAD
 
-**Depends on** the branch setup in [00-BRIEF](00-BRIEF.md). **Kind of work:** wide and mostly deletion; careful at the upgrade points marked **Keep**. Make two commits: **STAD first** (Part B), then team teaching (Part A). STAD code calls team code (`ForCourse` in `stad.go:142`, `stad_page.go:85`, `stad_standings.go:121`), so the other order doesn't compile.
+**Depends on** the branch setup in [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md). **Kind of work:** wide and mostly deletion; careful at the upgrade points marked **Keep**. Make two commits: **STAD first** (Part B), then team teaching (Part A). STAD code calls team code (`ForCourse` in `stad.go:142`, `stad_page.go:85`, `stad_standings.go:121`), so the other order doesn't compile.
 
 **Outcome.**
 - Every course uses the teacher's own Canvas key, with no routing, consent tags, hidden-for-teammate grades or teammate Reply-To.

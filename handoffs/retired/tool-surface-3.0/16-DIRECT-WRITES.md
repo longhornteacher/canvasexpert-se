@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 16 — Trim repeated direct-write plumbing
 
-Read [00-BRIEF](00-BRIEF.md#internal-cleanup) first. Use its local validation steps.
+Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md#internal-cleanup) first. Use its local validation steps.
 
 **Optional.** Keep only changes that make the three direct writes easier to follow. If the proposed helper needs command-specific switches, reflection or a new operation interface, leave those few lines duplicated and record the decision.
 

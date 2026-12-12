@@ -245,7 +245,7 @@ For `operation: comment-only`, include only `comment_only` with `attempt` (the p
 
 For `operation: grade`, include `grade` with the target `attempt`, every `components` score, optionally the derived `assessment`, and `feedback`. Optional `teacher_note`, `strongest_prior`, and `late_timing` are private. Optional `entered_grade` is an explicit grade value (points, percent, complete/incomplete, or a Canvas-supported letter); when omitted, the honest assessment is entered. The rubric and feedback retain the honest assessment. Explain any teacher-directed adjustment in feedback. Outcomes record each remote action independently.
 
-`not-turned-in` rows are retired in 3.0. Enter a missing-work grade with `set_submission` using `missing: true` and `expected: {unsubmitted: true, ungraded: true}`. Incomplete old rows must be replaced; completed outcomes remain a record.
+`not-turned-in` rows are retired in 2.20. Enter a missing-work grade with `set_submission` using `missing: true` and `expected: {unsubmitted: true, ungraded: true}`. Incomplete old rows must be replaced; completed outcomes remain a record.
 
 For `operation: late-only`, include only `late_only` with the exact current `attempt` and `late_timing`. It changes lateness without posting a grade, rubric assessment or comment. State `status`, `seconds_late` when late, the current Canvas `due_at`, teacher-readable `basis`, and the `observed` Canvas timing baseline. The agent computes school time with `school_calendar`; old `school_time` provenance is ignored. Before writing, the Engine rechecks the attempt, due date and observed lateness. The Engine owns `outcome`.
 

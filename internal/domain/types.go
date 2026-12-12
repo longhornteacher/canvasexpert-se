@@ -20,7 +20,7 @@ type Course struct {
 	Owner string `yaml:"owner,omitempty" json:"owner,omitempty"`
 	// EffortFloor is a stored teacher rule. The agent applies it when scoring.
 	EffortFloor *Decimal `yaml:"effort_floor,omitempty" json:"effort_floor,omitempty"`
-	// MinimumGrade is stored for the agent. Family reports recognize pre-3.0 minimum grades.
+	// MinimumGrade is stored for the agent. Family reports recognize pre-2.20 minimum grades.
 	MinimumGrade *Decimal `yaml:"minimum_grade,omitempty" json:"minimum_grade,omitempty"`
 	// LateWork holds this course's own late-work settings; a line set here wins
 	// over the same line in context/grading.md.
@@ -259,7 +259,7 @@ type CreatedResources struct {
 	Timetable           *TimetableRecord            `yaml:"timetable,omitempty"`
 }
 
-// TimetableRecord preserves receipts in drafts saved before 3.0.
+// TimetableRecord preserves receipts in drafts saved before 2.20.
 type TimetableRecord struct {
 	HTML            string `yaml:"html,omitempty"`
 	LockAt          string `yaml:"lock_at,omitempty"`
@@ -333,7 +333,7 @@ type NotTurnedInStudent struct {
 	DueAt      string `yaml:"due_at"`
 }
 
-// NotTurnedInOperation is retained to recognize pre-3.0 outcomes.
+// NotTurnedInOperation is retained to recognize pre-2.20 outcomes.
 type NotTurnedInOperation struct {
 	// Feedback is an optional comment; empty posts the grade alone.
 	Feedback string        `yaml:"feedback,omitempty"`

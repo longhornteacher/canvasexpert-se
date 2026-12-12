@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 08: Retire the policy workflows and rewrite their playbooks
 
-**Depends on** 02, 04, 05, 06 and 07: every replacement must exist first. **Kind of work:** deletion, then careful playbook writing. Read [00-BRIEF](00-BRIEF.md) first. Commit code and inventory checks together, then playbooks and documentation.
+**Depends on** 02, 04, 05, 06 and 07: every replacement must exist first. **Kind of work:** deletion, then careful playbook writing. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first. Commit code and inventory checks together, then playbooks and documentation.
 
 **Outcome.** Five tools that encoded grading policy are gone:
 - `prepare_late_timing`

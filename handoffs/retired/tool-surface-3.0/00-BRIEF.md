@@ -1,10 +1,12 @@
+> **Retired 2026-12-12.** Tool surface 3.0 ships as **2.20.0** (the developer's decision: a minor version despite the removed tools). Implementation, live checks and the cold read are done; the remaining live checks wait until school is back in session and are not limitations. Open items are recorded in [17-COLD-READ](17-COLD-READ.md). Retained as evidence, not a backlog.
+
 # Engine tool surface 3.0: execution brief
 
 ## Status update — 2026-12-12
 
-**Next up is [slice 11](11-QUIZ-RESUME.md).** The [internal cleanup](#internal-cleanup) handoffs are written and awaiting implementation. Continue directly from the current branch. No remaining live observation or cold read blocks this work.
+**Next session:** the [cold read](17-COLD-READ.md) ran 2026-12-12; see its Result for fixes and open items. Implementation is complete and the live-check handoff is closed. [Live-check evidence](../../retired/tool-surface-3.0/10-LIVE-CHECKS.md) preserves unverified observations without claiming they passed. The developer handles merge and release.
 
-Slices 01–09 are committed locally through `0a4d176`; the live date-report correction is `0fe5fa2` and initial live evidence is `6ca8944`. Slice 10's scoped results and remaining observations are recorded in `10-LIVE-CHECKS.md`. The developer approved deferring the student-submission-dependent checks; they do not block finishing the slices or the larger process. Do not describe deferred checks as passed. The disposable assignment was deleted after confirming no student submission. Cold read remains pending; release and merge remain the developer's responsibility.
+Slices 01–09 are committed locally through `0a4d176`; slices 11–16 through `4e993d1`. The live date-report correction is `0fe5fa2` and initial live evidence is `6ca8944`. Slice 10's scoped results and unverified observations are recorded in the retired live-check handoff. The developer closed live-check work; do not describe unrun checks as passed. The disposable assignment was deleted after confirming no student submission. Cold read ran 2026-12-12 (see 17); release and merge remain the developer's responsibility.
 
 ## Resume in Dev
 
@@ -18,7 +20,7 @@ As of 2026-12-12, use the existing local `tool-surface-3.0` checkout. The branch
 | 06A–D | d3b4fc9, 4862b62, eda42ea, 258bf3f |
 | 07D, 07C | 09c365f, 9c8eb62 |
 
-Slices 07–09 are complete; [10](10-LIVE-CHECKS.md) records the checks actually run and the developer-approved deferral. The retired planning notes are historical. The decisions below govern remaining work.
+The [retired implementation slices](../../retired/tool-surface-3.0/) and planning notes are historical; [10](../../retired/tool-surface-3.0/10-LIVE-CHECKS.md) records the checks actually run and unverified observations. The decisions below govern remaining work.
 
 ## Goal
 
@@ -53,33 +55,33 @@ What the Engine does with an explicit teacher-directed write:
 
 ## Slices
 
-Run them in order, one at a time. Each slice's tool count assumes every earlier slice is done. They share `cmd/cse/remote.go`, `internal/mcpserver/server.go`, `internal/localui/capabilities.go` and `CHANGELOG.md`.
+Slices 01–16 are retired; unrun observations from slice 10 remain unverified. The historical tool counts assume every earlier slice was done.
 
 | # | Slice | Kind of work |
 |---|---|---|
-| 01 | [Remove team teaching and STAD](01-REMOVE-TEAM-AND-STAD.md) | Wide, mostly deletion; careful about upgrade handling |
-| 02 | [Direct writes: `set_submission`, `set_quiz_result`](02-DIRECT-WRITES.md) | Careful; core contracts |
-| 03 | [Mechanical merges](03-MECHANICAL-MERGES.md) | Mechanical |
-| 04 | [Readers: `school_calendar`, `gradebook_facts`](04-READERS.md) | Careful |
-| 05 | [`set_dates`](05-SET-DATES.md) | Careful, small |
-| 06 | [Assignment and quiz edits](06-ASSIGNMENT-AND-QUIZ-EDITS.md) | Careful |
-| 07 | [Scoring without Engine policy](07-SCORING.md) | Careful; touches teachers' in-progress files |
-| 08 | [Retire the policy workflows](08-RETIRE-POLICY-WORKFLOWS.md) | Mostly deletion plus playbook rewrites |
-| 09 | [Descriptions, docs and release check](09-DESCRIPTIONS-DOCS-RELEASE.md) | Mechanical sweep |
-| 10 | [Live checks](10-LIVE-CHECKS.md) | Developer-run, after 09 |
+| 01 | [Remove team teaching and STAD](../../retired/tool-surface-3.0/01-REMOVE-TEAM-AND-STAD.md) | Wide, mostly deletion; careful about upgrade handling |
+| 02 | [Direct writes: `set_submission`, `set_quiz_result`](../../retired/tool-surface-3.0/02-DIRECT-WRITES.md) | Careful; core contracts |
+| 03 | [Mechanical merges](../../retired/tool-surface-3.0/03-MECHANICAL-MERGES.md) | Mechanical |
+| 04 | [Readers: `school_calendar`, `gradebook_facts`](../../retired/tool-surface-3.0/04-READERS.md) | Careful |
+| 05 | [`set_dates`](../../retired/tool-surface-3.0/05-SET-DATES.md) | Careful, small |
+| 06 | [Assignment and quiz edits](../../retired/tool-surface-3.0/06-ASSIGNMENT-AND-QUIZ-EDITS.md) | Careful |
+| 07 | [Scoring without Engine policy](../../retired/tool-surface-3.0/07-SCORING.md) | Careful; touches teachers' in-progress files |
+| 08 | [Retire the policy workflows](../../retired/tool-surface-3.0/08-RETIRE-POLICY-WORKFLOWS.md) | Mostly deletion plus playbook rewrites |
+| 09 | [Descriptions, docs and release check](../../retired/tool-surface-3.0/09-DESCRIPTIONS-DOCS-RELEASE.md) | Mechanical sweep; cold read pending |
+| 10 | [Live checks](../../retired/tool-surface-3.0/10-LIVE-CHECKS.md) | Closed; unrun observations unverified |
 
 ## Internal cleanup
 
-Run 11–15 in order. Take 16 only where it reduces repetition without obscuring the operations. These slices finish the existing branch with no new teacher-facing features, tool changes or separate release. Slice 10 tracks evidence independently. Leave pending checks open and proceed with local fixtures.
+Slices 11–16 are complete and retired. Slice 10 preserves the evidence and unverified observations.
 
 | # | Slice | Focus |
 |---|---|---|
-| 11 | [Keep one quiz resume record](11-QUIZ-RESUME.md) | Publication and resume safety |
-| 12 | [Consolidate quiz result interpretation](12-QUIZ-RESULTS.md) | Attempt identity and ungraded scores |
-| 13 | [Unify timing and custom status checks](13-TIMING.md) | Pull and post consistency |
-| 14 | [Use typed personal date overrides](14-DATE-OVERRIDES.md) | Preview and readback consistency |
-| 15 | [Remove retired workflow remnants](15-RETIRED-WORKFLOWS.md) | Deletion and smaller Canvas reads |
-| 16 | [Trim repeated direct-write plumbing](16-DIRECT-WRITES.md) | Optional adapter cleanup |
+| 11 | [Keep one quiz resume record](../../retired/tool-surface-3.0/11-QUIZ-RESUME.md) | Publication and resume safety |
+| 12 | [Consolidate quiz result interpretation](../../retired/tool-surface-3.0/12-QUIZ-RESULTS.md) | Attempt identity and ungraded scores |
+| 13 | [Unify timing and custom status checks](../../retired/tool-surface-3.0/13-TIMING.md) | Pull and post consistency |
+| 14 | [Use typed personal date overrides](../../retired/tool-surface-3.0/14-DATE-OVERRIDES.md) | Preview and readback consistency |
+| 15 | [Remove retired workflow remnants](../../retired/tool-surface-3.0/15-RETIRED-WORKFLOWS.md) | Deletion and smaller Canvas reads |
+| 16 | [Trim repeated direct-write plumbing](../../retired/tool-surface-3.0/16-DIRECT-WRITES.md) | Optional adapter cleanup |
 
 Follow [local validation](#validation-every-slice) and record the actual result with each slice. Preserve the 52 tools, CLI spellings, existing drafts, saved outcomes and teacher policy. Update both capability records only when a capability, limitation or evidence changes. Leave versioning, packaging, merge and release to the developer.
 

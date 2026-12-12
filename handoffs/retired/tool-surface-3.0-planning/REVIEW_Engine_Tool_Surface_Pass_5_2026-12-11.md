@@ -1,4 +1,4 @@
-> **Retired 2026-12-11.** Planning history for Engine tool surface 3.0 (Passes 1-6), kept as evidence. The execution handoffs in [handoffs/active/tool-surface-3.0/](../../active/tool-surface-3.0/00-BRIEF.md) supersede it; where they differ, they win. Code links point at `dev` as of `f99df5b` and break as 3.0 removes code.
+> **Retired 2026-12-11.** Planning history for Engine tool surface 3.0 (Passes 1-6), kept as evidence. The execution handoffs in [handoffs/retired/tool-surface-3.0/](../../retired/tool-surface-3.0/00-BRIEF.md) supersede it; where they differ, they win. Code links point at `dev` as of `f99df5b` and break as 3.0 removes code.
 
 # Engine tool surface, Pass 5 technical review
 

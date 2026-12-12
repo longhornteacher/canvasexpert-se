@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 05: `set_dates`
 
-**Depends on** 04 (the effective-dates helper). **Kind of work:** careful, small. Read [00-BRIEF](00-BRIEF.md) first.
+**Depends on** 04 (the effective-dates helper). **Kind of work:** careful, small. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first.
 
 **Outcome.** One call writes exact personal due, unlock and lock dates for named students across any number of assignments, with a preview first. It replaces the pull, read, edit, push loop per assignment for personal dates; `pull(kind=assignment_dates)` + `push_document` stays for base dates, sections and visibility.
 

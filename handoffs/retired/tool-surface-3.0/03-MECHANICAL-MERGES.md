@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 03: Mechanical merges
 
-**Depends on** 01. **Kind of work:** mechanical. Behavior is kept; only names and entry points change. Read [00-BRIEF](00-BRIEF.md) first.
+**Depends on** 01. **Kind of work:** mechanical. Behavior is kept; only names and entry points change. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first.
 
 **Outcome.** One `pull`, one `validate`, one text writer, and one pair of private-page tools. The module-to-tag shortcut is gone. Fourteen tools go. Two new ones arrive (`pull`, `validate`), and three existing ones (`write_workspace_file`, `start_local_ui`, `local_ui_status`) absorb the rest.
 

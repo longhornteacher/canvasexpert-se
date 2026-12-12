@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 04: Readers, `school_calendar` and `gradebook_facts`
 
-**Depends on** 01. **Kind of work:** careful. These two reads replace the read halves of five policy workflows, so slice 08 can retire those workflows. Read [00-BRIEF](00-BRIEF.md) first.
+**Depends on** 01. **Kind of work:** careful. These two reads replace the read halves of five policy workflows, so slice 08 can retire those workflows. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first.
 
 **Outcome.** The agent can get, cheaply and without student work:
 - calendar math and saved timing facts, from the local calendar;

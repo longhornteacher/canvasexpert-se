@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 07 — Finish explicit scoring values
 
-Read [00-BRIEF](00-BRIEF.md) first. Resume from 9c8eb62 or its descendants. C and D are committed. A, B and their documentation are substantially implemented in the working tree. Treat this as a review and completion pass.
+Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first. Resume from 9c8eb62 or its descendants. C and D are committed. A, B and their documentation are substantially implemented in the working tree. Treat this as a review and completion pass.
 
 1. Inspect `git status --short` and the diff. Include untracked `internal/domain/quiz_result.go`, `internal/workflow/entered_grade_test.go` and the relocated missing-work spec. Preserve the edits to the 08 playbooks.
 2. Check the behavior below against the actual changes. Fix gaps and reuse existing tests. Stage by hunk where useful. Prefer separate A and B commits when both build. Keep coupled replacements together if separating them would temporarily lose work or break scoring. Include the remaining C/D docs in E.

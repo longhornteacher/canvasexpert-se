@@ -114,7 +114,7 @@ func retiredTeammateKeysNotice(root string, retire func(string) ([]string, error
 		if len(names) > 1 {
 			list = strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 		}
-		notice = "Team teaching was removed in 3.0. The saved Canvas keys for " + list + " were deleted from this PC. Your own key is unchanged."
+		notice = "Team teaching was removed in 2.20. The saved Canvas keys for " + list + " were deleted from this PC. Your own key is unchanged."
 	}
 	if err != nil {
 		notice += " Could not remove all saved teammate keys: " + err.Error()

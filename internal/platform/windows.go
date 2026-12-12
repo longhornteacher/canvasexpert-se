@@ -105,7 +105,7 @@ func deleteAt(target string) error {
 func LoadCredential() (Credential, error) { return loadAt(credentialTarget) }
 func SaveCredential(c Credential) error   { return saveAt(credentialTarget, c) }
 
-// LoadTeammateCredential and DeleteTeammateCredential support the 3.0
+// LoadTeammateCredential and DeleteTeammateCredential support the 2.20
 // credential migration; remove them in a later major release.
 func LoadTeammateCredential(id int64) (Credential, error) {
 	target := TeammateTarget(id)

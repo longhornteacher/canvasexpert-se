@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 02: Direct writes, `set_submission` and `set_quiz_result`
 
-**Depends on** 01. **Kind of work:** careful; these contracts are what the playbooks build on. Read [00-BRIEF](00-BRIEF.md) first, especially B1–B6.
+**Depends on** 01. **Kind of work:** careful; these contracts are what the playbooks build on. Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md) first, especially B1–B6.
 
 **Outcome.** Two direct-write tools, one per Canvas surface, replace `set_grade`, `set_late` (the branch's WIP commit), `set_fudge_points` and `set_item_score`. `clear_work` adopts the lock and group rules.
 

@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 14 — Use typed personal date overrides
 
-Read [00-BRIEF](00-BRIEF.md#internal-cleanup) first. Use its local validation steps.
+Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md#internal-cleanup) first. Use its local validation steps.
 
 **Outcome.** Preview, freshness checks and observation use the same representation of a personal override. Existing preview JSON remains usable as `expected`.
 

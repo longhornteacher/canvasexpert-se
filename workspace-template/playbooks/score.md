@@ -6,7 +6,7 @@ Use `pull_work` with `session: true` for ordinary scoring, including a single as
 
 - **“Run a scoring session.”** List first with `list: true` (CLI `--list`). With no course specified, the session covers the teacher's own configured courses. Show the assignments by course with their group, due state and Canvas needs-grading count. Ask which to score. If discovery completed and the list is empty, tell the teacher and finish.
 - **“Score the Majors” or “score what's due.”** Use the same list to select the assignments matching the teacher's request and pull those assignments directly.
-- **A named assignment, assignments already selected, or “score everything.”** Pull the requested scope directly. Use an explicit assignment pull without `--session` only when the teacher requests reassessment.
+- **A named assignment, assignments already selected, or “score everything.”** Pull the requested scope directly. Use an explicit assignment pull without `--session` only when the teacher requests reassessment, or to read a disputed attempt or a New Quiz result version for a gradebook correction or retake credit (`gradebook.md`, `quizzes.md`); then read only the students you need.
 
 For a book-club unit, read `group-work.md` for shared products, discussion evidence and graded discussions. This playbook covers individual assessment.
 
@@ -150,7 +150,7 @@ Do not paste every student's feedback. A teacher who wants to read it all can ha
 
 If the teacher asks for a nicer page, write a one-off local HTML file in the course’s scoring folder in UserInstall, using aliases unless names are requested and with no approve or post buttons. Never publish it to a cloud page or sharing service because it holds student work; posting still happens through the conversation.
 
-Report posted, held and failed students from the Engine's output. Explain each held student specifically. Before posting, the Engine checks whether the exact comment text is already present to avoid posting an identical comment twice. Once Canvas accepts a write, treat it as done: do not read it back or rerun just to confirm. If Canvas reports a genuine write error, rerun the same results file to resume; completed writes stay complete. A requested reassessment uses a fresh pull and new results file.
+Report posted, held and failed students from the Engine's output. Explain each held student specifically. Before posting, the Engine checks whether the exact comment text is already present to avoid posting an identical comment twice. Once Canvas accepts a write, treat it as done: do not read it back or rerun just to confirm. If Canvas reports a genuine write error, rerun the same results file to resume; completed writes stay complete. A requested reassessment uses a fresh pull and new results file. Its comment is added beside the earlier one, which Canvas keeps; tell the teacher, who can delete the old comment in SpeedGrader.
 
 ### After a Major: the tutorial retake
 

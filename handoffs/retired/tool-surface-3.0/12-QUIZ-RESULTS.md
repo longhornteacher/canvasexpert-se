@@ -1,6 +1,8 @@
+> **Retired 2026-12-12.** Implementation complete; retained as historical evidence. Live-check evidence and unverified observations are recorded in [slice 10](10-LIVE-CHECKS.md); the [cold read](../../retired/tool-surface-3.0/17-COLD-READ.md) remains the next step.
+
 # 12 — Consolidate quiz result interpretation
 
-Read [00-BRIEF](00-BRIEF.md#internal-cleanup) first. Use its local validation steps.
+Read [00-BRIEF](../../retired/tool-surface-3.0/00-BRIEF.md#internal-cleanup) first. Use its local validation steps.
 
 **Outcome.** Direct quiz changes and written-work scoring agree about ungraded items and conflicting attempt evidence.
 
