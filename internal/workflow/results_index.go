@@ -21,6 +21,8 @@ type indexedResult struct {
 	academic, comment bool
 	timing            *domain.LateTiming
 	timingCompleted   bool
+	// posted is the exact scoring comment the Engine wrote for this attempt.
+	posted string
 }
 
 // resultsIndex contains only completion/provenance facts. Build it once for an
@@ -160,6 +162,9 @@ func (index *resultsIndex) addStudent(key resultsAssignmentKey, row domain.Stude
 	case row.Operation == "grade" && row.Grade != nil:
 		item.attempt = row.Grade.Attempt
 		item.academic = academic && academicGradeComplete(row.Grade)
+		if academic && engineWrote(row.Grade.Outcomes.Comment) {
+			item.posted = row.Grade.Outcomes.Comment.PostedText
+		}
 		if row.Grade.Outcomes.Late.Status == "succeeded" {
 			item.timing = row.Grade.LateTiming
 		}
@@ -175,6 +180,9 @@ func (index *resultsIndex) addStudent(key resultsAssignmentKey, row domain.Stude
 		// write still means the attempt was scored, not new work.
 		c := row.CommentOnly
 		item.comment = !c.FeedbackOnly() && (c.Outcome.Status == "succeeded" || c.ItemScores && (c.ItemScoresOutcome.Status == "succeeded" || c.ItemScoresOutcome.Status == "preserved"))
+		if academic && !c.FeedbackOnly() && engineWrote(c.Outcome) {
+			item.posted = c.Outcome.PostedText
+		}
 	default:
 		return
 	}
@@ -241,4 +249,20 @@ func (index *resultsIndex) completedCommentOnlyHint(id int64, ref string, sub Su
 func workspacePathUnderCourses(path string) bool {
 	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(path)))
 	return !filepath.IsAbs(path) && clean != "courses" && strings.HasPrefix(clean, "courses/") && !strings.Contains(clean, "../")
+}
+
+func engineWrote(o domain.ActionOutcome) bool {
+	return o.Status == "succeeded" && o.PostedText != ""
+}
+
+// scoringComments returns the exact scoring comments the Engine wrote for one
+// student's attempt in any results file, so a reassessment can replace them.
+func (index *resultsIndex) scoringComments(snapshot domain.AssignmentSnapshot, ref string, attempt int) map[string]bool {
+	texts := map[string]bool{}
+	for _, row := range index.assignments[resultsAssignmentKey{snapshot.Instance, snapshot.CourseID, snapshot.AssignmentID}] {
+		if row.student == ref && row.attempt.Attempt == attempt && row.posted != "" {
+			texts[row.posted] = true
+		}
+	}
+	return texts
 }

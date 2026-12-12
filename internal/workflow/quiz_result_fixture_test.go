@@ -30,6 +30,10 @@ type fudgeFixture struct {
 	quizPossible string
 	// secondAttempt is the attempt item 8002's row reports; 0 means 2.
 	secondAttempt int
+	// comments holds submission comments sent to student 5 (author 99).
+	comments []SubmissionComment
+	// failComment refuses the next submission comment.
+	failComment bool
 }
 
 func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
@@ -41,7 +45,6 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 	withQuiz := fixtureSubmission(5)
 	withQuiz.ExternalToolURL = "https://quiz-lti.instructure.com/lti/launch?participant_session_id=ps1&quiz_session_id=qs1"
 	noAttempt := fixtureSubmission(6)
-	subsJSON, _ := json.Marshal([]Submission{withQuiz, noAttempt})
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		f.mu.Lock()
@@ -64,7 +67,27 @@ func newFudgeFixture(t *testing.T, fudge string) *fudgeFixture {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/courses/1/assignments/10":
 			w.Write(assignmentJSON)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/courses/1/assignments/10/submissions":
-			w.Write(subsJSON)
+			current := withQuiz
+			current.Comments = f.comments
+			_ = json.NewEncoder(w).Encode([]Submission{current, noAttempt})
+		case r.URL.Path == "/api/v1/users/self":
+			io.WriteString(w, `{"id":99}`)
+		case r.Method == http.MethodPut && r.URL.Path == "/api/v1/courses/1/assignments/10/submissions/5":
+			if f.failComment {
+				f.failComment = false
+				w.WriteHeader(http.StatusBadRequest)
+				io.WriteString(w, `{"errors":[{"message":"refused"}]}`)
+				return
+			}
+			var body struct {
+				Comment struct {
+					Text    string `json:"text_comment"`
+					Attempt *int   `json:"attempt"`
+				} `json:"comment"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			f.comments = append(f.comments, SubmissionComment{ID: int64(len(f.comments) + 1), Comment: body.Comment.Text, Attempt: body.Comment.Attempt, AuthorID: 99})
+			_ = json.NewEncoder(w).Encode(withQuiz)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/courses/1/assignments/10/submissions/5":
 			_ = json.NewEncoder(w).Encode(withQuiz)
 		case strings.HasSuffix(r.URL.Path, "/external_tools/sessionless_launch"):

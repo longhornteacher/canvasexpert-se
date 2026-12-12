@@ -47,3 +47,14 @@ The developer answered the open questions:
 - **Small gaps (agent's call):** a re-score's new comment sits beside the earlier one, so `score.md` now tells the agent to say so. Carrying grades into a New Quiz column and the class-wide pull for a single re-score are accepted as they are.
 - **In-progress work on real installs:** none.
 - **Open items** stay in this retired record and are not capability limitations. Remaining live checks are skipped until school is back in session.
+
+## Gaps closed — 2026-12-12
+
+The developer asked to close the small gaps:
+
+- **Carry grades into a New Quiz column:** fudge points through `set_quiz_result`, with a row `comment` explaining each fudge change; the comment chain is the record agents read before the next adjustment (`gradebook.md` step 4, `score.md`, `quizzes.md`). A student with no attempt goes to SpeedGrader.
+- **Single-student re-score:** `pull_work` `students` (CLI `--student`) narrows an explicit assignment pull.
+- **Duplicate scoring comment:** after a reassessment's new comment lands, `post_results` deletes the Engine's own earlier scoring comment on that attempt (exact text recorded as posted); teacher-written or edited comments stay.
+- Row `student` descriptions on `set_submission` and `set_quiz_result` now list Canvas user IDs, which the resolver already accepted.
+
+Local tests only; live checks wait until school is back in session.

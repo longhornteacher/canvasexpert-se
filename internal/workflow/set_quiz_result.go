@@ -25,6 +25,9 @@ type QuizResultRow struct {
 	ExpectedVersion string           `json:"expected_version,omitempty"`
 	FudgePoints     string           `json:"fudge_points,omitempty"`
 	Items           []QuizItemChange `json:"items,omitempty"`
+	// Comment is a whole-quiz submission comment sent on the attempt after the
+	// result is saved, so each adjustment carries its explanation.
+	Comment string `json:"comment,omitempty"`
 }
 
 type QuizItemChange struct {
@@ -67,6 +70,15 @@ func (s *Service) SetQuizResult(ctx context.Context, in SetQuizResultInput) (Dir
 	for _, sub := range subs {
 		byUser[sub.UserID] = sub
 	}
+	var teacherID int64
+	for _, input := range in.Rows {
+		if input.Comment != "" {
+			if teacherID, err = s.currentTeacherID(ctx); err != nil {
+				return report, err
+			}
+			break
+		}
+	}
 	counts := map[int64]int{}
 	for _, input := range in.Rows {
 		if student := roster.resolve(input.Student); student != nil {
@@ -85,7 +97,7 @@ func (s *Service) SetQuizResult(ctx context.Context, in SetQuizResultInput) (Dir
 			row.Status, row.Reason = "held", "student named twice; give each student one row"
 		default:
 			row.StudentRef, row.Alias = student.Ref, student.Alias
-			s.setQuizResultRow(ctx, &row, input, course.ID, quiz, student.UserID, byUser[student.UserID], sessions, in.Preview)
+			s.setQuizResultRow(ctx, &row, input, course.ID, quiz, student.UserID, byUser[student.UserID], sessions, in.Preview, teacherID)
 		}
 		report.Rows = append(report.Rows, row)
 	}
@@ -93,7 +105,7 @@ func (s *Service) SetQuizResult(ctx context.Context, in SetQuizResultInput) (Dir
 	return report, nil
 }
 
-func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input QuizResultRow, courseID int64, quiz Assignment, userID int64, sub Submission, sessions *quizSessions, preview bool) {
+func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input QuizResultRow, courseID int64, quiz Assignment, userID int64, sub Submission, sessions *quizSessions, preview bool, teacherID int64) {
 	hold := func(reason string) { row.Status, row.Reason = "held", reason }
 	if sub.UserID == 0 {
 		hold("Canvas has no submission for this student")
@@ -235,16 +247,37 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 	if quizErr == nil && resulting.Cmp(quizPossible.Rat()) > 0 {
 		row.Flags = appendUniqueFlag(row.Flags, "above_points_possible")
 	}
-	if !changed {
+	commentNeeded := false
+	if input.Comment != "" {
+		present := false
+		for _, c := range sub.Comments {
+			if c.AuthorID == teacherID && c.Comment == input.Comment {
+				present = true
+				break
+			}
+		}
+		row.Current["comment_present"], row.Requested["comment"] = present, input.Comment
+		commentNeeded = !present
+	}
+	if !changed && !commentNeeded {
 		row.Status = "nothing"
 		return
 	}
-	if input.ExpectedVersion != "" && input.ExpectedVersion != g.ResultID {
+	if changed && input.ExpectedVersion != "" && input.ExpectedVersion != g.ResultID {
 		hold("saved in SpeedGrader since; pull again")
 		return
 	}
 	if preview {
 		row.Status = "change"
+		return
+	}
+	path := fmt.Sprintf("/api/v1/courses/%d/assignments/%d/submissions/%d", courseID, quiz.ID, userID)
+	if !changed {
+		// The result already holds the requested values (an earlier run saved
+		// it); send only its explanation.
+		if s.sendQuizComment(ctx, row, path, input.Comment, sub.Attempt) {
+			row.Status = "changed"
+		}
 		return
 	}
 	if err := setQuizFudge(g, input.FudgePoints); err != nil {
@@ -261,6 +294,10 @@ func (s *Service) setQuizResultRow(ctx context.Context, row *DirectRow, input Qu
 	}
 	row.Status = "changed"
 	row.Observed = map[string]any{"version": version, "quiz_total": quizTotal(g)}
+	if commentNeeded && !s.sendQuizComment(ctx, row, path, input.Comment, sub.Attempt) {
+		row.Reason = "the quiz result was saved; " + row.Reason
+		return
+	}
 	timer := time.NewTimer(time.Second)
 	defer timer.Stop()
 	select {
@@ -309,4 +346,15 @@ func setQuizFudge(g *canvas.NewQuizGrading, raw string) error {
 	}
 	g.FudgePoints, err = json.Marshal(value)
 	return err
+}
+
+func (s *Service) sendQuizComment(ctx context.Context, row *DirectRow, path, text string, attempt int) bool {
+	if err := s.Client.Write(ctx, "PUT", path, map[string]any{"comment": s.commentFields(text, attempt)}, nil); err != nil {
+		row.Status, row.Reason = "held", "the comment was refused: "+err.Error()
+		if failedOutcome(err).Status == "uncertain" {
+			row.Status, row.Reason = "uncertain", "the comment may have landed; check before repeating it"
+		}
+		return false
+	}
+	return true
 }

@@ -31,7 +31,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(inputError(e), progress)
 		}
 	}
-	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 2}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "set-dates": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 2}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "set-dates": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -952,7 +952,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		nickname, query := "", ""
 		var groupID int64
 		groupScoped, session, list := false, false, false
-		positionals := []string{}
+		positionals, only := []string{}, []string{}
 		for i := 0; i < len(args); i++ {
 			switch args[i] {
 			case "--session":
@@ -975,6 +975,12 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 					return fail(fmt.Errorf("group ID must be a positive integer"), progress)
 				}
 				groupID, groupScoped = parsed, true
+			case "--student":
+				if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+					return fail(fmt.Errorf("--student requires a student_ref, alias or Canvas user ID"), progress)
+				}
+				i++
+				only = append(only, args[i])
 			default:
 				if strings.HasPrefix(args[i], "--") {
 					return fail(fmt.Errorf("unknown pull-work option %q", args[i]), progress)
@@ -983,7 +989,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			}
 		}
 		if len(positionals) > 2 {
-			return fail(fmt.Errorf("usage: pull-work [COURSE [ASSIGNMENT]] [--group ID] [--session [--list]]"), progress)
+			return fail(fmt.Errorf("usage: pull-work [COURSE [ASSIGNMENT]] [--group ID] [--student STUDENT]... [--session [--list]]"), progress)
 		}
 		if len(positionals) > 0 {
 			nickname = positionals[0]
@@ -999,7 +1005,10 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		}
 		var report workflow.PullReport
 		var e error
-		options := workflow.PullWorkOptions{Session: session, List: list}
+		if len(only) > 0 && (nickname == "" || query == "" || session || groupScoped) {
+			return fail(fmt.Errorf("--student requires explicit course and assignment, without --session or --group"), progress)
+		}
+		options := workflow.PullWorkOptions{Session: session, List: list, Students: only}
 		if groupScoped {
 			report, e = service.PullWorkGroupWithOptions(ctx, nickname, query, groupID, options)
 		} else {

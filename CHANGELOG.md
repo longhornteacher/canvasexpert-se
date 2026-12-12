@@ -34,6 +34,9 @@ Scoring accepts explicit entered grades and absolute quiz fudge values. The agen
 
 `pull`, `validate`, `gradebook_facts`, `school_calendar`, `set_submission`, `set_quiz_result` and `set_dates` replace the narrower tools above. Changed workflows have local fake-Canvas tests; live verification remains pending except where existing capability entries identify exact earlier observed routes.
 
+- `pull_work` `students` re-scores named students without pulling the class. A reassessment's new scoring comment replaces the Engine's own earlier one on that attempt; comments the teacher wrote or edited stay.
+- `set_quiz_result` rows take a `comment` sent after the result saves, so each fudge change (retake credit, grades carried into a New Quiz column) is explained in the comment chain. Local tests only.
+
 ### Upgrade notes
 
 - WebUI startup deletes old saved teammate keys.

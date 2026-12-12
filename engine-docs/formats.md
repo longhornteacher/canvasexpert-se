@@ -225,6 +225,8 @@ If the live assignment or New Quiz has no rubric, add a top-level `scoring_basis
 
 ### Student operations
 
+`pull-work COURSE ASSIGNMENT --student STUDENT` (repeatable; MCP `pull_work` `students`) narrows an explicit, non-session assignment pull to the named students (student_ref, alias or Canvas user ID); it cannot be combined with `--session` or `--group`. A reassessment's scoring comment (`grade` or scored `comment-only`) replaces the Engine's own earlier one: after the new comment lands, the Engine deletes comments on the same attempt whose text exactly matches a scoring comment an earlier results file recorded as posted. Comments the teacher wrote or edited, follow-up comments and other attempts are left alone; a deletion Canvas refuses is reported in the outcome message.
+
 The Engine-authored `student-work.extra_time` and each `group-work.members[].extra_time` are optional private booleans from the saved student setting at the active teacher-setup authority. New pulls emit true or false, including known group members without a returned submission; older packets with no field mean unknown. Refresh the affected evidence when the flag is needed for timing. No private roster rows are exposed. The fact supplies no allowance, duration, multiplier or waiver and never enters comments or parent output.
 
 `student-work.extra_time_school_days` and `group-work.members[].extra_time_school_days` carry the teacher's saved late-turn-in allowance for that student, in whole school days (1-30), from the number beside the Extra time box on the Students page. Absent means no number is saved. It is the documented allowance for that student: use it in `school_calendar` when Canvas's date does not already include it. It is private like the flag. The private student table gains a last `extra_time_days` column; older tables remain readable.
@@ -530,8 +532,11 @@ MCP `set_submission` / `set_quiz_result` and CLI `cse set-submission --input PAT
 
 ```json
 {"course":"CS8","assignment_id":20,"rows":[
-  {"student":"pikachu","expected_version":"900","fudge_points":"0","items":[{"item_id":"8001","points":"14","comment":""}]}]}
+  {"student":"pikachu","expected_version":"900","fudge_points":"0","items":[{"item_id":"8001","points":"14","comment":""}]},
+  {"student":"eevee","expected_version":"412","fudge_points":"4","comment":"Retake credit: fudge points 0 to 4."}]}
 ```
+
+A row's optional `comment` is a whole-quiz submission comment on the attempt, sent after the result saves; an identical comment of the teacher's already present is not repeated, and a rerun after a refused comment sends only the comment. Give one with every fudge change so the comment chain records each adjustment.
 
 `fudge_points` is absolute in the quiz's points (`0` removes them; empty keeps them). An item's `comment` omitted keeps it; `""` clears it. A row whose `attempt` or `expected_version` no longer matches is held; one already matching is `nothing`.
 

@@ -73,6 +73,9 @@ func (s *Service) Post(ctx context.Context, path string) (report PostReport, err
 	if !configured {
 		return report, fmt.Errorf("results course is not configured")
 	}
+	// One snapshot of earlier results lets a reassessment find the Engine's own
+	// earlier scoring comments without rereading every file per student.
+	s = s.withResultsIndex()
 	allComplete := true
 	for _, r := range doc.Students {
 		if !resultComplete(r) {
@@ -459,6 +462,9 @@ func (s *Service) postCommentOnly(ctx context.Context, doc *domain.ResultsDocume
 	// Canvas accepted the comment. This mode has no grade or rubric write and
 	// deliberately does not read the submission back.
 	c.Outcome = domain.ActionOutcome{Status: "succeeded", PostedText: text}
+	if !c.FeedbackOnly() {
+		s.replaceEarlierScoringComments(ctx, *doc, source.student.Ref, source.student.UserID, c.Attempt.Attempt, live, text, &c.Outcome)
+	}
 	return save()
 }
 
@@ -854,6 +860,9 @@ func (s *Service) postGrade(ctx context.Context, doc *domain.ResultsDocument, ro
 			if e != nil {
 				return e
 			}
+			if g.Outcomes.Comment.Status == "succeeded" {
+				s.replaceEarlierScoringComments(ctx, *doc, source.student.Ref, source.student.UserID, g.Attempt.Attempt, fresh, text, &g.Outcomes.Comment)
+			}
 			live = fresh
 		}
 		if e = save(); e != nil {
@@ -1072,4 +1081,37 @@ func (s *Service) commentFields(text string, attempt int) map[string]any {
 		fields["group_comment"] = false
 	}
 	return fields
+}
+
+// replaceEarlierScoringComments deletes, after a new scoring comment lands, the
+// Engine's own earlier scoring comments on the same attempt: only comments
+// whose text still exactly matches what an earlier results file recorded as
+// posted. A comment the teacher wrote or edited is never touched.
+func (s *Service) replaceEarlierScoringComments(ctx context.Context, doc domain.ResultsDocument, ref string, userID int64, attempt int, live Submission, text string, out *domain.ActionOutcome) {
+	prior := s.indexedResults().scoringComments(doc.Assignment, ref, attempt)
+	if len(prior) == 0 {
+		return
+	}
+	removed, kept := 0, 0
+	for _, c := range commentsForAttempt(live, attempt) {
+		if c.ID <= 0 || c.Comment == text || !prior[c.Comment] {
+			continue
+		}
+		if err := s.Client.Write(ctx, "DELETE", fmt.Sprintf("%s/comments/%d", submissionPath(doc, userID), c.ID), nil, nil); err != nil {
+			kept++
+			continue
+		}
+		removed++
+	}
+	notes := []string{}
+	if out.Message != "" {
+		notes = append(notes, out.Message)
+	}
+	if removed > 0 {
+		notes = append(notes, fmt.Sprintf("replaced %d earlier scoring comment(s)", removed))
+	}
+	if kept > 0 {
+		notes = append(notes, fmt.Sprintf("%d earlier scoring comment(s) could not be removed; delete them in SpeedGrader", kept))
+	}
+	out.Message = strings.Join(notes, "; ")
 }

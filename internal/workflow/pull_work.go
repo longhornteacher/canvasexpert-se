@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,10 @@ type PullWorkOptions struct {
 	// checks submission metadata only for assignments with scoring locks.
 	// It fetches no quiz reports or files, and writes no packet.
 	List bool
+	// Students narrows an explicit, non-session assignment pull to the named
+	// students (student_ref, saved alias or Canvas user ID), for re-scoring
+	// one student without pulling the class.
+	Students []string
 }
 
 const NoUnlockedScoringWork = "no unlocked work to score"
@@ -154,6 +159,9 @@ func (s *Service) PullBuiltinTestStudent(ctx context.Context, nickname string, a
 }
 
 func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin *CanvasUser, groupFilter *int64, options PullWorkOptions) (report PullReport, err error) {
+	if len(options.Students) > 0 && (nickname == "" || query == "" || options.Session || options.List || groupFilter != nil) {
+		return report, fmt.Errorf("students requires an explicit course and assignment, without session, list or group_id")
+	}
 	s = s.withResultsIndex()
 	start := time.Now()
 	requests := s.Client.Requests()
@@ -286,6 +294,17 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				courseRoster = append(courseRoster, st)
 			}
 		}
+		var only map[int64]bool
+		if len(options.Students) > 0 {
+			only = map[int64]bool{}
+			for _, target := range options.Students {
+				id := pullTarget(courseRoster, target)
+				if id == 0 {
+					return report, fmt.Errorf("%q is not a student in %s; check the student_ref or alias", target, course.Nickname)
+				}
+				only[id] = true
+			}
+		}
 		stopPhase = course.Nickname + ": assignment discovery"
 		var assignments []Assignment
 		if query != "" {
@@ -377,6 +396,9 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 					return fmt.Errorf("assignment %d is not a collaborative group assignment", a.ID)
 				}
 				if builtin == nil && a.GroupCategoryID != nil && *a.GroupCategoryID > 0 {
+					if only != nil {
+						return fmt.Errorf("assignment %d is a collaborative group assignment; pull it by group_id instead of students", a.ID)
+					}
 					assignmentPhase = "group evidence"
 					paths, count, skipped, e := s.pullGroupAssignment(ctx, course, a, groupFilter, active, students, summary, query != "", options, locks)
 					if e != nil {
@@ -415,7 +437,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				}
 				candidates := []Submission{}
 				for _, sub := range basic {
-					if builtin != nil && sub.UserID != builtin.ID {
+					if (builtin != nil && sub.UserID != builtin.ID) || (only != nil && !only[sub.UserID]) {
 						continue
 					}
 					if !active[sub.UserID] {
@@ -1248,4 +1270,16 @@ func (sum *PullAssignmentSummary) noteBlankWritten(items []domain.WrittenItem, r
 			sum.BlankWritten = append(sum.BlankWritten, fmt.Sprintf("written item %d (id %s): %d of %d blank", i+1, item.ItemID, n, sum.blankTotal))
 		}
 	}
+}
+
+// pullTarget resolves a student_ref, saved alias or Canvas user ID against the
+// course roster, returning 0 when no student matches.
+func pullTarget(roster []workspace.Student, target string) int64 {
+	target = strings.TrimSpace(target)
+	for _, st := range roster {
+		if strings.EqualFold(target, st.Ref) || strings.EqualFold(target, st.Alias) || target == strconv.FormatInt(st.UserID, 10) {
+			return st.UserID
+		}
+	}
+	return 0
 }

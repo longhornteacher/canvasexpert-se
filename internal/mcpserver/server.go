@@ -82,6 +82,7 @@ type PullWorkInput struct {
 	GroupID    *int64 `json:"group_id,omitempty" jsonschema:"Optional exact collaborative group ID; requires course and assignment"`
 	Session    bool   `json:"session,omitempty" jsonschema:"Pull unscored submitted work for a scoring session, including not-yet-due work; timing applies only to work being scored"`
 	List       bool   `json:"list,omitempty" jsonschema:"With session: list assignments that have work to score without pulling anything"`
+	Students   []string `json:"students,omitempty" jsonschema:"Optional student_refs, aliases or Canvas user IDs; narrows an explicit assignment pull (no session or group_id), for re-scoring one student"`
 }
 
 // pullWorkArgs validates a pull_work request and builds the Engine arguments.
@@ -104,6 +105,17 @@ func pullWorkArgs(in PullWorkInput) ([]string, error) {
 			return nil, errors.New("positive group_id requires explicit course and assignment")
 		}
 		args = append(args, "--group", strconv.FormatInt(*in.GroupID, 10))
+	}
+	if len(in.Students) > 0 {
+		if in.Course == "" || in.Assignment == "" || in.Session || in.GroupID != nil {
+			return nil, errors.New("students requires explicit course and assignment, without session or group_id")
+		}
+		for _, st := range in.Students {
+			if strings.TrimSpace(st) == "" {
+				return nil, errors.New("students cannot contain an empty entry")
+			}
+			args = append(args, "--student", st)
+		}
 	}
 	if in.Session {
 		args = append(args, "--session")
@@ -146,7 +158,7 @@ type DatesRow struct {
 }
 
 type SubmissionRow struct {
-	Student        string              `json:"student,omitempty" jsonschema:"student_ref or saved alias; exactly one of student or group"`
+	Student        string              `json:"student,omitempty" jsonschema:"student_ref, saved alias or Canvas user ID; exactly one of student or group"`
 	Group          string              `json:"group,omitempty" jsonschema:"Canvas group ID or exact group name in the assignment's group set, for a shared group grade"`
 	Grade          string              `json:"grade,omitempty" jsonschema:"Points (9, 9.5), a percent (85%), complete or incomplete, or a grading-scheme value such as B+, entered before Canvas's late policy"`
 	DaysLate       string              `json:"days_late,omitempty" jsonschema:"Decimal 24-hour days late; 0 or none marks on time"`
@@ -176,11 +188,12 @@ type SetQuizResultInput struct {
 }
 
 type QuizResultRow struct {
-	Student         string           `json:"student" jsonschema:"student_ref or saved alias"`
+	Student         string           `json:"student" jsonschema:"student_ref, saved alias or Canvas user ID"`
 	Attempt         *int             `json:"attempt,omitempty" jsonschema:"Must equal the live attempt; omitted means the latest"`
 	ExpectedVersion string           `json:"expected_version,omitempty" jsonschema:"The result version from pull_work or a preview; a row saved since is held"`
 	FudgePoints     string           `json:"fudge_points,omitempty" jsonschema:"Exact fudge points in the quiz's points; 0 removes them; empty keeps them"`
 	Items           []QuizItemChange `json:"items,omitempty" jsonschema:"Item points and comments to change; unnamed items stay as they are"`
+	Comment         string           `json:"comment,omitempty" jsonschema:"Whole-quiz comment explaining the change, sent on the attempt after the result saves; an identical comment of yours already there is not repeated"`
 }
 
 type QuizItemChange struct {
@@ -341,7 +354,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.command(ctx, "help", in.Topic)
 	})
-	addActionTool(server, "pull_work", "Pull current student work for scoring into workspace files. Use session for unfinished-work discovery; session with list reports assignments without pulling work. group_id requires an explicit assignment and creates group-packet/group-work evidence. Returns packet paths and per-assignment outcomes; repeat identical inputs to wait when pending.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullWorkInput) (TextOutput, error) {
+	addActionTool(server, "pull_work", "Pull current student work for scoring into workspace files. Use session for unfinished-work discovery; session with list reports assignments without pulling work. group_id requires an explicit assignment and creates group-packet/group-work evidence. students narrows an explicit assignment pull to the named students. Returns packet paths and per-assignment outcomes; repeat identical inputs to wait when pending.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PullWorkInput) (TextOutput, error) {
 		args, err := pullWorkArgs(in)
 		if err != nil {
 			return TextOutput{}, err
@@ -367,7 +380,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 	addActionTool(server, "set_dates", "Preview or write personal due, unlock and lock dates across assignments. Name each student by student_ref, alias or Canvas user ID; omitted dates stay unchanged and remove deletes that student own override. Copy preview current into expected to guard against changes. Rows report current, requested, resulting, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. See engine_reference formats for fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
 		return s.longBatchCommand(ctx, "set-dates", in)
 	})
-	addActionTool(server, "set_quiz_result", "Preview or write exact item points, comments and absolute fudge points for named New Quiz students. Student targets accept student_ref, alias or Canvas user ID. Supply attempt and expected_version when needed; an already matching result is nothing before the version check. Preview reports current values, flags and holds; apply reports changed/nothing/held/uncertain. Omitted fields remain unchanged. See engine_reference formats for input fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
+	addActionTool(server, "set_quiz_result", "Preview or write exact item points, item comments, absolute fudge points and a whole-quiz comment explaining the change for named New Quiz students. Student targets accept student_ref, alias or Canvas user ID. Supply attempt and expected_version when needed; an already matching result is nothing before the version check. Preview reports current values, flags and holds; apply reports changed/nothing/held/uncertain. Omitted fields remain unchanged. See engine_reference formats for input fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
 		return s.longBatchCommand(ctx, "set-quiz-result", in)
 	})
 	addActionTool(server, "pull_parent_report", "Read Canvas assignment facts for parent updates into a pseudonymized report. Defaults to the current grading period; choose an inclusive date range or named period for another scope. Released scores and submission evidence are current as of the pull; future work is listed separately. No contacts are included.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReportInput) (TextOutput, error) {

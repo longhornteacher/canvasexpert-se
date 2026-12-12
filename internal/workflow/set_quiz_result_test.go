@@ -149,3 +149,34 @@ func TestSetQuizResultTreatsUngradedAndZeroDifferently(t *testing.T) {
 		}
 	}
 }
+
+func TestSetQuizResultSendsExplainingCommentOnceAfterTheSave(t *testing.T) {
+	f := newFudgeFixture(t, "2")
+	note := "Retake credit: fudge points 2 to 4."
+	in := SetQuizResultInput{Course: "TEST", AssignmentID: 10, Preview: true,
+		Rows: []QuizResultRow{{Student: f.ref(t, 5), FudgePoints: "4", Comment: note}}}
+	report, err := f.s.SetQuizResult(context.Background(), in)
+	if err != nil || report.Rows[0].Status != "change" || report.Rows[0].Requested["comment"] != note || len(f.comments) != 0 {
+		t.Fatalf("preview: err=%v rows=%+v comments=%d", err, report.Rows, len(f.comments))
+	}
+	// A refused comment after a saved result is reported; a rerun sends only the comment.
+	in.Preview, f.failComment = false, true
+	report, err = f.s.SetQuizResult(context.Background(), in)
+	if err != nil || len(f.posts) != 1 || report.Rows[0].Status != "held" || len(f.comments) != 0 {
+		t.Fatalf("refused comment: err=%v posts=%d rows=%+v", err, len(f.posts), report.Rows)
+	}
+	report, err = f.s.SetQuizResult(context.Background(), in)
+	if err != nil || len(f.posts) != 1 || report.Rows[0].Status != "changed" || len(f.comments) != 1 || f.comments[0].Comment != note || f.comments[0].Attempt == nil {
+		t.Fatalf("comment resume: err=%v posts=%d rows=%+v comments=%+v", err, len(f.posts), report.Rows, f.comments)
+	}
+	report, err = f.s.SetQuizResult(context.Background(), in)
+	if err != nil || len(f.posts) != 1 || report.Rows[0].Status != "nothing" || len(f.comments) != 1 {
+		t.Fatalf("rerun: err=%v posts=%d rows=%+v comments=%d", err, len(f.posts), report.Rows, len(f.comments))
+	}
+	// The next adjustment adds its own explanation, keeping the chain.
+	in.Rows[0].FudgePoints, in.Rows[0].Comment = "3", "Corrected: fudge points 4 to 3."
+	report, err = f.s.SetQuizResult(context.Background(), in)
+	if err != nil || len(f.posts) != 2 || report.Rows[0].Status != "changed" || len(f.comments) != 2 {
+		t.Fatalf("second adjustment: err=%v posts=%d rows=%+v comments=%d", err, len(f.posts), report.Rows, len(f.comments))
+	}
+}

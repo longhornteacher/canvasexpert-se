@@ -85,7 +85,7 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
                                 Assign each module to its same-named tag
   audience-report COURSE [--module TITLE|ID] Show who can see each module and item; flags items in several modules
   set-file-access COURSE FILE_ID --access course|hidden|locked Change an existing course file's access
-  pull-work [COURSE [ASSIGNMENT]] [--group ID] [--session [--list]] Pull scoring-session work; no scope uses current courses; --list only lists assignments with work to score
+  pull-work [COURSE [ASSIGNMENT]] [--group ID] [--student STUDENT]... [--session [--list]] Pull scoring-session work; no scope uses current courses; --list only lists assignments with work to score; --student narrows an explicit assignment pull
   clear-work COURSE ASSIGNMENT_ID [--grades] [--comments] [--preview] Remove the entered grade and the teacher's own comments on each student's submission (never a student's own comments); preview writes nothing, otherwise each student is read back afterward
   set-submission --input PATH|- [--preview] Write grade, lateness, Missing status, excuse and comment for named students or groups on an ordinary assignment or graded discussion; JSON rows are in engine_reference; preview shows current and new values
   set-quiz-result --input PATH|- [--preview] Set New Quiz item points, item comments and fudge points in one save per student, keeping everything not named; JSON rows are in engine_reference; preview shows current, new and the quiz total

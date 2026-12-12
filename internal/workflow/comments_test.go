@@ -306,3 +306,52 @@ func TestOrdinaryCommentOnlyAddsFollowUpWithoutTouchingTheGrade(t *testing.T) {
 		t.Fatalf("ordinary comment-only should keep the honest overall line: %q", posted)
 	}
 }
+
+func TestReassessmentReplacesOnlyTheEnginesEarlierScoringComment(t *testing.T) {
+	var deleted []string
+	writes := 0
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "DELETE":
+			deleted = append(deleted, r.URL.Path)
+		case "PUT":
+			writes++
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	live := fixtureSubmission(5)
+	attempt := attemptRef(live)
+	current, other := live.Attempt, live.Attempt-1
+	snapshot := domain.AssignmentSnapshot{Instance: s.Client.Origin(), CourseID: 1, AssignmentID: 10, Points: domain.MustDecimal("20")}
+	s.resultsIndex = &resultsIndex{assignments: map[resultsAssignmentKey][]indexedResult{
+		{snapshot.Instance, 1, 10}: {{student: "s-5", attempt: attempt, posted: "Overall: 12/20\n\nOld feedback."}},
+	}}
+	live.Comments = []SubmissionComment{
+		{ID: 71, Comment: "Overall: 12/20\n\nOld feedback.", Attempt: &current},
+		{ID: 72, Comment: "Overall: 12/20\n\nOld feedback, edited by the teacher.", Attempt: &current},
+		{ID: 73, Comment: "Overall: 12/20\n\nOld feedback.", Attempt: &other},
+		{ID: 74, Comment: "Nice job today.", Attempt: &current},
+	}
+	basis := domain.Rubric{Title: "Basis", Criteria: []domain.Criterion{{ID: "c1", Description: "Evidence", Points: domain.MustDecimal("10")}}}
+	snapshot.Rubric = &basis
+	doc := &domain.ResultsDocument{Assignment: snapshot, Interpretation: domain.Interpretation{Mapping: "repeated", Rationale: "One response.", Components: []domain.Component{{Key: "answer", Label: "Answer", Weight: domain.MustDecimal("1")}}}}
+	row := &domain.StudentResult{Operation: "comment-only", CommentOnly: &domain.CommentOnlyOperation{Attempt: attempt, Components: []domain.ComponentScore{{Key: "answer", Evidence: "present", Criteria: []domain.CriterionScore{{CriterionID: "c1", Points: domain.MustDecimal("8")}}}}, Feedback: "New feedback."}}
+	source := postSource{student: workspace.Student{UserID: 5, Ref: "s-5"}}
+	if err := s.postCommentOnly(context.Background(), doc, row, domain.ValidatedStudent{Interpretation: doc.Interpretation}, source, live, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if writes != 1 || len(deleted) != 1 || !strings.HasSuffix(deleted[0], "/submissions/5/comments/71") || !strings.Contains(row.CommentOnly.Outcome.Message, "replaced 1 earlier scoring comment") {
+		t.Fatalf("writes=%d deleted=%v outcome=%#v", writes, deleted, row.CommentOnly.Outcome)
+	}
+	// A follow-up comment, such as class exemplars, replaces nothing.
+	deleted = nil
+	follow := &domain.StudentResult{Operation: "comment-only", CommentOnly: &domain.CommentOnlyOperation{Attempt: attempt, Header: "none", Feedback: "Class exemplars: ..."}}
+	if err := s.postCommentOnly(context.Background(), doc, follow, domain.ValidatedStudent{Interpretation: doc.Interpretation}, source, live, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(deleted) != 0 {
+		t.Fatalf("follow-up removed comments: %v", deleted)
+	}
+}

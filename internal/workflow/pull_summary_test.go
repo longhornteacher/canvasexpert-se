@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"canvasexpertse/internal/workspace"
 )
 
 func TestPullSummaryCountsObservedStatesAndSeparatesFetch(t *testing.T) {
@@ -71,5 +73,47 @@ func TestPullSummaryCountsObservedStatesAndSeparatesFetch(t *testing.T) {
 	report, e = s.PullWork(context.Background(), "TEST", "10")
 	if e != nil || report.FetchRequests != 0 || report.DiscoveryRequests != 3 || report.Students != 0 {
 		t.Fatalf("unnecessary fetch for skipped work: %#v %v", report, e)
+	}
+}
+
+func TestPullNamedStudentsSkipsTheRestOfTheClass(t *testing.T) {
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/enrollments"):
+			_ = json.NewEncoder(w).Encode([]Enrollment{
+				{UserID: 5, Type: "StudentEnrollment", State: "active", User: CanvasUser{ID: 5, Name: "Synthetic Five"}},
+				{UserID: 6, Type: "StudentEnrollment", State: "active", User: CanvasUser{ID: 6, Name: "Synthetic Six"}},
+			})
+		case strings.HasSuffix(r.URL.Path, "/submissions"):
+			_ = json.NewEncoder(w).Encode([]Submission{fixtureSubmission(5), fixtureSubmission(6)})
+		case strings.Contains(r.URL.Path, "/submissions/"):
+			t.Errorf("named-student pull fetched a student on their own: %s", r.URL.Path)
+			http.NotFound(w, r)
+		default:
+			_ = json.NewEncoder(w).Encode(fixtureAssignment())
+		}
+	})
+	report, e := s.PullWorkWithOptions(context.Background(), "TEST", "10", PullWorkOptions{Students: []string{"6"}})
+	if e != nil || report.Students != 1 || len(report.Packets) != 1 {
+		t.Fatalf("named pull: %#v %v", report, e)
+	}
+	store, e := workspace.OpenStudents(s.Root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	six, e := store.Upsert(s.Client.Origin(), 6, "Synthetic Six", "", "", "")
+	if e != nil || six.Alias == "" {
+		t.Fatalf("student 6 alias: %+v %v", six, e)
+	}
+	report, e = s.PullWorkWithOptions(context.Background(), "TEST", "10", PullWorkOptions{Students: []string{six.Alias}})
+	if e != nil || report.Students != 1 {
+		t.Fatalf("pull by alias: %#v %v", report, e)
+	}
+	if _, e = s.PullWorkWithOptions(context.Background(), "TEST", "10", PullWorkOptions{Students: []string{"Nobody"}}); e == nil || !strings.Contains(e.Error(), "not a student") {
+		t.Fatalf("unknown student accepted: %v", e)
+	}
+	if _, e = s.PullWorkWithOptions(context.Background(), "TEST", "10", PullWorkOptions{Session: true, Students: []string{"6"}}); e == nil {
+		t.Fatal("students with session was accepted")
 	}
 }

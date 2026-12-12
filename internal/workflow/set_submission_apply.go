@@ -82,16 +82,9 @@ func (s *Service) SetSubmission(ctx context.Context, in SetSubmissionInput) (Dir
 	var teacherID int64
 	for _, input := range in.Rows {
 		if input.Comment != "" {
-			var self struct {
-				ID int64 `json:"id"`
+			if teacherID, err = s.currentTeacherID(ctx); err != nil {
+				return report, err
 			}
-			if err := s.Client.Get(ctx, "/api/v1/users/self", &self); err != nil {
-				return report, fmt.Errorf("identify the current teacher for comment deduplication: %w", err)
-			}
-			if self.ID <= 0 {
-				return report, fmt.Errorf("Canvas did not identify the current teacher for comment deduplication")
-			}
-			teacherID = self.ID
 			break
 		}
 	}
@@ -390,4 +383,19 @@ func (s *Service) sendFollowingComment(ctx context.Context, row *DirectRow, path
 		return false
 	}
 	return true
+}
+
+// currentTeacherID identifies the token's user, so comment deduplication only
+// counts the teacher's own comments.
+func (s *Service) currentTeacherID(ctx context.Context) (int64, error) {
+	var self struct {
+		ID int64 `json:"id"`
+	}
+	if err := s.Client.Get(ctx, "/api/v1/users/self", &self); err != nil {
+		return 0, fmt.Errorf("identify the current teacher for comment deduplication: %w", err)
+	}
+	if self.ID <= 0 {
+		return 0, fmt.Errorf("Canvas did not identify the current teacher for comment deduplication")
+	}
+	return self.ID, nil
 }
