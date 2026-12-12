@@ -1,24 +1,14 @@
 # Review before anyone sees it
 
-Use this for content students will see: assignments, quizzes with their answer keys and rationales, Pages, tier supports, exemplars, rubrics, discussion prompts and scoring feedback. Run it on finished work before the check-in or report, and before any write when the request already included one. Family messages, Inbox replies, discussion replies and parent updates are not reviewed this way yet. The goal is the most reliable product for the fewest tokens: every fact proven against a source, every explanation sound, every teaching choice fit for this teacher and these students, and each helper reading only what its job needs.
+Use this for content students will see: assignments, quizzes with their answer keys and rationales, Pages, tier supports, exemplars, rubrics, discussion prompts and scoring feedback. Run it on finished work before the check-in or report, and before any write when the request already included one. Family messages, Inbox replies, discussion replies and parent updates are not reviewed this way yet. Short comments sent with a direct write (`set_submission`, `set_quiz_result`) skip the reviewers too: the teacher sees the exact text in the preview. Scoring feedback through `post_results` keeps the review. The goal is the most reliable product for the fewest tokens: every fact proven against a source, every explanation sound, every teaching choice fit for this teacher and these students, and each helper reading only what its job needs.
 
 When scoring a Major, review the tutorial retake you wrote from the aggregate of missed concepts, before creating it privately, against the original: each key against its own passage, questions aimed at the concepts students missed on the original, comparable demand and response types, and a length a typical student finishes in 20 to 30 minutes.
 
 ## Stakes: Major or Daily
 
-Match the review to the stakes. The gradebook has two assignment groups, Daily and Major, so read the category from the assignment's Canvas assignment group (or, for work not yet created, from the teacher's words). A **Major** (summative) gets the full review below; a **Daily** (formative: classwork, exit tickets, practice, warm-ups) gets the light review. When the group is neither, or unknown, use the full review. The teacher can set a different default in `Teacher_Override.md` ("always review everything fully", "treat unit checks as Majors").
-
-**Light review (Daily).** One author pass with no helper agents, no reviewers and no arbiter:
-
-- Fact-check your own product the way section 1 describes, against sources in hand: quotations and locations, keyed answers (recompute them), and in scoring every quotation from or claim about a student's own work. Fix or cut anything not found.
-- Read it once as the logic and pedagogy reviewers would, using their lists below, and fix what you find. Fast mistakes are likely in answer keys, directions that contradict the task, feedback that doesn't match the score, and similar work scored differently.
-- In scoring, spot-check about a quarter of the students, plus every student you were unsure about, every low-confidence score and every outlier against the class. Apply any pattern you find to everyone it affects.
-
-Escalate to the full review, for just the part concerned, when you were unsure about an item or a rubric reading, when a possible-AI-use flag needs a ruling (the arbiter rules on every flag, with its checked evidence), when a fact stays disputed, or when the teacher asks.
+Match the review to the stakes. The gradebook has two assignment groups, Daily and Major, so read the category from the assignment's Canvas assignment group (or, for work not yet created, from the teacher's words). Authoring a **Major** (summative) and its tutorial retake gets the four-helper review. Scoring feedback, whatever the stakes, and all other authored work, including a **Daily** (formative: classwork, exit tickets, practice, warm-ups), get the two-helper review. When the group of new work is neither, or unknown, use the four-helper review. The sizes are under Roles below. The teacher can set a different default in `Teacher_Override.md` ("always review everything fully", "treat unit checks as Majors").
 
 These do not scale down with stakes: nothing private in student-facing text, no unauthorized retake, correction or grade-increase promise, honest computed scores, and the Engine's identity and target checks.
-
-The roles and sections below describe the full review.
 
 ## Roles
 

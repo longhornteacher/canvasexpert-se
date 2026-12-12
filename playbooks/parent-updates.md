@@ -38,7 +38,7 @@ Do not add Due Soon, first/current score history, a complete inventory of passin
 - List **every current released assignment score below 70%** in that term, including a recorded zero. Set `below_percent: 70` in the draft; the Engine compares each released score to its points possible. Exactly 70% is not below 70: 34/50 is listed, 35/50 is not.
 - The report already uses published, student-visible, non-excused work and each student's own effective due date. An individualized deadline controls term membership.
 - Low-scoring work is listed whether or not it was turned in. A recorded zero does not prove that work was never submitted.
-- A zero from a course's late-work cutoff is not "not turned in" unless Canvas shows no submission; say the work came in after the course's limit, never guess.
+- A late-cutoff zero alone cannot show whether work was turned in. Use the submission status and the teacher’s policy. Never guess why the grade is zero.
 - The Engine uses the latest released grade. An earlier failing score raised to 70% or above is no longer listed.
 - An absent or unreleased grade is not a zero and is never listed as below 70.
 
@@ -49,13 +49,13 @@ The threshold applies to assignments, not the overall course average. Do not sup
 The report gives each row a `submission` value. Word them for families in `submission_labels`; the seed wording is:
 
 - `turned_in` → **Turned in**: Canvas records a submission or completed quiz attempt, including work that earned zero or lost late points.
-- `not_turned_in` → **Not turned in**: Canvas shows no submission for online work that is past due, or the work is marked missing with no positive grade, or the only grade is the course's minimum grade on work with no submission (say nothing was turned in and the minimum was entered; never call it earned).
+- `not_turned_in` → **Not turned in**. An explicit Canvas Missing status counts even with a positive grade. Canvas’s automatic missing flag counts without a positive grade. For older work, the saved course minimum with no submission still counts. Explain a minimum as a policy grade. Any other positive grade without a submission or an explicit Missing mark leaves the status unknown.
 - `no_online_submission` → **No online submission required**: paper or offline work. Physical work may have been turned in; it is never called unsubmitted for lacking an upload.
 - `unknown` → **Status unavailable**: the evidence cannot establish it, for example a positive grade on online work with no upload.
 
 ## The draft
 
-Save `drafts.json` beside the report with write_draft (schema 3; the exact fields are in engine_reference formats under "Parent update reports and drafts"):
+Save `drafts.json` beside the report with write_workspace_file (schema 3; the exact fields are in engine_reference formats under "Parent update reports and drafts"):
 
 - `subject` and `body` in Markdown. The body holds `{{assignment_table}}` once, on its own line, where the list goes. Write the links from context into the body, for example `[Skyward Family Access](URL) for official grades.`
 - `table`: `below_percent: 70`, `columns: ["assignment", "score"]`, a family-friendly label for each column, the four `submission_labels` above only if a `submission` column is added, and `empty_text` such as "No assignments below 70% this term." Add `course_headings` with each class's family-facing name when an update covers several classes.
@@ -70,7 +70,7 @@ Wording must not name or alias a student or contain an email address; the Engine
 2. **Pull.** Run pull_parent_report for the classes. Read the pseudonymized report, not private contact or roster files.
 3. **Draft.** Write the schema 3 draft described above. Do not calculate grades, recreate student matching or rewrite report facts.
 4. **Decide.** The Engine skips students with no listed assignment and holds any student whose class has unresolved evidence (`flags` in the report), so an incomplete list never goes out as complete. Tell the teacher about held students by alias and the specific reason.
-5. **Review.** Use start_parent_review, give the private URL to the teacher, and wait. The page shows each rendered email; only the teacher chooses Send or Outlook Drafts there. After completion, use review_status for outcomes and revisions. Never inspect the private page or addresses yourself.
+5. **Review.** Use start_local_ui with page family_review, give the private URL to the teacher, and wait. The page shows each rendered email; only the teacher chooses Send or Outlook Drafts there. After completion, use local_ui_status for outcomes and revisions. Never inspect the private page or addresses yourself.
 6. **Resume and report.** Preserve accepted sends and delivery history. Revise only held or revised work and resume the same run without resending completed emails. Report sent/drafted, skipped, held and failed counts.
 
 A run drafted in an older format is refused with a re-draft message; write a schema 3 draft for the same report.
