@@ -28,6 +28,9 @@ func TestPushQuizCreatesPairedRetake(t *testing.T) {
 			case r.Method == "GET" && r.URL.Path == "/api/v1/courses/1/assignments/40":
 				_, _ = io.WriteString(w, `{"id":40,"course_id":1,"name":"Essay Test","submission_types":["online_text_entry"]}`)
 			case r.Method == "GET" && r.URL.Path == "/api/v1/courses/1/assignments":
+				if q := r.URL.Query(); q.Get("per_page") != "100" || len(q["include[]"]) != 0 {
+					t.Errorf("retake pairing requested unnecessary assignment data: %v", q)
+				}
 				_, _ = io.WriteString(w, `[{"id":40,"course_id":1,"name":"Essay Test"}]`)
 			case r.Method == "GET" && r.URL.Path == "/api/quiz/v1/courses/1/quizzes":
 				_, _ = io.WriteString(w, `[]`)

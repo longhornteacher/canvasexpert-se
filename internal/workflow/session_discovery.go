@@ -1,11 +1,6 @@
 package workflow
 
-import (
-	"fmt"
-	"time"
-
-	"canvasexpertse/internal/workspace"
-)
+import "canvasexpertse/internal/workspace"
 
 func studentRefByCanvasID(students *workspace.StudentStore, instance string, userID int64) string {
 	for _, student := range students.Rows {
@@ -23,16 +18,4 @@ func containsString(values []string, target string) bool {
 		}
 	}
 	return false
-}
-
-// sessionTimingCandidate reports live lateness for scoring discovery.
-func (s *Service) sessionTimingCandidate(courseID, assignmentID int64, studentRef string, sub Submission) bool {
-	return timingCandidate(sub)
-}
-
-func validateDateTime(value, label string) error {
-	if _, err := time.Parse(time.RFC3339Nano, value); err != nil {
-		return fmt.Errorf("%s must be RFC3339: %w", label, err)
-	}
-	return nil
 }

@@ -479,7 +479,7 @@ func (s *Service) pullGroupAssignment(ctx context.Context, course domain.Course,
 			memberDoc.Comments = s.commentEvidence(ctx, relDir, st.Ref, sub)
 			if options.Session {
 				gradeHandled := s.groupSubmissionHandled(a, st.Ref, sub, snapshot)
-				needsTiming := !gradeHandled && s.sessionTimingCandidate(course.ID, a.ID, st.Ref, sub)
+				needsTiming := !gradeHandled && timingCandidate(sub)
 				switch {
 				case gradeHandled:
 					// Retain audience evidence without scheduling handled members for scoring or timing.

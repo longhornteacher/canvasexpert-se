@@ -62,7 +62,7 @@ func (s *Service) SetSubmission(ctx context.Context, in SetSubmissionInput) (Dir
 	}
 	for _, input := range in.Rows {
 		if input.Missing {
-			policy := s.courseLatePolicy(ctx, course.ID)
+			policy := s.courseMissingPolicy(ctx, course.ID)
 			switch {
 			case !policy.Known:
 				report.Notes = append(report.Notes, "Canvas's late policy could not be read")

@@ -42,7 +42,7 @@ func isRetake(a Assignment) bool {
 // the pairing. A retake without one (New Quiz instructions that did not keep
 // it) pairs by title, and only when exactly one non-retake assignment carries
 // the original's name, so two originals with one name never share a retake.
-// The pairing rule wants exactly one; callers hold on any other count.
+// No match permits creation; any match prevents a duplicate.
 func findRetakes(all []Assignment, original Assignment) []Assignment {
 	var out []Assignment
 	sameName := 0
@@ -64,8 +64,8 @@ func findRetakes(all []Assignment, original Assignment) []Assignment {
 	return out
 }
 
-func sweepAssignments(ctx context.Context, s *Service, courseID int64) ([]Assignment, error) {
+func retakeAssignments(ctx context.Context, s *Service, courseID int64) ([]Assignment, error) {
 	var result []Assignment
-	err := s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments?per_page=100&include[]=all_dates&include[]=overrides", courseID), &result)
+	err := s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments?per_page=100", courseID), &result)
 	return result, err
 }

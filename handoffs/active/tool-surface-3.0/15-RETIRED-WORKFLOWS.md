@@ -16,3 +16,9 @@ Work in `internal/workflow`. Check current references before deleting. Read the 
 ## Local proof
 
 Run the existing scoring discovery, missing-grade and retake authoring fixtures. Inspect the assignment-list request in the existing fake if it asserts query parameters. Keep coverage for ambiguous titles and duplicate prevention. Confirm the retired symbols have no remaining Go callers. Leave historical receipts, retired notes and past seeds intact.
+
+## Result — 2026-12-12
+
+Removed the retired wrappers and unused fields, kept the missing-policy lookup and its error distinction, and limited the paginated retake-pairing list to ordinary assignment data. The fake authoring fixture checks the request; existing pairing, discovery and direct-write fixtures pass. Retired symbols have no remaining Go references.
+
+`go test -count=1 ./...`, `go vet ./...` and `git diff --check` passed. No Canvas Live check was made.

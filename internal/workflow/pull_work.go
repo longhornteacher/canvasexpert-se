@@ -585,7 +585,7 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 				for i, sub := range detailed {
 					st := roster[i]
 					gradeHandled := handled[i]
-					needsTiming := options.Session && !gradeHandled && !a.NewQuiz && s.sessionTimingCandidate(course.ID, a.ID, st.Ref, sub)
+					needsTiming := options.Session && !gradeHandled && !a.NewQuiz && timingCandidate(sub)
 					if (options.Session || query == "") && gradeHandled {
 						summary.Handled++
 						continue

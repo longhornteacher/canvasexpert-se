@@ -549,8 +549,6 @@ func rubricCommentFacts(rubric *domain.Rubric, a *domain.Assessment) []ReviewFac
 	return facts
 }
 
-func compactText(s string) string { return strings.Join(strings.Fields(s), " ") }
-
 func lateSummary(t domain.LateTiming) string {
 	if t.Status != "late" {
 		return "not late"

@@ -404,7 +404,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 			if isRetake(original) {
 				return report, fmt.Errorf("assignment %d is itself a tutorial retake; name the original Major", set.RetakeFor)
 			}
-			all, e := sweepAssignments(ctx, s, course.ID)
+			all, e := retakeAssignments(ctx, s, course.ID)
 			if e != nil {
 				return report, e
 			}
