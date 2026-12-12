@@ -247,11 +247,14 @@ func (s *Service) PrepareAudience(ctx context.Context, nickname, path string, re
 		if set.Audience == nil {
 			return nil, fmt.Errorf("draft requires an audience intent")
 		}
-		rec := readSidecar(constrained)
+		rec, e := loadSidecar(constrained)
+		if e != nil {
+			return nil, e
+		}
 		if rec.Instance != "" && (rec.Instance != s.Client.Origin() || rec.CourseID != 0 && rec.CourseID != course.ID) {
 			return nil, fmt.Errorf("saved quiz sidecar belongs to a different Canvas/course")
 		}
-		return s.prepareQuizAudience(ctx, course, constrained, set.Audience, rec.AssignmentID)
+		return s.prepareQuizAudience(ctx, course, constrained, &rec, set.Audience, rec.AssignmentID)
 	default:
 		return nil, fmt.Errorf("audience preparation supports assignments, assignment-dates, course Pages and quizzes")
 	}

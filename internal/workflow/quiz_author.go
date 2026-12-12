@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"strconv"
@@ -254,12 +256,21 @@ func writeSidecar(path string, rec quizSidecar) error {
 
 func sidecarPath(path string) string { return path + ".cse.json" }
 
-func readSidecar(path string) quizSidecar {
+// loadSidecar reads the record beside a quiz file. Only a missing file starts a
+// new record; an unreadable or malformed one stops the caller before any write.
+func loadSidecar(path string) (quizSidecar, error) {
 	var s quizSidecar
-	if b, e := os.ReadFile(sidecarPath(path)); e == nil && json.Unmarshal(b, &s) == nil {
-		return s
+	b, e := os.ReadFile(sidecarPath(path))
+	if errors.Is(e, fs.ErrNotExist) {
+		return s, nil
 	}
-	return quizSidecar{}
+	if e != nil {
+		return s, fmt.Errorf("the saved quiz record %s could not be read, so nothing was changed: %w", sidecarPath(path), e)
+	}
+	if e = json.Unmarshal(b, &s); e != nil {
+		return quizSidecar{}, fmt.Errorf("the saved quiz record %s is damaged, so nothing was changed; restore it or ask before removing it: %w", sidecarPath(path), e)
+	}
+	return s, nil
 }
 
 // PushQuiz creates a New Quiz from a QuizForge file in the named course, or
@@ -292,7 +303,10 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 	items := q.itemPayloads()
 	report.ItemsTotal = len(items)
 	base := fmt.Sprintf("/api/quiz/v1/courses/%d/quizzes", course.ID)
-	rec := readSidecar(path)
+	rec, e := loadSidecar(path)
+	if e != nil {
+		return report, e
+	}
 	_, e = s.savedQuizCandidates()
 	if e != nil {
 		return report, e
@@ -322,7 +336,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 		}
 	}
 	rec.Instance, rec.CourseID = s.Client.Origin(), course.ID
-	if rec.Stages == nil {
+	if rec.Stages == nil { // older ordinary records omit stages
 		rec.Stages = &quizStages{}
 	}
 	if rec.Audience == nil {
@@ -411,7 +425,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 		quiz["points_possible"] = total
 		instructions := q.Instructions
 		if len(q.Tiers) > 0 {
-			pages, e := s.deliverQuizHub(ctx, q, course.ID, path, false)
+			pages, e := s.deliverQuizHub(ctx, q, course.ID, path, &rec, false)
 			report.Hub = HubSummary(pages)
 			if e != nil {
 				return report, fmt.Errorf("tier pages were not completed, so the quiz was not created: %w", e)
@@ -432,7 +446,6 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 		}
 		// Write-ahead marker (tier pages from the hub step are kept): a stop between the create
 		// and the saved ID leaves a trace the next run can match against the live quiz.
-		rec = readSidecar(path)
 		rec.Creating = title
 		if e = writeSidecar(path, rec); e != nil {
 			return report, e
@@ -445,7 +458,6 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 			return report, &canvas.Error{Kind: "uncertain", Uncertain: true}
 		}
 		fresh = true
-		rec = readSidecar(path) // hub delivery may have recorded tier pages
 		rec.AssignmentID, rec.Creating = id, ""
 		if e = writeSidecar(path, rec); e != nil {
 			report.AssignmentID = id
@@ -466,7 +478,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 	labels := q.scoredIDs()
 	// A tracked quiz resumes only unfinished stages; accepted items are
 	// never re-posted.
-	itemsAccepted := rec.Stages != nil && definite(rec.Stages.Items)
+	itemsAccepted := definite(rec.Stages.Items)
 	if itemsAccepted {
 		report.ItemsAdded = len(items)
 	}
@@ -519,7 +531,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 			report.ItemsAdded++
 		}
 	}
-	if rec.Stages != nil && !definite(rec.Stages.Items) {
+	if !itemsAccepted {
 		rec.Stages.Items = domain.ActionOutcome{Status: "succeeded"}
 		if e = writeSidecar(path, rec); e != nil {
 			return report, e
@@ -527,7 +539,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 	}
 	if len(q.Tiers) > 0 {
 		// Pages are verified again and published only when the quiz itself publishes.
-		pages, e := s.deliverQuizHub(ctx, q, course.ID, path, set.Published)
+		pages, e := s.deliverQuizHub(ctx, q, course.ID, path, &rec, set.Published)
 		report.Hub = HubSummary(pages)
 		if e != nil {
 			report.Status = "partial"
@@ -540,7 +552,7 @@ func (s *Service) PushQuiz(ctx context.Context, nickname, path string, options .
 		report.Message = "stopped after the items were added, before the quiz settings and publication, because the operation was cancelled or ran out of time. Rerun the same file to continue"
 		return report, nil
 	}
-	if complete, e := s.finishQuiz(ctx, course, id, set, &report, path, opts); e != nil {
+	if complete, e := s.finishQuiz(ctx, course, id, set, &report, path, &rec, opts); e != nil {
 		report.Status = "partial"
 		return report, e
 	} else if !complete {
@@ -728,25 +740,13 @@ func (q QuizForge) scoredIDs() []string {
 // finishQuiz applies assignment-level settings, the individual audience and
 // module placement once the items are safe. Each step is idempotent, so a rerun
 // repeats it harmlessly. Restricted quizzes and quizzes with saved requirements
-// record stages in the sidecar and resume unfinished work. Incomplete audiences
-// and unapplied saved accommodations hold publication.
-func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64, set QuizSettings, report *QuizPushReport, path string, opts QuizPushOptions) (bool, error) {
+// Every push records stages in the sidecar it loaded and resumes unfinished
+// work. Incomplete audiences and unapplied saved accommodations hold publication.
+func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64, set QuizSettings, report *QuizPushReport, path string, rec *quizSidecar, opts QuizPushOptions) (bool, error) {
 	courseID := course.ID
-	rec := readSidecar(path)
 	restricted := set.Audience != nil || rec.Audience != nil
-	var stages *quizStages
-	if restricted || rec.Stages != nil {
-		if rec.Stages == nil {
-			rec.Stages = &quizStages{}
-		}
-		stages = rec.Stages
-	}
-	save := func() error {
-		if stages != nil {
-			rec.Stages = stages
-		}
-		return writeSidecar(path, rec)
-	}
+	stages := rec.Stages
+	save := func() error { return writeSidecar(path, *rec) }
 	text := func(v string) *string {
 		if v == "" {
 			return nil
@@ -764,7 +764,7 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 	if set.OmitFromFinalGrade != nil {
 		fields["omit_from_final_grade"] = *set.OmitFromFinalGrade
 	}
-	settingsDone := stages != nil && definite(stages.Settings)
+	settingsDone := definite(stages.Settings)
 	if len(fields) > 0 && !settingsDone {
 		var a Assignment
 		if e := s.Client.Write(ctx, "PUT", fmt.Sprintf("/api/v1/courses/%d/assignments/%d", courseID, id), map[string]any{"assignment": fields}, &a); e != nil {
@@ -773,14 +773,14 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 		}
 		report.Published = a.Published
 	}
-	if stages != nil && !definite(stages.Settings) {
+	if !settingsDone {
 		stages.Settings = domain.ActionOutcome{Status: "succeeded"}
 		if e := save(); e != nil {
 			return false, e
 		}
 	}
 	if set.ModuleID > 0 {
-		moduleDone := stages != nil && definite(stages.Module)
+		moduleDone := definite(stages.Module)
 		if !moduleDone {
 			mods, e := s.listModuleItems(ctx, courseID, set.ModuleID)
 			if e != nil {
@@ -801,7 +801,7 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 				}
 			}
 		}
-		if stages != nil && !definite(stages.Module) {
+		if !moduleDone {
 			stages.Module = domain.ActionOutcome{Status: "succeeded"}
 			if e := save(); e != nil {
 				return false, e
@@ -816,7 +816,7 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 		if audience == nil {
 			audience = set.Audience
 		}
-		complete, e := s.applyQuizAudience(ctx, course, path, audience, id, stages)
+		complete, e := s.applyQuizAudience(ctx, course, path, rec, audience, id)
 		if e != nil {
 			report.Message = "items are in, but the individual audience was not applied; the quiz remains unpublished"
 			return false, e
@@ -827,35 +827,31 @@ func (s *Service) finishQuiz(ctx context.Context, course domain.Course, id int64
 		}
 		report.Audience = quizAudienceSummary(audience)
 	}
-	if stages != nil {
-		complete, e := s.guardSavedQuizPublication(ctx, course, id, set, opts.SkipAccommodations, &rec, report, save)
-		if e != nil {
-			report.Message = "Saved quiz accommodations could not be prepared; publication was held."
-			stages.Accommodations.Status = "held"
-			if saveErr := save(); saveErr != nil {
-				return false, saveErr
-			}
-			return false, e
+	complete, e := s.guardSavedQuizPublication(ctx, course, id, set, opts.SkipAccommodations, rec, report, save)
+	if e != nil {
+		report.Message = "Saved quiz accommodations could not be prepared; publication was held."
+		stages.Accommodations.Status = "held"
+		if saveErr := save(); saveErr != nil {
+			return false, saveErr
 		}
-		if !complete {
-			return false, nil
-		}
+		return false, e
 	}
-	if stages != nil && definite(stages.Publication) {
+	if !complete {
+		return false, nil
+	}
+	if definite(stages.Publication) {
 		report.Published = true
 	}
-	if set.Published && (stages == nil || !definite(stages.Publication)) {
+	if set.Published && !definite(stages.Publication) {
 		var a Assignment
 		if e := s.Client.Write(ctx, "PUT", fmt.Sprintf("/api/v1/courses/%d/assignments/%d", courseID, id), map[string]any{"assignment": map[string]any{"published": true}}, &a); e != nil {
 			report.Message = "items and requested module placement are in, but publication failed; rerun the same file"
 			return false, e
 		}
 		report.Published = a.Published
-		if stages != nil {
-			stages.Publication = domain.ActionOutcome{Status: "succeeded"}
-			if e := save(); e != nil {
-				return false, e
-			}
+		stages.Publication = domain.ActionOutcome{Status: "succeeded"}
+		if e := save(); e != nil {
+			return false, e
 		}
 	}
 	return true, nil

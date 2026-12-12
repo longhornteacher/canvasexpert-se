@@ -282,3 +282,62 @@ func TestPushQuizWithWrittenItemsKeepsOrderAndResumes(t *testing.T) {
 		t.Errorf("order/points wrong: %v %v", slugs, total)
 	}
 }
+
+// readSidecar is the tests' view of the saved record; a damaged one reads as empty.
+func readSidecar(path string) quizSidecar {
+	rec, _ := loadSidecar(path)
+	return rec
+}
+
+func TestPushQuizStopsOnDamagedReceipt(t *testing.T) {
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("must not reach Canvas: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(500)
+	})
+	path := writeQF(t, qfFixture)
+	damaged := []byte(`{"assignment_id": 55, "stages": {`)
+	if e := os.WriteFile(sidecarPath(path), damaged, 0o644); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := s.PushQuiz(t.Context(), "TEST", path); e == nil || !strings.Contains(e.Error(), "damaged") {
+		t.Fatalf("expected the damaged record to stop the push, got %v", e)
+	}
+	if b, _ := os.ReadFile(sidecarPath(path)); string(b) != string(damaged) {
+		t.Fatalf("damaged record was replaced: %s", b)
+	}
+}
+
+func TestPushQuizResumesOlderRecordWithoutStages(t *testing.T) {
+	var itemPosts, puts int
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/api/quiz/v1/courses/1/quizzes/55/items":
+			_, _ = io.WriteString(w, `[`+strings.TrimSuffix(strings.Repeat(`{},`, 8), ",")+`]`)
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/items"):
+			itemPosts++
+			_, _ = io.WriteString(w, `{"id":"1"}`)
+		case r.Method == "PUT" && r.URL.Path == "/api/v1/courses/1/assignments/55":
+			puts++
+			_, _ = io.WriteString(w, `{"id":55,"published":true}`)
+		case r.Method == "GET" && r.URL.Path == "/api/v1/courses/1/modules/9/items":
+			_, _ = io.WriteString(w, `[{"type":"Assignment","content_id":55}]`)
+		case strings.HasSuffix(r.URL.Path, "/external_tools/sessionless_launch"):
+			w.WriteHeader(404)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(404)
+		}
+	})
+	path := writeQF(t, qfFixture)
+	old := fmt.Sprintf(`{"assignment_id":55,"instance":%q,"course_id":1}`, s.Client.Origin())
+	if e := os.WriteFile(sidecarPath(path), []byte(old), 0o644); e != nil {
+		t.Fatal(e)
+	}
+	report, e := s.PushQuiz(t.Context(), "TEST", path)
+	if e != nil || report.Status != "completed" || itemPosts != 0 || puts != 1 || !report.Published {
+		t.Fatalf("older record resume wrong: %+v, %v items=%d puts=%d", report, e, itemPosts, puts)
+	}
+	if st := readSidecar(path).Stages; st == nil || !definite(st.Items) || !definite(st.Publication) {
+		t.Fatalf("stages were not recorded: %+v", st)
+	}
+}

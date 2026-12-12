@@ -87,11 +87,9 @@ func (q *QuizForge) hubTiers() []HubTier {
 
 // deliverQuizHub creates or verifies the tier pages. Pages are only published
 // when publish is true, which the caller sets after the quiz is complete.
-func (s *Service) deliverQuizHub(ctx context.Context, q QuizForge, courseID int64, path string, publish bool) ([]TierPage, error) {
-	rec := readSidecar(path)
+func (s *Service) deliverQuizHub(ctx context.Context, q QuizForge, courseID int64, path string, rec *quizSidecar, publish bool) ([]TierPage, error) {
 	return s.DeliverTierPages(ctx, courseID, q.hubTiers(), publish, rec.TierPages, func(pages []TierPage) error {
-		rec = readSidecar(path)
 		rec.TierPages = pages
-		return writeSidecar(path, rec)
+		return writeSidecar(path, *rec)
 	})
 }

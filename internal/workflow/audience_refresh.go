@@ -75,7 +75,10 @@ func (s *Service) refreshDocument(course domain.Course, path string) (*domain.Au
 		if e != nil {
 			return nil, 0, nil, e
 		}
-		rec := readSidecar(path)
+		rec, e := loadSidecar(path)
+		if e != nil {
+			return nil, 0, nil, e
+		}
 		if rec.AssignmentID <= 0 {
 			return nil, 0, nil, fmt.Errorf("refresh requires a saved quiz assignment identity")
 		}

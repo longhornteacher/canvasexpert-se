@@ -30,7 +30,7 @@ func (s *Service) quizAudienceTarget(ctx context.Context, courseID, assignmentID
 
 // prepareQuizAudience records the selected-club snapshot and the exact
 // assignment override baseline in the sidecar. It writes no Canvas state.
-func (s *Service) prepareQuizAudience(ctx context.Context, course domain.Course, path string, a *domain.Audience, assignmentID int64) (*domain.AudienceState, error) {
+func (s *Service) prepareQuizAudience(ctx context.Context, course domain.Course, path string, rec *quizSidecar, a *domain.Audience, assignmentID int64) (*domain.AudienceState, error) {
 	if a == nil {
 		return nil, fmt.Errorf("quiz audience intent is required")
 	}
@@ -61,9 +61,8 @@ func (s *Service) prepareQuizAudience(ctx context.Context, course domain.Course,
 		}
 	}
 	a.State = state
-	rec := readSidecar(path)
 	rec.Audience = a
-	if err = writeSidecar(path, rec); err != nil {
+	if err = writeSidecar(path, *rec); err != nil {
 		return nil, err
 	}
 	return state, nil
@@ -72,14 +71,15 @@ func (s *Service) prepareQuizAudience(ctx context.Context, course domain.Course,
 // applyQuizAudience restricts the quiz's associated assignment before
 // publication. It reuses the assignment audience path, so accepted and
 // uncertain writes are never replayed.
-func (s *Service) applyQuizAudience(ctx context.Context, course domain.Course, path string, a *domain.Audience, assignmentID int64, stages *quizStages) (bool, error) {
+func (s *Service) applyQuizAudience(ctx context.Context, course domain.Course, path string, rec *quizSidecar, a *domain.Audience, assignmentID int64) (bool, error) {
 	if a == nil {
 		return true, nil
 	}
-	if stages != nil && definite(stages.Audience) {
+	stages := rec.Stages
+	if definite(stages.Audience) {
 		return true, nil
 	}
-	if stages != nil && ambiguous(stages.Audience) {
+	if ambiguous(stages.Audience) {
 		return false, nil
 	}
 	live, err := s.quizAudienceTarget(ctx, course.ID, assignmentID)
@@ -87,26 +87,20 @@ func (s *Service) applyQuizAudience(ctx context.Context, course domain.Course, p
 		return false, err
 	}
 	save := func() error {
-		rec := readSidecar(path)
 		rec.Audience = a
-		if stages != nil {
-			rec.Stages = stages
-		}
-		return writeSidecar(path, rec)
+		return writeSidecar(path, *rec)
 	}
 	complete, err := s.applyAssignmentAudience(ctx, course, live, a, save)
 	if err != nil {
 		return false, err
 	}
-	if stages != nil {
-		if complete {
-			stages.Audience = domain.ActionOutcome{Status: "succeeded"}
-		} else if a.State != nil {
-			stages.Audience = a.State.Application
-		}
-		if err := save(); err != nil {
-			return false, err
-		}
+	if complete {
+		stages.Audience = domain.ActionOutcome{Status: "succeeded"}
+	} else if a.State != nil {
+		stages.Audience = a.State.Application
+	}
+	if err := save(); err != nil {
+		return false, err
 	}
 	return complete, nil
 }
