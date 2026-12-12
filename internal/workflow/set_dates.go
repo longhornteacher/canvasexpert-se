@@ -288,6 +288,82 @@ func effectiveField(t *time.Time, loc *time.Location) string {
 	return t.In(loc).Format(time.RFC3339)
 }
 
+func ownOverrideDates(o *AssignmentOverrideLive, loc *time.Location) *OwnOverrideDates {
+	if o == nil {
+		return nil
+	}
+	return &OwnOverrideDates{ID: o.ID, UnlockAt: ownOverrideField(o.UnlockAt, o.UnlockAtOverridden, loc), DueAt: ownOverrideField(o.DueAt, o.DueAtOverridden, loc), LockAt: ownOverrideField(o.LockAt, o.LockAtOverridden, loc)}
+}
+
+func ownOverrideMap(o *OwnOverrideDates) any {
+	if o == nil {
+		return nil
+	}
+	return map[string]any{"id": o.ID, "unlock_at": *o.UnlockAt, "due_at": *o.DueAt, "lock_at": *o.LockAt}
+}
+
+func datePointer(value string) *string { return &value }
+
+func decodeDatesOverrideResponse(response json.RawMessage, loc *time.Location) *OwnOverrideDates {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(response, &fields) != nil || fields == nil {
+		return nil
+	}
+	if wrapped, ok := fields["assignment_override"]; ok {
+		if json.Unmarshal(wrapped, &fields) != nil || fields == nil {
+			return nil
+		}
+		response = wrapped
+	}
+	var live AssignmentOverrideLive
+	if json.Unmarshal(response, &live) != nil || live.ID == 0 {
+		return nil
+	}
+	result := ownOverrideDates(&live, loc)
+	for _, field := range []struct {
+		key   string
+		value **string
+		flag  *bool
+	}{{"unlock_at", &result.UnlockAt, live.UnlockAtOverridden}, {"due_at", &result.DueAt, live.DueAtOverridden}, {"lock_at", &result.LockAt, live.LockAtOverridden}} {
+		_, hasDate := fields[field.key]
+		flag, hasFlag := fields[field.key+"_overridden"]
+		if !hasDate && (!hasFlag || string(flag) == "null" || field.flag == nil || *field.flag) {
+			*field.value = datePointer("unknown")
+		}
+	}
+	return result
+}
+
+func datesAction(remove bool, own *AssignmentOverrideLive, due, unlock, lock requestedDate) string {
+	if remove {
+		if own == nil {
+			return "nothing"
+		}
+		return "remove"
+	}
+	if own == nil {
+		return "create"
+	}
+	for _, f := range []struct {
+		d    requestedDate
+		raw  *string
+		flag *bool
+	}{{unlock, own.UnlockAt, own.UnlockAtOverridden}, {due, own.DueAt, own.DueAtOverridden}, {lock, own.LockAt, own.LockAtOverridden}} {
+		if !f.d.asked {
+			continue
+		}
+		set := f.raw != nil && *f.raw != ""
+		if f.flag != nil {
+			set = *f.flag
+		}
+		have := parseOptionalDue(f.raw)
+		if !set || f.d.none != (have == nil) || !f.d.none && !have.Equal(f.d.at) {
+			return "update"
+		}
+	}
+	return "nothing"
+}
+
 func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, due, unlock, lock requestedDate, assignment Assignment, userID int64, sectionIDs map[int64]bool, groupID int64, loc *time.Location, preview bool) DatesRow {
 	hold := func(reason string) DatesRow { row.Status, row.Reason = "held", reason; return row }
 
@@ -314,16 +390,13 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 		}
 	}
 	eff := effectiveDatesFor(assignment, userID, sectionIDs, groupID)
-	current := map[string]any{"unlock_at": effectiveField(eff.UnlockAt, loc), "due_at": effectiveField(eff.DueAt, loc), "lock_at": effectiveField(eff.LockAt, loc), "source": eff.Source, "own_override": nil}
+	current := DatesExpected{UnlockAt: datePointer(effectiveField(eff.UnlockAt, loc)), DueAt: datePointer(effectiveField(eff.DueAt, loc)), LockAt: datePointer(effectiveField(eff.LockAt, loc)), OwnOverride: ownOverrideDates(own, loc)}
+	row.Current = map[string]any{"unlock_at": *current.UnlockAt, "due_at": *current.DueAt, "lock_at": *current.LockAt, "source": eff.Source, "own_override": ownOverrideMap(current.OwnOverride)}
 	if eff.Override != nil {
-		current["override_id"] = eff.Override.ID
+		row.Current["override_id"] = eff.Override.ID
 	} else {
-		current["override_id"] = nil
+		row.Current["override_id"] = nil
 	}
-	if own != nil {
-		current["own_override"] = map[string]any{"id": own.ID, "unlock_at": *ownOverrideField(own.UnlockAt, own.UnlockAtOverridden, loc), "due_at": *ownOverrideField(own.DueAt, own.DueAtOverridden, loc), "lock_at": *ownOverrideField(own.LockAt, own.LockAtOverridden, loc)}
-	}
-	row.Current = current
 	requested := map[string]any{}
 	if input.Remove {
 		requested["remove"] = true
@@ -342,44 +415,15 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 	}
 	row.Requested = requested
 
-	// Already done.
-	if input.Remove {
-		if own == nil {
-			row.Status = "nothing"
-			return row
-		}
-	} else if own != nil {
-		same := true
-		for _, f := range []struct {
-			d    requestedDate
-			raw  *string
-			flag *bool
-		}{{unlock, own.UnlockAt, own.UnlockAtOverridden}, {due, own.DueAt, own.DueAtOverridden}, {lock, own.LockAt, own.LockAtOverridden}} {
-			if !f.d.asked {
-				continue
-			}
-			set := f.raw != nil && *f.raw != ""
-			if f.flag != nil {
-				set = *f.flag
-			}
-			if !set {
-				same = false
-				continue
-			}
-			have := parseOptionalDue(f.raw)
-			if f.d.none != (have == nil) || !f.d.none && !have.Equal(f.d.at) {
-				same = false
-			}
-		}
-		if same {
-			row.Status = "nothing"
-			return row
-		}
+	action := datesAction(input.Remove, own, due, unlock, lock)
+	if action == "nothing" {
+		row.Status = "nothing"
+		return row
 	}
 
 	// Freshness.
 	if input.Expected != nil {
-		if reason := datesBaselineMismatch(input.Expected, current); reason != "" {
+		if reason := datesBaselineMismatch(input.Expected, &current); reason != "" {
 			return hold("changed in Canvas since the preview: " + reason)
 		}
 	}
@@ -390,14 +434,14 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 	after.Overrides = append([]AssignmentOverrideLive(nil), assignment.Overrides...)
 	yes := true
 	switch {
-	case input.Remove:
+	case action == "remove":
 		for i := range after.Overrides {
 			if after.Overrides[i].ID == own.ID {
 				after.Overrides = append(after.Overrides[:i], after.Overrides[i+1:]...)
 				break
 			}
 		}
-	case own != nil:
+	case action == "update":
 		fields = map[string]any{}
 		preserveOverrideDates(fields, *own)
 		updated := *own
@@ -500,9 +544,9 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 	var response json.RawMessage
 	var err error
 	switch {
-	case input.Remove:
+	case action == "remove":
 		err = s.Client.WriteAccepted(ctx, http.MethodDelete, base+"/"+strconv.FormatInt(own.ID, 10), nil, &response)
-	case own != nil:
+	case action == "update":
 		err = s.Client.WriteAccepted(ctx, http.MethodPut, base+"/"+strconv.FormatInt(own.ID, 10), map[string]any{"assignment_override": fields}, &response)
 	default:
 		err = s.Client.WriteAccepted(ctx, http.MethodPost, base, map[string]any{"assignment_override": fields}, &response)
@@ -520,21 +564,11 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 	if input.Remove {
 		row.Observed["own_override"] = nil
 	} else {
-		var wrapper struct {
-			Override *AssignmentOverrideLive `json:"assignment_override"`
-		}
-		_ = json.Unmarshal(response, &wrapper)
-		o := wrapper.Override
+		o := decodeDatesOverrideResponse(response, loc)
 		if o == nil {
-			var direct AssignmentOverrideLive
-			if json.Unmarshal(response, &direct) == nil && direct.ID != 0 {
-				o = &direct
-			}
-		}
-		if o == nil || o.ID == 0 {
 			row.Observed["own_override"] = "unknown"
 		} else {
-			row.Observed["own_override"] = map[string]any{"id": o.ID, "unlock_at": *ownOverrideField(o.UnlockAt, o.UnlockAtOverridden, loc), "due_at": *ownOverrideField(o.DueAt, o.DueAtOverridden, loc), "lock_at": *ownOverrideField(o.LockAt, o.LockAtOverridden, loc)}
+			row.Observed["own_override"] = ownOverrideMap(o)
 		}
 	}
 	if fresh, err := GetSubmission(ctx, s.Client, assignment.CourseID, assignment.ID, userID); err != nil {
@@ -553,34 +587,34 @@ func (s *Service) setDatesRow(ctx context.Context, row DatesRow, input DateRow, 
 
 // datesBaselineMismatch compares the preview's current with Canvas now: the
 // effective dates and the student's own override.
-func datesBaselineMismatch(want *DatesExpected, current map[string]any) string {
+func datesBaselineMismatch(want, current *DatesExpected) string {
 	for _, f := range []struct {
-		key string
-		v   *string
-	}{{"unlock_at", want.UnlockAt}, {"due_at", want.DueAt}, {"lock_at", want.LockAt}} {
-		if now, _ := current[f.key].(string); !sameDateText(*f.v, now) {
-			return fmt.Sprintf("%s is now %s", f.key, now)
+		key       string
+		want, now *string
+	}{{"unlock_at", want.UnlockAt, current.UnlockAt}, {"due_at", want.DueAt, current.DueAt}, {"lock_at", want.LockAt, current.LockAt}} {
+		if !sameDateText(*f.want, *f.now) {
+			return fmt.Sprintf("%s is now %s", f.key, *f.now)
 		}
 	}
-	own, _ := current["own_override"].(map[string]any)
+	own := current.OwnOverride
 	switch {
 	case want.OwnOverride == nil && own != nil:
-		return fmt.Sprintf("the student now has their own override (id %v)", own["id"])
+		return fmt.Sprintf("the student now has their own override (id %v)", own.ID)
 	case want.OwnOverride != nil && own == nil:
 		return "the student's own override is gone"
 	case want.OwnOverride != nil:
-		if id, _ := own["id"].(int64); id != want.OwnOverride.ID {
-			return fmt.Sprintf("the student's own override is now id %v", own["id"])
+		if own.ID != want.OwnOverride.ID {
+			return fmt.Sprintf("the student's own override is now id %v", own.ID)
 		}
 		for _, f := range []struct {
-			key string
-			v   *string
-		}{{"unlock_at", want.OwnOverride.UnlockAt}, {"due_at", want.OwnOverride.DueAt}, {"lock_at", want.OwnOverride.LockAt}} {
-			if f.v == nil {
+			key       string
+			want, now *string
+		}{{"unlock_at", want.OwnOverride.UnlockAt, own.UnlockAt}, {"due_at", want.OwnOverride.DueAt, own.DueAt}, {"lock_at", want.OwnOverride.LockAt, own.LockAt}} {
+			if f.want == nil {
 				return "expected own_override is missing " + f.key
 			}
-			if now, _ := own[f.key].(string); !sameDateText(*f.v, now) {
-				return fmt.Sprintf("the own override's %s is now %s", f.key, now)
+			if !sameDateText(*f.want, *f.now) {
+				return fmt.Sprintf("the own override's %s is now %s", f.key, *f.now)
 			}
 		}
 	}

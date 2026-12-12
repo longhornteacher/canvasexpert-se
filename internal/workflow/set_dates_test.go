@@ -20,6 +20,7 @@ type datesCanvas struct {
 	bodies         []map[string]any
 	nextID         int
 	directResponse bool
+	sparseResponse bool
 }
 
 func newDatesCanvas() *datesCanvas {
@@ -118,7 +119,9 @@ func datesFixture(t *testing.T, d *datesCanvas) *Service {
 				}
 				d.ev("put:%d/%d", a, id)
 				d.bodies = append(d.bodies, body.Override)
-				if d.directResponse {
+				if d.sparseResponse {
+					write(map[string]any{"id": id, "due_at": o["due_at"]})
+				} else if d.directResponse {
 					write(o)
 				} else {
 					write(map[string]any{"id": id, "assignment_override": o})
@@ -146,6 +149,17 @@ func TestSetDatesReportsDirectCanvasResponseWithoutInventingOverride(t *testing.
 	}
 	if strings.Contains(strings.Join(row.Notes, ";"), "another override") {
 		t.Fatalf("invented cause for cached date: %+v", row.Notes)
+	}
+}
+
+func TestSetDatesSparseResponseKeepsUnknownFields(t *testing.T) {
+	d := newDatesCanvas()
+	d.sparseResponse = true
+	d.overrides[1] = []map[string]any{ov(501, []int{10}, map[string]any{"due_at": "2026-11-11T17:00:00Z"})}
+	rep := runDates(t, datesFixture(t, d), false, DateRow{Student: "10", AssignmentID: 1, DueAt: "2026-11-14T17:00:00Z"})
+	observed, ok := rep.Rows[0].Observed["own_override"].(map[string]any)
+	if !ok || observed["due_at"] != "2026-11-14T11:00:00-06:00" || observed["lock_at"] != "unknown" || observed["unlock_at"] != "unknown" {
+		t.Fatalf("sparse response invented fields: %+v", rep.Rows[0])
 	}
 }
 
@@ -309,6 +323,20 @@ func TestSetDatesStaleExpectedHoldsAndOtherAssignmentsStillApply(t *testing.T) {
 	}
 	if rep.Counts["held"] != 2 || rep.Counts["changed"] != 1 || fmt.Sprint(rep.Assignments) != "[1 7 8]" {
 		t.Fatalf("report = %+v", rep)
+	}
+}
+
+func TestSetDatesHoldsWhenOnlyOverrideIdentityChanges(t *testing.T) {
+	d := newDatesCanvas()
+	d.overrides[1] = []map[string]any{ov(501, []int{10}, map[string]any{"due_at": "2026-11-11T17:00:00Z"})}
+	svc := datesFixture(t, d)
+	row := DateRow{Student: "10", AssignmentID: 1, DueAt: "2026-11-14T17:00:00Z"}
+	preview := runDates(t, svc, true, row)
+	row.Expected = expectedFrom(t, preview.Rows[0])
+	d.overrides[1][0]["id"] = float64OrInt(502)
+	result := runDates(t, svc, false, row)
+	if result.Rows[0].Status != "held" || !strings.Contains(result.Rows[0].Reason, "override is now id 502") || len(d.events) != 0 {
+		t.Fatalf("changed override identity: %+v, writes=%v", result.Rows[0], d.events)
 	}
 }
 

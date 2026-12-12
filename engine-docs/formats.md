@@ -500,7 +500,7 @@ For timed quizzes, Time and a half adds half the timer and Double time adds the 
 {"course":"ELA7","preview":true,"rows":[{"student":"s17","assignment_id":42,"due_at":"2026-12-15T17:00:00-06:00"}]}
 ```
 
-Each row takes a student ref, alias or Canvas user ID and an assignment ID. Give one or more of `unlock_at`, `due_at` and `lock_at` as RFC3339 timestamps with offsets or `"none"` to clear. Omitted fields keep their values. Use `remove:true` alone to delete a personal override. Copy the preview row’s entire `current` object into `expected` for apply, including all three effective dates and `own_override` (null or the ID and three dates, where `unset` means inherited). A changed baseline holds a pending write. Review `resulting` for later section or group dates.
+Each row takes a student ref, alias or Canvas user ID and an assignment ID. Give one or more of `unlock_at`, `due_at` and `lock_at` as RFC3339 timestamps with offsets or `"none"` to clear. Omitted fields keep their values. Use `remove:true` alone to delete a personal override. Copy the preview row’s entire `current` object into `expected` for apply, including all three effective dates and `own_override` (null or the ID and three dates, where `unset` means inherited). A changed baseline holds a pending write. Review `resulting` for later section or group dates. After a write, an override field not established by Canvas's response is reported as `"unknown"`; it is not inferred from the request.
 
 ## Assignment and New Quiz edits
 

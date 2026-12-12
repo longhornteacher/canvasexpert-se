@@ -18,3 +18,9 @@ In `internal/workflow/set_dates.go`, the preview and readback paths build simila
 ## Local proof
 
 Run the existing `set_dates_test.go` cases, especially `TestSetDatesReportsDirectCanvasResponseWithoutInventingOverride`. Reuse a preview as the expected baseline, then change only the personal override ID and confirm the stale row makes no write. Retain coverage for one-field updates, section locks, removal and shared targets.
+
+## Result — 2026-12-12
+
+Preview and response use one typed personal override conversion; freshness compares typed dates and identity. The action decision and Canvas response decoding are separate, and sparse responses leave unobserved fields unknown. Fake-Canvas tests cover the changed-ID hold and sparse response along with the existing date cases.
+
+`go test -count=1 ./...`, `go vet ./...` and `git diff --check` passed. No Canvas Live check was made.
