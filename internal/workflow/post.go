@@ -527,16 +527,6 @@ func postReport(r domain.StudentResult) StudentPostReport {
 	return p
 }
 
-// effortFloor is the course's honest-effort floor, if the teacher set one.
-func (s *Service) effortFloor(courseID int64) *domain.Decimal {
-	for _, c := range s.Config.Courses {
-		if c.ID == courseID {
-			return c.EffortFloor
-		}
-	}
-	return nil
-}
-
 func holdGrade(g *domain.GradeOperation, message string) {
 	for _, o := range []*domain.ActionOutcome{&g.Outcomes.Rubric, &g.Outcomes.Grade, &g.Outcomes.Comment, &g.Outcomes.Late} {
 		if !definite(*o) {

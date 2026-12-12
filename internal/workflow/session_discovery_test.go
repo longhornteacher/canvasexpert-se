@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
@@ -35,118 +34,6 @@ func TestSubmissionNullableTimingAndDueFieldsPreservePresence(t *testing.T) {
 	observed := observedTiming(explicitTiming)
 	if !explicitTiming.LatePolicyStatusKnown || !explicitTiming.SecondsLateKnown || !explicitTiming.LateKnown || !hasCustomGradeStatus(explicitTiming) || observed == nil || !observed.CustomStatusKnown || !observed.HasCustomStatus {
 		t.Fatalf("returned current timing not represented: %+v / %+v", explicitTiming, observed)
-	}
-}
-
-func TestPrepareLateTimingAcceptsExactPacketAndOnTimeNeedsNoCalendar(t *testing.T) {
-	service, file, submitted := studentTimingFixture(t, &domain.ObservedTiming{StatusKnown: true, LateKnown: true, SecondsLateKnown: true, SecondsLate: 3600}, false)
-	prepared, err := service.PrepareLateTiming(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(prepared.Students) != 1 || prepared.Students[0].Status != "unchanged" || prepared.Students[0].Timing == nil || prepared.Students[0].Timing.Status != "none" {
-		t.Fatalf("expected an unchanged on-time proposal without a calendar: %+v", prepared)
-	}
-	if prepared.Students[0].Timing.SchoolTime.Attempt.SubmittedAt != submitted {
-		t.Fatalf("provenance does not match the selected packet attempt: %+v", prepared.Students[0].Timing.SchoolTime)
-	}
-}
-
-func TestPrepareLateTimingHoldsUnknownExplicitLateAndMismatchedAssignment(t *testing.T) {
-	lateStatus := "late"
-	late := observedTiming(Submission{Late: true, LateKnown: true, SecondsLate: 120, SecondsLateKnown: true, LatePolicyStatusKnown: true, LatePolicyStatus: &lateStatus})
-	service, file, _ := studentTimingFixture(t, late, false)
-	prepared, err := service.PrepareLateTiming(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := prepared.Students[0]; got.Status != "held" || got.Timing != nil {
-		t.Fatalf("unknown-origin explicit late must be held: %+v", got)
-	}
-
-	// A packet cannot lend a plausible attempt to a student document for a
-	// different assignment.
-	studentPath := filepath.Join(service.Root, "courses", "TEST", "unit", "student-work.md")
-	var work domain.StudentWorkDocument
-	if _, err = workspace.ReadDocument(studentPath, &work); err != nil {
-		t.Fatal(err)
-	}
-	work.AssignmentID = 999
-	if err = workspace.WriteDocument(studentPath, &work, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = service.PrepareLateTiming(file); err == nil {
-		t.Fatal("mismatched student-work assignment should be rejected")
-	}
-}
-
-func TestPrepareLateTimingGroupRequiresEveryMemberAndKeepsMemberProvenance(t *testing.T) {
-	service := &Service{Root: t.TempDir()}
-	group := domain.GroupWorkDocument{GroupID: 44, CourseID: 2, AssignmentID: 10, RosterComplete: true, PropagationAudienceComplete: true, SharedAssessmentStatus: "ready", Assignment: domain.AssignmentSnapshot{GradeGroupStudentsIndividually: boolPtr(false)}, PropagationAudience: []string{"stu_a", "stu_b"}}
-	observed := &domain.ObservedTiming{StatusKnown: true, LateKnown: true, Late: true, SecondsLateKnown: true}
-	for _, ref := range group.PropagationAudience {
-		group.Members = append(group.Members, domain.GroupWorkMember{StudentRef: ref, Attempt: 1, SubmittedAt: "2026-09-10T14:00:00Z", EffectiveDueAt: "2026-09-10T15:00:00Z", ObservedTiming: observed})
-	}
-	choice := func(ref string) LateTimingStudentDecision {
-		return LateTimingStudentDecision{StudentRef: ref, FirstGenuine: domain.AttemptRef{Attempt: 1, SubmittedAt: "2026-09-10T14:00:00Z"}}
-	}
-	result := service.prepareGroupTiming(group, LateTimingGroupDecision{GroupID: 44, Members: []LateTimingStudentDecision{choice("stu_a"), choice("stu_b")}})
-	if result.Status != "proposed" || result.Timing == nil || len(result.MemberSchoolTime) != 2 {
-		t.Fatalf("expected one shared action and per-member provenance: %+v", result)
-	}
-	if result.MemberSchoolTime["stu_b"].Attempt.Attempt != 1 || result.ObservedMembers["stu_a"].LateKnown != true {
-		t.Fatalf("shared result lost member identity or observation: %+v", result)
-	}
-	missing := service.prepareGroupTiming(group, LateTimingGroupDecision{GroupID: 44, Members: []LateTimingStudentDecision{choice("stu_a")}})
-	if missing.Status != "held" {
-		t.Fatalf("shared action requires choices for the full audience: %+v", missing)
-	}
-}
-
-func TestPrepareLateTimingFindsAcceptedLateProvenanceOutsideCourses(t *testing.T) {
-	status, submitted := "late", "2026-09-10T16:00:00Z"
-	baseline := &domain.ObservedTiming{StatusKnown: true, LatePolicyStatus: &status, LateKnown: true, Late: true, SecondsLateKnown: true, SecondsLate: 3600}
-	s, decisionPath, _ := studentTimingFixture(t, baseline, false)
-	if err := workspace.WriteTeacherDocument(s.Root, "context/school-calendar.md", workspace.SchoolCalendar{Schema: 1, Timezone: "America/Chicago", StartDate: "2026-08-01", EndDate: "2027-05-31"}, "Synthetic calendar"); err != nil {
-		t.Fatal(err)
-	}
-	var work domain.StudentWorkDocument
-	workPath := filepath.Join(s.Root, "courses", "TEST", "unit", "student-work.md")
-	if _, err := workspace.ReadDocument(workPath, &work); err != nil {
-		t.Fatal(err)
-	}
-	work.Current.Ref.SubmittedAt = submitted
-	if err := workspace.WriteDocument(workPath, &work, ""); err != nil {
-		t.Fatal(err)
-	}
-	var decisions LateTimingDecisionsDocument
-	if _, err := workspace.ReadDocument(filepath.Join(s.Root, filepath.FromSlash(decisionPath)), &decisions); err != nil {
-		t.Fatal(err)
-	}
-	decisions.Students[0].FirstGenuine = work.Current.Ref
-	if err := workspace.WriteDocument(filepath.Join(s.Root, filepath.FromSlash(decisionPath)), &decisions, ""); err != nil {
-		t.Fatal(err)
-	}
-	var packet domain.PacketDocument
-	if _, err := workspace.ReadDocument(filepath.Join(s.Root, filepath.FromSlash(decisions.Packet)), &packet); err != nil {
-		t.Fatal(err)
-	}
-	timing := domain.LateTiming{Status: "late", SecondsLate: 3600, DueAt: work.Current.EffectiveDueAt, Basis: "Confirmed first genuine submission", Observed: baseline, SchoolTime: &domain.SchoolTimeProvenance{Attempt: work.Current.Ref, SubmittedAt: submitted, Deadline: work.Current.EffectiveDueAt, Status: "late", SecondsLate: 3600}}
-	accepted := domain.ResultsDocument{Schema: 1, Kind: "results", Packet: decisions.Packet, Assignment: packet.Assignment, Students: []domain.StudentResult{{StudentRef: work.StudentRef, Operation: "late-only", LateOnly: &domain.LateOnlyOperation{Attempt: work.Current.Ref, LateTiming: timing, Outcome: domain.ActionOutcome{Status: "succeeded"}}}}}
-	if err := workspace.WriteDocument(filepath.Join(s.Root, "drafts", "accepted.yml"), &accepted, ""); err != nil {
-		t.Fatal(err)
-	}
-	prepared, err := s.PrepareLateTiming(decisionPath)
-	if err != nil || len(prepared.Students) != 1 || prepared.Students[0].Status != "unchanged" || prepared.Students[0].Timing == nil {
-		t.Fatalf("accepted late provenance lost: %+v err=%v", prepared, err)
-	}
-	accepted.Assignment.CourseID++
-	if err := workspace.WriteDocument(filepath.Join(s.Root, "drafts", "accepted.yml"), &accepted, ""); err != nil {
-		t.Fatal(err)
-	}
-	prepared, err = s.PrepareLateTiming(decisionPath)
-	if err != nil || prepared.Students[0].Status != "held" {
-		t.Fatalf("unrelated course authorized teacher-owned late status: %+v err=%v", prepared, err)
 	}
 }
 
@@ -300,76 +187,6 @@ func TestSessionPullDoesNotReReadOrRetimeAlreadyScoredWork(t *testing.T) {
 	}
 }
 
-func TestCalculateTimingCountsAccommodatedDeadlineWithoutChangingCanvasGuard(t *testing.T) {
-	attempt := domain.AttemptRef{Attempt: 1, SubmittedAt: "2026-10-16T18:30:00Z"}
-	observed := &domain.ObservedTiming{StatusKnown: true, LateKnown: true, SecondsLateKnown: true}
-	choice := LateTimingStudentDecision{FirstGenuine: attempt, AccommodatedDeadline: "2026-10-16T19:00:00Z", AccommodationBasis: "IEP extended deadline"}
-	s := &Service{Root: t.TempDir()}
-	timing, reason := s.calculateTiming(choice, "2026-10-16T18:00:00Z", observed, []domain.AttemptWork{{Ref: attempt}}, attempt)
-	if reason != "" || timing == nil {
-		t.Fatalf("accommodated on-time work should prepare without a calendar: reason=%q timing=%+v", reason, timing)
-	}
-	if timing.Status != "none" || timing.SecondsLate != 0 || timing.DueAt != "2026-10-16T18:00:00Z" || timing.Basis != "IEP extended deadline" {
-		t.Fatalf("Canvas due date must remain the write guard and the accommodation basis must be kept: %+v", timing)
-	}
-	if timing.SchoolTime == nil || timing.SchoolTime.Deadline != "2026-10-16T19:00:00Z" || timing.SchoolTime.Attempt != attempt {
-		t.Fatalf("counted deadline provenance should use the accommodated deadline: %+v", timing.SchoolTime)
-	}
-}
-
-func TestPrepareLateTimingUsesEstablishedExtraTimeDeadlineOnce(t *testing.T) {
-	const extended = "2026-10-16T16:00:00-05:00" // synthetic rule: one additional school day
-	for _, tc := range []struct{ name, canvasDue, basis string }{
-		{"allowance outside Canvas", "2026-10-15T16:00:00-05:00", "Synthetic standing allowance adds one school day; Canvas still has the base date."},
-		{"Canvas already includes allowance", extended, "Synthetic standing allowance is already included in Canvas; use that deadline once."},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			observed := &domain.ObservedTiming{StatusKnown: true, LateKnown: true, Late: true, SecondsLateKnown: true, SecondsLate: 400000}
-			service, file, _ := studentTimingFixture(t, observed, false)
-			calendar := workspace.SchoolCalendar{Schema: 1, Timezone: "America/Chicago", StartDate: "2026-08-01", EndDate: "2027-05-31", NonSchoolDates: []string{"2026-10-19"}}
-			if err := workspace.WriteTeacherDocument(service.Root, "context/school-calendar.md", calendar, "Synthetic calendar with Monday off."); err != nil {
-				t.Fatal(err)
-			}
-			studentPath := filepath.Join(service.Root, "courses", "TEST", "unit", "student-work.md")
-			var work domain.StudentWorkDocument
-			if _, err := workspace.ReadDocument(studentPath, &work); err != nil {
-				t.Fatal(err)
-			}
-			work.ExtraTime = boolPtr(true)
-			first := domain.AttemptRef{Attempt: 1, SubmittedAt: "2026-10-20T16:30:00-05:00"}
-			work.Current.Ref = domain.AttemptRef{Attempt: 2, SubmittedAt: "2026-10-21T16:30:00-05:00"}
-			work.Current.EffectiveDueAt = tc.canvasDue
-			work.Prior = []domain.AttemptWork{{Ref: first, ReadableText: "First genuine academic response."}}
-			if err := workspace.WriteDocument(studentPath, work, ""); err != nil {
-				t.Fatal(err)
-			}
-			var decisions LateTimingDecisionsDocument
-			decisionPath := filepath.Join(service.Root, filepath.FromSlash(file))
-			if _, err := workspace.ReadDocument(decisionPath, &decisions); err != nil {
-				t.Fatal(err)
-			}
-			decisions.Students[0].FirstGenuine = first
-			decisions.Students[0].AccommodatedDeadline = extended
-			decisions.Students[0].AccommodationBasis = tc.basis
-			if err := workspace.WriteDocument(decisionPath, decisions, ""); err != nil {
-				t.Fatal(err)
-			}
-			prepared, err := service.PrepareLateTiming(file)
-			if err != nil || len(prepared.Students) != 1 {
-				t.Fatalf("preparation=%+v err=%v", prepared, err)
-			}
-			row := prepared.Students[0]
-			if row.Status != "proposed" || row.Timing == nil || row.Timing.Status != "late" || row.Timing.SecondsLate != 88200 || row.Timing.DueAt != tc.canvasDue || row.Timing.Basis != tc.basis {
-				t.Fatalf("allowance must be counted once without replacing Canvas's write guard: %+v", row)
-			}
-			provenance := row.Timing.SchoolTime
-			if provenance == nil || provenance.Deadline != extended || provenance.Attempt != first || len(provenance.SkippedDates) != 3 {
-				t.Fatalf("weekend/holiday or first-genuine provenance lost: %+v", provenance)
-			}
-		})
-	}
-}
-
 func mustRel(t *testing.T, root, path string) string {
 	t.Helper()
 	rel, err := filepath.Rel(root, path)
@@ -377,32 +194,4 @@ func mustRel(t *testing.T, root, path string) string {
 		t.Fatal(err)
 	}
 	return filepath.ToSlash(rel)
-}
-
-func studentTimingFixture(t *testing.T, observed *domain.ObservedTiming, invisible bool) (*Service, string, string) {
-	t.Helper()
-	root := t.TempDir()
-	unitDir := filepath.Join(root, "courses", "TEST", "unit")
-	if err := os.MkdirAll(unitDir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	submitted := time.Date(2026, 9, 10, 14, 0, 0, 0, time.UTC).Format(time.RFC3339)
-	visible := !invisible
-	work := domain.StudentWorkDocument{Schema: 1, Kind: "student-work", StudentRef: "stu_a", AssignmentID: 10, AssignmentVisible: &visible, Current: domain.AttemptWork{Ref: domain.AttemptRef{Attempt: 1, SubmittedAt: submitted}, ObservedTiming: observed, EffectiveDueAt: "2026-09-10T15:00:00Z"}}
-	studentPath := filepath.Join(unitDir, "student-work.md")
-	if err := workspace.WriteDocument(studentPath, &work, ""); err != nil {
-		t.Fatal(err)
-	}
-	points, _ := domain.ParseDecimal("100")
-	assignment := domain.AssignmentSnapshot{Instance: "https://canvas.example.edu", CourseID: 2, AssignmentID: 10, Title: "Unit", Points: points, SubmissionTypes: []string{"online_text_entry"}}
-	packet := domain.PacketDocument{Schema: 1, Kind: "packet", Course: "TEST", Assignment: assignment, Students: []string{"courses/TEST/unit/student-work.md"}}
-	if err := workspace.WriteDocument(filepath.Join(unitDir, "packet.md"), &packet, ""); err != nil {
-		t.Fatal(err)
-	}
-	decision := LateTimingDecisionsDocument{Schema: 1, Kind: "late-timing-decisions", Packet: "courses/TEST/unit/packet.md", Students: []LateTimingStudentDecision{{StudentRef: "stu_a", FirstGenuine: domain.AttemptRef{Attempt: 1, SubmittedAt: submitted}}}}
-	decisionPath := filepath.Join(unitDir, "decisions.md")
-	if err := workspace.WriteDocument(decisionPath, &decision, ""); err != nil {
-		t.Fatal(err)
-	}
-	return &Service{Root: root, Config: domain.CourseConfig{Instance: assignment.Instance, Courses: []domain.Course{{Nickname: "TEST", ID: 2}}}}, "courses/TEST/unit/decisions.md", submitted
 }

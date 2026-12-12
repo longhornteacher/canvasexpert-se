@@ -3,6 +3,7 @@ package workflow
 import (
 	"bytes"
 	"path/filepath"
+	"strings"
 
 	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workspace"
@@ -15,11 +16,11 @@ type resultsAssignmentKey struct {
 }
 
 type indexedResult struct {
-	student                                     string
-	attempt                                     domain.AttemptRef
-	academic, comment                           bool
-	timing                                      *domain.LateTiming
-	timingRecord, timingOrigin, timingCompleted bool
+	student           string
+	attempt           domain.AttemptRef
+	academic, comment bool
+	timing            *domain.LateTiming
+	timingCompleted   bool
 }
 
 // resultsIndex contains only completion/provenance facts. Build it once for an
@@ -65,7 +66,7 @@ func loadResultsIndex(root string) *resultsIndex {
 			var doc domain.ResultsDocument
 			if decodeIndexedDocument(encoded, &doc) {
 				for _, row := range doc.Students {
-					index.addStudent(key, row, true, true)
+					index.addStudent(key, row, true)
 				}
 			}
 			return nil
@@ -112,23 +113,20 @@ func loadResultsIndex(root string) *resultsIndex {
 				}
 				var timing *domain.LateTiming
 				var provenance domain.SchoolTimeProvenance
-				var hasProvenance, record bool
+				var hasProvenance bool
 				if group.Operation == "late-only" && group.LateOnly != nil && group.LateOnly.Outcome.Status == "succeeded" {
 					timing = &group.LateOnly.LateTiming
 					provenance, hasProvenance = group.LateOnly.MemberSchoolTime[ref]
-					record = true
 				} else if group.Operation == "grade" && group.Grade != nil && group.Grade.LateTiming != nil && group.Grade.Outcomes.Late.Status == "succeeded" {
 					timing = group.Grade.LateTiming
 					provenance, hasProvenance = group.Grade.MemberSchoolTime[ref]
-					record = provenance.Attempt.Attempt > 0
 				}
 				if timing != nil {
-					row := indexedResult{student: ref, attempt: attempt, timingRecord: record}
+					row := indexedResult{student: ref, attempt: attempt}
 					if hasProvenance {
 						memberTiming := *timing
 						memberTiming.SchoolTime = &provenance
 						row.timing = &memberTiming
-						row.timingOrigin = true
 						row.timingCompleted = provenance.Status == timing.Status && provenance.SecondsLate == timing.SecondsLate
 					}
 					index.assignments[key] = append(index.assignments[key], row)
@@ -137,7 +135,7 @@ func loadResultsIndex(root string) *resultsIndex {
 			for _, row := range group.Students {
 				// Legacy timing-origin lookup requires membership in the result's
 				// audience; timing completion can still use an individual row.
-				index.addStudent(key, row, false, containsString(group.MemberRefs, row.StudentRef))
+				index.addStudent(key, row, false)
 			}
 		}
 		return nil
@@ -156,7 +154,7 @@ func decodeIndexedDocument(encoded []byte, target any) bool {
 	return decoder.Decode(target) == nil
 }
 
-func (index *resultsIndex) addStudent(key resultsAssignmentKey, row domain.StudentResult, academic, timingAudience bool) {
+func (index *resultsIndex) addStudent(key resultsAssignmentKey, row domain.StudentResult, academic bool) {
 	item := indexedResult{student: row.StudentRef}
 	switch {
 	case row.Operation == "grade" && row.Grade != nil:
@@ -181,8 +179,6 @@ func (index *resultsIndex) addStudent(key resultsAssignmentKey, row domain.Stude
 		return
 	}
 	item.timingCompleted = item.timing != nil
-	item.timingRecord = timingAudience && item.timing != nil
-	item.timingOrigin = item.timingRecord
 	index.assignments[key] = append(index.assignments[key], item)
 }
 
@@ -242,20 +238,7 @@ func (index *resultsIndex) completedCommentOnlyHint(id int64, ref string, sub Su
 	return false
 }
 
-func (index *resultsIndex) acceptedTimingRecordExists(instance string, courseID, assignmentID int64, ref string, current domain.AttemptRef) bool {
-	for _, row := range index.assignments[resultsAssignmentKey{instance, courseID, assignmentID}] {
-		if row.student == ref && row.timingRecord && sameAttempt(row.attempt, current) {
-			return true
-		}
-	}
-	return false
-}
-
-func (index *resultsIndex) acceptedTimingOrigin(instance string, courseID, assignmentID int64, ref string, current, source domain.AttemptRef, observed domain.ObservedTiming) bool {
-	for _, row := range index.assignments[resultsAssignmentKey{instance, courseID, assignmentID}] {
-		if row.student == ref && row.timingOrigin && sameAttempt(row.attempt, current) && acceptedTimingMatches(*row.timing, source, observed) {
-			return true
-		}
-	}
-	return false
+func workspacePathUnderCourses(path string) bool {
+	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(path)))
+	return !filepath.IsAbs(path) && clean != "courses" && strings.HasPrefix(clean, "courses/") && !strings.Contains(clean, "../")
 }

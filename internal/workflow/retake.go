@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -63,37 +64,8 @@ func findRetakes(all []Assignment, original Assignment) []Assignment {
 	return out
 }
 
-// retakeFor resolves the one retake for an original, or explains why not.
-func retakeFor(all []Assignment, original Assignment) (Assignment, error) {
-	found := findRetakes(all, original)
-	switch len(found) {
-	case 1:
-		return found[0], nil
-	case 0:
-		return Assignment{}, fmt.Errorf("no tutorial retake is paired with %q (assignment %d)", original.Name, original.ID)
-	}
-	var ids []string
-	for _, a := range found {
-		ids = append(ids, strconv.FormatInt(a.ID, 10))
-	}
-	return Assignment{}, fmt.Errorf("%d tutorial retakes are paired with %q (%s); delete or fix all but one", len(found), original.Name, strings.Join(ids, ", "))
-}
-
-// releasedRetakeOriginals is the set of assignment IDs whose retake has been
-// released to students (published, as retake assign leaves it). A retake
-// prepared privately during scoring stays unpublished and does not count: it
-// is not yet a replacement opportunity.
-func releasedRetakeOriginals(all []Assignment) map[int64]bool {
-	out := map[int64]bool{}
-	for _, a := range all {
-		if isRetake(a) {
-			continue
-		}
-		for _, r := range findRetakes(all, a) {
-			if r.Published {
-				out[a.ID] = true
-			}
-		}
-	}
-	return out
+func sweepAssignments(ctx context.Context, s *Service, courseID int64) ([]Assignment, error) {
+	var result []Assignment
+	err := s.Client.List(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments?per_page=100&include[]=all_dates&include[]=overrides", courseID), &result)
+	return result, err
 }

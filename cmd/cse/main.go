@@ -86,12 +86,6 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   audience-report COURSE [--module TITLE|ID] Show who can see each module and item; flags items in several modules
   set-file-access COURSE FILE_ID --access course|hidden|locked Change an existing course file's access
   pull-work [COURSE [ASSIGNMENT]] [--group ID] [--session [--list]] Pull scoring-session work; no scope uses current courses; --list only lists assignments with work to score
-  prepare-late-timing FILE  Check first-genuine choices from a packet and propose late-only timing changes; never writes to Canvas
-  late-sweep COURSE [--period NAME] Recompute a course's late marks in school time (weekends, closures, saved absences and extra days) and save late-only results to post; never writes to Canvas
-  personal-dates COURSE [ASSIGNMENT_ID] [--preview] Give students their own Canvas due and lock dates for saved extra time and an absence on the due date; on-time work stays open through a correction window only when the teacher configured one; dates only move later
-  retake assign COURSE ORIGINAL_ID [--preview] Assign a Major's tutorial retake to every student who failed the original, each with their own deadline counted from the day their grade was posted; reports each student and what was done
-  retake apply COURSE ORIGINAL_ID [--preview] [--genuine REF ...] Apply scored tutorial retakes to the original grades: capped at the retake cap, never lowering, one comment each; --genuine names students whose written retake was an honest attempt. Run it twice: the first run saves the reviewed values, the second writes them
-  carry-grades COURSE TARGET_ID SOURCE_ID [SOURCE_ID ...] [--preview] Copy each student's entered score from the one source assignment they have a score on into one gradebook column (a bridge), scaled to its points; never lowers a grade and enters nothing for a student without exactly one score. Run it twice: the first run saves the reviewed values, the second writes them
   clear-work COURSE ASSIGNMENT_ID [--grades] [--comments] [--preview] Remove the entered grade and the teacher's own comments on each student's submission (never a student's own comments); preview writes nothing, otherwise each student is read back afterward
   set-submission --input PATH|- [--preview] Write grade, lateness, Missing status, excuse and comment for named students or groups on an ordinary assignment or graded discussion; JSON rows are in engine_reference; preview shows current and new values
   set-quiz-result --input PATH|- [--preview] Set New Quiz item points, item comments and fudge points in one save per student, keeping everything not named; JSON rows are in engine_reference; preview shows current, new and the quiz total
@@ -546,7 +540,7 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		return 0
 	}
-	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull": true, "push": true, "rubrics": true, "page-history": true, "upload-file": true, "prepare-audience": true, "pull-work": true, "prepare-late-timing": true, "parent-report": true, "school-calendar": true, "gradebook-facts": true, "late-sweep": true, "personal-dates": true, "retake": true, "carry-grades": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "set-dates": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "audience-report": true, "set-file-access": true, "replace-text": true}
+	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull": true, "push": true, "rubrics": true, "page-history": true, "upload-file": true, "prepare-audience": true, "pull-work": true, "parent-report": true, "school-calendar": true, "gradebook-facts": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "set-dates": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "audience-report": true, "set-file-access": true, "replace-text": true}
 	if !known[cmd] {
 		return fail(inputError(fmt.Errorf("unknown command %q; run cse help", cmd)), progress)
 	}
@@ -791,8 +785,6 @@ func validateDocument(path string, roots ...string) error {
 		target = &domain.PacketDocument{}
 	case "student-work":
 		target = &domain.StudentWorkDocument{}
-	case "late-timing-decisions":
-		target = &workflow.LateTimingDecisionsDocument{}
 	default:
 		switch filepath.Base(path) {
 		case "courses.md":
@@ -818,9 +810,6 @@ func validateDocument(path string, roots ...string) error {
 		_, e = workspace.ReadDocument(path, target)
 	}
 	if e == nil {
-		if d, ok := target.(*workflow.LateTimingDecisionsDocument); ok {
-			e = d.Validate()
-		}
 		if _, ok := target.(*domain.AssignmentDocument); ok {
 			var doc domain.AssignmentDocument
 			body, readErr := workspace.ReadDocument(path, &doc)

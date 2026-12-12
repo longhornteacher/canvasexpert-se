@@ -61,9 +61,6 @@ func TestResultsIndexKeepsOneOperationSnapshotAndExactCompletionIdentity(t *test
 	if index.completedCommentOnlyHint(10, "feedback", sub, snapshot) {
 		t.Fatal("feedback without scores must not suppress unscored quiz work")
 	}
-	if !operation.acceptedTimingRecordExists(2, 10, "timed", current) || !operation.acceptedTimingOrigin(2, 10, "timed", current, source, domain.ObservedTiming{}) {
-		t.Fatal("timing completion/provenance must use the indexed operation snapshot")
-	}
 	for _, changed := range []domain.AssignmentSnapshot{
 		{Instance: "https://other.example", CourseID: 2, AssignmentID: 10},
 		{Instance: snapshot.Instance, CourseID: 3, AssignmentID: 10},
@@ -131,12 +128,6 @@ func TestResultsIndexSharedTimingUsesPacketMemberAttempt(t *testing.T) {
 			want := groupResultsContainCompletedGrade(root, path, snapshot, 10, ref, sub)
 			if got := index.completedHint(10, ref, sub, snapshot); got != want {
 				t.Fatalf("shared academic completion differs: %s attempt %d got=%v want=%v", ref, attempt, got, want)
-			}
-			if got := index.acceptedTimingRecordExists(snapshot.Instance, 2, 10, ref, attemptRef(sub)); got != want {
-				t.Fatalf("shared timing record must follow the packet member attempt: %s attempt %d", ref, attempt)
-			}
-			if got := index.acceptedTimingOrigin(snapshot.Instance, 2, 10, ref, attemptRef(sub), source, domain.ObservedTiming{}); got != want {
-				t.Fatalf("shared timing origin must follow the packet member attempt: %s attempt %d", ref, attempt)
 			}
 		}
 	}
@@ -214,4 +205,13 @@ func groupResultCurrentAttempt(root, packetPath string, groupID int64, studentRe
 		}
 	}
 	return false
+}
+
+func findGroupPacketEntry(packet domain.GroupPacketDocument, groupID int64) *domain.GroupPacketEntry {
+	for i := range packet.Groups {
+		if packet.Groups[i].GroupID == groupID {
+			return &packet.Groups[i]
+		}
+	}
+	return nil
 }

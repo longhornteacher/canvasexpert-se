@@ -31,7 +31,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			return fail(inputError(e), progress)
 		}
 	}
-	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 2}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "prepare-late-timing": {1, 1}, "late-sweep": {1, 3}, "personal-dates": {1, 3}, "retake": {3, 200}, "carry-grades": {3, 200}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "set-dates": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
+	arities := map[string][2]int{"courses": {0, 0}, "modules": {1, 1}, "external-resources": {1, 5}, "inbox-list": {0, 6}, "inbox-read": {1, 2}, "inbox-reply": {4, 4}, "inbox-send": {4, 200}, "inbox-set-state": {3, 200}, "groups": {1, 6}, "push": {1, 2}, "rubrics": {1, 2}, "page-history": {2, 6}, "upload-file": {3, 12}, "prepare-audience": {2, 3}, "pull-work": {0, 6}, "clear-work": {2, 6}, "pull:group_set": {2, 2}, "pull:group_memberships": {2, 2}, "pull:page": {2, 4}, "pull:quiz": {2, 2}, "pull:rubric": {2, 2}, "pull:discussion": {2, 4}, "pull:assignment": {2, 2}, "pull:assignment_dates": {2, 2}, "set-submission": {1, 3}, "set-quiz-result": {1, 3}, "set-dates": {1, 3}, "parent-report": {1, 200}, "school-calendar": {1, 3}, "gradebook-facts": {1, 3}, "copy-module": {3, 200}, "copy-assignment": {3, 8}, "family-contact-prepare": {1, 1}, "parent-review": {1, 1}, "student-report": {1, 1}, "post": {1, 1}, "push-quiz": {2, 3}, "api": {1, 1}, "tags": {1, 1}, "quiz-accommodations": {3, 4}, "set-tags": {1, 2}, "assign-to": {1, 2}, "audience-report": {1, 3}, "set-file-access": {2, 4}, "replace-text": {5, 200}}
 	n := arities[cmd]
 	if len(args) < n[0] || len(args) > n[1] {
 		return fail(inputError(fmt.Errorf("wrong arguments for %s; run cse help", cmd)), progress)
@@ -140,18 +140,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 	var config domain.CourseConfig
 	if _, e := workspace.ReadTeacherDocument(root, "context/courses.md", &config); e != nil {
 		return fail(inputError(e), progress)
-	}
-	if cmd == "prepare-late-timing" {
-		prepared, e := (&workflow.Service{Root: root, Config: config}).PrepareLateTiming(args[0])
-		if e != nil {
-			return fail(inputError(e), progress)
-		}
-		encoded, e := json.MarshalIndent(prepared, "", "  ")
-		if e != nil {
-			return fail(e, progress)
-		}
-		fmt.Fprintln(out, string(encoded))
-		return 0
 	}
 	credential, e := platform.LoadCredential()
 	if e != nil {
@@ -829,95 +817,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if code != 0 {
 			return code
 		}
-	case "personal-dates":
-		var assignmentID int64
-		preview := false
-		for _, arg := range args[1:] {
-			if arg == "--preview" {
-				preview = true
-				continue
-			}
-			id, convErr := strconv.ParseInt(arg, 10, 64)
-			if convErr != nil || id <= 0 || assignmentID != 0 {
-				return fail(inputError(fmt.Errorf("usage: personal-dates COURSE [ASSIGNMENT_ID] [--preview]")), progress)
-			}
-			assignmentID = id
-		}
-		report, e := service.PersonalDates(ctx, args[0], assignmentID, preview, time.Now())
-		if e != nil {
-			return fail(workflowError(e), progress)
-		}
-		fmt.Fprintln(out, mustJSON(report))
-		if report.Held > 0 {
-			return 3
-		}
-	case "retake":
-		usage := fmt.Errorf("usage: retake assign COURSE ORIGINAL_ID [--preview] | retake apply COURSE ORIGINAL_ID [--preview] [--genuine REF ...]")
-		originalID, convErr := strconv.ParseInt(args[2], 10, 64)
-		if convErr != nil || originalID <= 0 || (args[0] != "assign" && args[0] != "apply") {
-			return fail(inputError(usage), progress)
-		}
-		preview, genuine, inGenuine := false, []string{}, false
-		for _, arg := range args[3:] {
-			switch {
-			case arg == "--preview":
-				preview, inGenuine = true, false
-			case arg == "--genuine" && args[0] == "apply":
-				inGenuine = true
-			case inGenuine && !strings.HasPrefix(arg, "--"):
-				genuine = append(genuine, arg)
-			default:
-				return fail(inputError(usage), progress)
-			}
-		}
-		held := false
-		if args[0] == "assign" {
-			report, e := service.RetakeAssign(ctx, args[1], originalID, preview)
-			if e != nil {
-				return fail(workflowError(e), progress)
-			}
-			fmt.Fprintln(out, mustJSON(report))
-			for _, row := range report.Rows {
-				held = held || row.Status == "held"
-			}
-		} else {
-			report, e := service.RetakeApply(ctx, args[1], originalID, genuine, preview)
-			if e != nil {
-				return fail(workflowError(e), progress)
-			}
-			fmt.Fprintln(out, mustJSON(report))
-			for _, row := range report.Rows {
-				held = held || row.Status == "held"
-			}
-		}
-		if held {
-			return 3
-		}
-	case "carry-grades":
-		preview, ids := false, []int64{}
-		for _, arg := range args[1:] {
-			if arg == "--preview" {
-				preview = true
-				continue
-			}
-			id, convErr := strconv.ParseInt(arg, 10, 64)
-			if convErr != nil || id <= 0 {
-				ids = nil
-				break
-			}
-			ids = append(ids, id)
-		}
-		if len(ids) < 2 {
-			return fail(inputError(fmt.Errorf("usage: carry-grades COURSE TARGET_ID SOURCE_ID [SOURCE_ID ...] [--preview]")), progress)
-		}
-		report, e := service.CarryGrades(ctx, args[0], ids[0], ids[1:], preview)
-		if e != nil {
-			return fail(workflowError(e), progress)
-		}
-		fmt.Fprintln(out, mustJSON(report))
-		if report.Counts["held"] > 0 {
-			return 3
-		}
 	case "clear-work":
 		var clearGrades, clearComments, preview bool
 		var idText string
@@ -997,19 +896,6 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if report.Counts["held"] > 0 || report.Counts["uncertain"] > 0 {
 			return 3
 		}
-	case "late-sweep":
-		period := ""
-		if len(args) > 1 {
-			if len(args) != 3 || args[1] != "--period" {
-				return fail(inputError(fmt.Errorf("usage: late-sweep COURSE [--period NAME]")), progress)
-			}
-			period = args[2]
-		}
-		report, e := service.LateSweep(ctx, args[0], period, time.Now())
-		if e != nil {
-			return fail(workflowError(e), progress)
-		}
-		fmt.Fprintln(out, mustJSON(report))
 	case "school-calendar":
 		var input workflow.SchoolCalendarInput
 		if _, e := readBatchInput(args, os.Stdin, &input); e != nil {

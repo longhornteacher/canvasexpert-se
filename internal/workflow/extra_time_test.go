@@ -112,8 +112,7 @@ func TestExtraTimePacketPresenceAndGroupTimingProjection(t *testing.T) {
 			if err := yaml.Unmarshal(body, &member); err != nil {
 				t.Fatal(err)
 			}
-			projected := groupMemberAsStudentWork(domain.GroupWorkDocument{}, member)
-			for _, value := range []*bool{student.ExtraTime, member.ExtraTime, projected.ExtraTime} {
+			for _, value := range []*bool{student.ExtraTime, member.ExtraTime} {
 				if (value == nil) != (tc.value == nil) || value != nil && *value != *tc.value {
 					t.Fatalf("extra_time presence/value was lost: got=%v want=%v", value, tc.value)
 				}

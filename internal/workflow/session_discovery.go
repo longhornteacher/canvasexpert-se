@@ -25,17 +25,9 @@ func containsString(values []string, target string) bool {
 	return false
 }
 
-// sessionTimingCandidate includes ordinary live late signals and accepted CE
-// `none` results whose calendar/due inputs may now produce a different answer.
-// Teacher-owned explicit statuses without matching CE provenance stay out.
+// sessionTimingCandidate reports live lateness for scoring discovery.
 func (s *Service) sessionTimingCandidate(courseID, assignmentID int64, studentRef string, sub Submission) bool {
-	if timingCandidate(sub) {
-		return true
-	}
-	if studentRef == "" || sub.Late || !sub.LatePolicyStatusKnown || sub.LatePolicyStatus == nil || *sub.LatePolicyStatus != "none" || hasCustomGradeStatus(sub) {
-		return false
-	}
-	return s.acceptedTimingRecordExists(courseID, assignmentID, studentRef, attemptRef(sub))
+	return timingCandidate(sub)
 }
 
 func validateDateTime(value, label string) error {

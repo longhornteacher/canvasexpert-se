@@ -81,6 +81,19 @@ func TestPushQuizCreatesPairedRetake(t *testing.T) {
 	}
 
 }
+
+func TestFindRetakesUsesMarkerAndUnambiguousTitle(t *testing.T) {
+	original := Assignment{ID: 40, Name: "Essay"}
+	twin := Assignment{ID: 41, Name: "Essay"}
+	marked := Assignment{ID: 70, Name: "Retake: Essay", Description: retakeMarker(40)}
+	bare := Assignment{ID: 71, Name: "Retake: Essay"}
+	if got := findRetakes([]Assignment{original, marked, bare}, original); len(got) != 2 {
+		t.Fatalf("expected both candidates: %+v", got)
+	}
+	if got := findRetakes([]Assignment{original, twin, marked, bare}, original); len(got) != 1 || got[0].ID != marked.ID {
+		t.Fatalf("ambiguous title must not pair: %+v", got)
+	}
+}
 func TestRetakeSettingsUseOrdinaryQuizRules(t *testing.T) {
 	for name, canvas := range map[string]string{
 		"no code":   `{"retake_for":40}`,
@@ -92,36 +105,5 @@ func TestRetakeSettingsUseOrdinaryQuizRules(t *testing.T) {
 		if _, err := ReadQuizForge(writeQF(t, body)); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
-	}
-}
-
-func TestRetakePairingByMarkerAndByUniqueTitle(t *testing.T) {
-	marked := Assignment{ID: 70, Name: "TUTORIAL-ONLY RETAKE - Essay", Description: "<p>x</p>" + retakeMarker(40)}
-	orig := Assignment{ID: 40, Name: "Essay"}
-	other := Assignment{ID: 41, Name: "Essay"}
-	authored := Assignment{ID: 72, Name: "Retake: Essay"}
-	if got, err := retakeFor([]Assignment{orig, authored}, orig); err != nil || got.ID != 72 {
-		t.Fatalf("authored retake title: %v %v", got, err)
-	}
-	if got, err := retakeFor([]Assignment{orig, marked}, orig); err != nil || got.ID != 70 {
-		t.Fatalf("marker pairing: %v %v", got, err)
-	}
-	// Two originals with one name: the marker still finds its own, and the other has none.
-	if got, err := retakeFor([]Assignment{orig, other, marked}, orig); err != nil || got.ID != 70 {
-		t.Fatalf("renamed twin: %v %v", got, err)
-	}
-	if _, err := retakeFor([]Assignment{orig, other, marked}, other); err == nil {
-		t.Fatal("the twin must not claim the retake")
-	}
-	// A retake that lost its marker pairs by title only while the name is unique.
-	bare := Assignment{ID: 71, Name: "TUTORIAL-ONLY RETAKE - Essay"}
-	if got, err := retakeFor([]Assignment{orig, bare}, orig); err != nil || got.ID != 71 {
-		t.Fatalf("title fallback: %v %v", got, err)
-	}
-	if _, err := retakeFor([]Assignment{orig, other, bare}, orig); err == nil {
-		t.Fatal("title fallback must refuse an ambiguous original name")
-	}
-	if _, err := retakeFor([]Assignment{orig, marked, bare}, orig); err == nil {
-		t.Fatal("two retakes for one original must hold")
 	}
 }

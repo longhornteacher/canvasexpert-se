@@ -114,30 +114,6 @@ func pullWorkArgs(in PullWorkInput) ([]string, error) {
 	return args, nil
 }
 
-type PrepareLateTimingInput struct {
-	Packet   string                               `json:"packet" jsonschema:"Workspace-relative packet or group-packet path under courses/"`
-	Students []workflow.LateTimingStudentDecision `json:"students,omitempty" jsonschema:"First-genuine choices for individual packet members"`
-	Groups   []workflow.LateTimingGroupDecision   `json:"groups,omitempty" jsonschema:"Per-member first-genuine choices for group-packet entries"`
-}
-
-type LateSweepInput struct {
-	Course string `json:"course" jsonschema:"Configured course nickname"`
-	Period string `json:"period,omitempty" jsonschema:"Grading period name from context/school-calendar.md; default the current period"`
-}
-
-type PersonalDatesInput struct {
-	Course       string `json:"course" jsonschema:"Configured course nickname"`
-	AssignmentID int64  `json:"assignment_id,omitempty" jsonschema:"Canvas assignment ID; omit to cover the course's published assignments due in the last three weeks or later"`
-	Preview      bool   `json:"preview,omitempty" jsonschema:"Report the planned dates without writing to Canvas"`
-}
-
-type CarryGradesInput struct {
-	Course    string  `json:"course" jsonschema:"Configured course nickname"`
-	TargetID  int64   `json:"target_id" jsonschema:"Canvas assignment ID of the one gradebook column that receives the scores (an ordinary points assignment, not a quiz)"`
-	SourceIDs []int64 `json:"source_ids" jsonschema:"Canvas assignment IDs whose entered scores are carried; each student should have a score on exactly one"`
-	Preview   bool    `json:"preview,omitempty" jsonschema:"Report the plan and save it for review without writing to Canvas"`
-}
-
 type ClearWorkInput struct {
 	Course       string `json:"course" jsonschema:"Configured course nickname"`
 	AssignmentID int64  `json:"assignment_id" jsonschema:"Canvas assignment ID whose grades or the teacher's comments are cleared"`
@@ -211,14 +187,6 @@ type QuizItemChange struct {
 	ItemID  string  `json:"item_id" jsonschema:"The item's ID in the result, as pull_work reports it"`
 	Points  string  `json:"points" jsonschema:"Exact points the item should hold, 0 or more"`
 	Comment *string `json:"comment,omitempty" jsonschema:"Plain-text item comment; omit to keep it, empty string clears it"`
-}
-
-type RetakeInput struct {
-	Action     string   `json:"action" jsonschema:"assign: give the original's tutorial retake to every student who failed it; apply: raise each original by its scored retake (capped, never lowering)"`
-	Course     string   `json:"course" jsonschema:"Configured course nickname"`
-	OriginalID int64    `json:"original_id" jsonschema:"Canvas assignment ID of the original Major (not the retake)"`
-	Preview    bool     `json:"preview,omitempty" jsonschema:"Report the plan without writing to Canvas"`
-	Genuine    []string `json:"genuine,omitempty" jsonschema:"apply only: student_refs or aliases whose written retake you judged a genuine attempt, so the course's honest-effort floor applies inside the retake formula"`
 }
 
 type CopyAssignmentInput struct {
@@ -377,59 +345,6 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		args, err := pullWorkArgs(in)
 		if err != nil {
 			return TextOutput{}, err
-		}
-		return s.longCommand(ctx, args...)
-	})
-	addActionTool(server, "prepare_late_timing", "Check first-genuine submission and deadline decisions against a pulled packet, compute school time from the active calendar when needed, and return proposed/unchanged/held actions. This only prepares a reviewable result; it never writes to Canvas.", false, func(_ context.Context, _ *mcp.CallToolRequest, in PrepareLateTimingInput) (TextOutput, error) {
-		var config domain.CourseConfig
-		if _, err := workspace.ReadTeacherDocument(s.root, "context/courses.md", &config); err != nil {
-			return TextOutput{}, err
-		}
-		prepared, err := (&workflow.Service{Root: s.root, Config: config}).PrepareLateTimingDecisions(workflow.LateTimingDecisionsDocument{Schema: 1, Kind: "late-timing-decisions", Packet: in.Packet, Students: in.Students, Groups: in.Groups})
-		if err != nil {
-			return TextOutput{}, err
-		}
-		encoded, err := json.MarshalIndent(prepared, "", "  ")
-		if err != nil {
-			return TextOutput{}, err
-		}
-		return TextOutput{Text: string(encoded)}, nil
-	})
-	addActionTool(server, "late_sweep", "Recompute a course's late marks in school time. For every submission Canvas shows as late on an ordinary individual assignment due in the grading period, the Engine times the earliest attempt against the student's deadline, skipping weekends, calendar closures and the teacher's saved absences, and adding saved extra-time days. Returns proposed, unchanged and held rows by student_ref and alias, and saves one late-only results file per assignment under courses/<course>/late-sweeps/ to send with post_results after the teacher's go-ahead. Read-only: it never writes to Canvas. A long sweep returns state pending; call again with the same inputs.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in LateSweepInput) (TextOutput, error) {
-		args := []string{"late-sweep", in.Course}
-		if in.Period != "" {
-			args = append(args, "--period", in.Period)
-		}
-		return s.longCommand(ctx, args...)
-	})
-	addActionTool(server, "personal_dates", "Give students their own Canvas due and lock dates on an assignment, as single-student Canvas overrides. A student with saved extra time gets a later due date (saved school days, or a saved percent of the school days from the assigned date to the due date, rounded up); a student absent on the due date is due the next day back; where the course has a late-work limit the lock date follows the student's own due date. Only when the teacher has configured a correction window (late_work.correction_school_days) are students whose work was on time kept open through it, and never on an assignment whose grading timetable leaves corrections out or whose tutorial retake has been released. Dates only move later, a student who already has a personal Canvas due date keeps it, and group assignments are skipped. Returns planned, written and held rows by student_ref and alias; the why list is private. Use preview first, then write after the teacher's go-ahead.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in PersonalDatesInput) (TextOutput, error) {
-		args := []string{"personal-dates", in.Course}
-		if in.AssignmentID > 0 {
-			args = append(args, strconv.FormatInt(in.AssignmentID, 10))
-		}
-		if in.Preview {
-			args = append(args, "--preview")
-		}
-		return s.longCommand(ctx, args...)
-	})
-	addActionTool(server, "retake", "Tutorial retakes for Major assignments. Action assign, run after the Major's grades are posted: finds the protected retake quiz paired with the original (its hidden marker names the original), re-checks it is visible only to overrides, needs an access code and does not count, then gives every student whose entered grade (before any late deduction) is below the cap percent in context/grading.md `retakes` their own override with a deadline of retakes.school_days school days from the day their grade was posted (extra time is taken from that window), applies saved quiz accommodations, comments on the original, and publishes the retake. Students with no graded attempt or an unposted grade are listed and skipped; a rerun does only what is unfinished. Action apply, after retakes are scored: each student's original becomes max(original entered grade, original points x min(retake percent, cap) / 100), never lower; a student with a written retake you judged genuine (genuine) gets the course floor inside the retake percent. One comment per student says what the retake earned and what was entered, and the late deduction on the original still applies. The first apply run saves the reviewed values in the course drafts folder and writes nothing; the second writes exactly those, holding any student whose retake or original changed since. A New Quiz original is held with the number to enter in SpeedGrader. Shared group grades are held. Use preview first, then write after the teacher's go-ahead. The teacher hands out the access code.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in RetakeInput) (TextOutput, error) {
-		args := []string{"retake", in.Action, in.Course, strconv.FormatInt(in.OriginalID, 10)}
-		if in.Preview {
-			args = append(args, "--preview")
-		}
-		if len(in.Genuine) > 0 {
-			args = append(args, "--genuine")
-			args = append(args, in.Genuine...)
-		}
-		return s.longCommand(ctx, args...)
-	})
-	addActionTool(server, "carry_grades", "Carry scores from several assignments into one gradebook column (a bridge), for example five per-book quizzes into one \"Book Club Quiz 1\" column. Each active student's value is the score entered on the one source they have a score on, before any late deduction, scaled to the target's points when they differ. Held, with the reason and nothing entered: no source score, excused, an attempt not fully graded, different scores on more than one source, a target not assigned to the student, and a target grade already higher than the source (a grade is never lowered). The first run saves the reviewed values in the course drafts folder and writes nothing; the second writes exactly those, holds any student whose source score or target grade changed since, and reads the grades back. A rerun writes nothing new. It never enters a zero for missing work and does not change posting: grades stay hidden under a manual posting policy. The target must be an ordinary points assignment (on_paper or none), not a quiz. The sources still count toward the course grade until they are moved to a no-weight assignment group with an assignment update. Use preview first, then write after the teacher's go-ahead.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in CarryGradesInput) (TextOutput, error) {
-		args := []string{"carry-grades", in.Course, strconv.FormatInt(in.TargetID, 10)}
-		for _, id := range in.SourceIDs {
-			args = append(args, strconv.FormatInt(id, 10))
-		}
-		if in.Preview {
-			args = append(args, "--preview")
 		}
 		return s.longCommand(ctx, args...)
 	})
@@ -623,7 +538,7 @@ func addActionTool[In any](server *mcp.Server, name, description string, destruc
 
 func externalTool(name string) bool {
 	switch name {
-	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "late_sweep", "personal_dates", "retake", "carry_grades", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "canvas_get":
+	case "set_quiz_accommodations", "set_tags", "list_tags", "assign_to", "audience_report", "set_file_access", "list_external_resources", "copy_assignment", "engine_info", "prepare_audience", "prepare_family_contact", "list_courses", "list_modules", "list_group_sets", "list_groups", "pull_work", "pull_parent_report", "gradebook_facts", "clear_work", "set_submission", "set_quiz_result", "set_dates", "pull", "copy_module", "list_rubrics", "replace_text", "list_page_revisions", "inbox_list", "inbox_read", "inbox_reply", "inbox_set_state", "print_student_reports", "start_local_ui", "push_document", "post_results", "push_quiz", "upload_file", "canvas_get":
 		return true
 	default:
 		return false
