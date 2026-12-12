@@ -67,9 +67,7 @@ func (p *RetakePolicy) Validate() error {
 	return nil
 }
 
-// LateWorkPolicy is the teacher's school-day schedule shown in a new
-// assignment's grading timetable. Zero leaves that row out. The penalty and
-// its floor are not here: they come from Canvas's course late policy.
+// LateWorkPolicy stores the teacher’s rules for the agent. The Engine does not choose closing dates or author late-work text.
 type LateWorkPolicy struct {
 	// CorrectionSchoolDays is the teacher's correction window. Only a positive
 	// value offers corrections; there is no default. A course line of 0 turns
@@ -264,17 +262,12 @@ type CreatedResources struct {
 	Timetable           *TimetableRecord            `yaml:"timetable,omitempty"`
 }
 
-// TimetableRecord is the grading timetable fixed on the first create attempt,
-// so a resumed create sends the same body. LockAt is set when the Engine chose
-// the assignment's lock date; Note explains an omitted timetable or row.
+// TimetableRecord preserves receipts in drafts saved before 3.0.
 type TimetableRecord struct {
-	HTML   string `yaml:"html,omitempty"`
-	LockAt string `yaml:"lock_at,omitempty"`
-	Note   string `yaml:"note,omitempty"`
-	// DropCorrections: no new timetable was made and an earlier CE timetable in
-	// the body (for example from a copy) loses its correction lines, because no
-	// correction window applies here.
-	DropCorrections bool `yaml:"drop_corrections,omitempty"`
+	HTML            string `yaml:"html,omitempty"`
+	LockAt          string `yaml:"lock_at,omitempty"`
+	Note            string `yaml:"note,omitempty"`
+	DropCorrections bool   `yaml:"drop_corrections,omitempty"`
 }
 type AssignmentOverrideOutcome struct {
 	Key        string        `yaml:"key"`
@@ -310,11 +303,6 @@ type AssignmentDocument struct {
 	Overrides                      []AssignmentOverrideRow `yaml:"overrides,omitempty"`
 	Rubric                         *Rubric                 `yaml:"rubric,omitempty"`
 	Tiers                          []Tier                  `yaml:"tiers,omitempty"` // create-time differentiated hub
-	GradingTimetable               *bool                   `yaml:"grading_timetable,omitempty"`
-	// OmitCorrections (create only) leaves the corrections row out of the
-	// timetable even where a correction window is configured. Without a
-	// configured window the timetable says nothing about corrections anyway.
-	OmitCorrections bool `yaml:"omit_corrections,omitempty"`
 	// AllowedAttempts (create only) is the number of online submissions a
 	// student may make; -1 is unlimited. Omitted means one.
 	AllowedAttempts *int                `yaml:"allowed_attempts,omitempty"`

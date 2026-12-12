@@ -25,7 +25,6 @@ type PushReport struct {
 	Resources                  *domain.CreatedResources
 	UpdateOutcome              domain.ActionOutcome
 	TierPages                  []domain.TierPage // differentiated hub pages, when the document has tiers
-	Timetable                  string            // grading timetable note for the teacher
 }
 
 // deliverHub creates or verifies the tier pages, records them in the document's
@@ -210,26 +209,6 @@ func (s *Service) PushWithOptions(ctx context.Context, path string, options Quiz
 	html, err := render.TeachingHTML(bound, doc.BodyFormat)
 	if err != nil {
 		return report, err
-	}
-	// The timetable is fixed on the first attempt so a resume sends the same body.
-	// An in-flight create from before timetables existed keeps its recorded body.
-	if doc.Created == nil || (doc.Created.Timetable == nil && doc.Created.IntendedHTML == "" && doc.Created.AssignmentID == 0) {
-		rec := s.createTimetable(ctx, &doc, course.ID, html)
-		if doc.Created == nil {
-			doc.Created = &domain.CreatedResources{StartedAt: time.Now().UTC().Format(time.RFC3339Nano)}
-		}
-		doc.Created.Timetable = rec
-	}
-	if t := doc.Created.Timetable; t != nil {
-		if t.HTML != "" {
-			html = withTimetable(html, t.HTML)
-		} else if t.DropCorrections {
-			html = withoutCorrectionOffer(html)
-		}
-		report.Timetable = t.Note
-		if t.LockAt != "" {
-			report.Timetable = strings.TrimPrefix(strings.Join([]string{report.Timetable, "lock_at set to the timetable's close date " + t.LockAt}, "; "), "; ")
-		}
 	}
 	if doc.Created == nil {
 		doc.Created = &domain.CreatedResources{StartedAt: time.Now().UTC().Format(time.RFC3339Nano), IntendedHTML: html}
@@ -789,16 +768,6 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 	}
 	if editsRubricDefinition(*d) {
 		return s.pushRubricEdit(ctx, path, d, body, report)
-	}
-	if d.UpdateOutcome.Status == "" && (len(patch) != 1 || patch["post_to_sis"] == nil) {
-		var note string
-		if body, note = s.refreshTimetable(ctx, d, body); note != "" {
-			report.Timetable = note
-			patch, err = PlanEdit(*d, body)
-			if err != nil {
-				return report, err
-			}
-		}
 	}
 	if _, changed := patch["assignment_group_id"]; changed {
 		if err = s.checkAssignmentGroupTarget(ctx, d.CourseID, *d.AssignmentGroupID); err != nil {

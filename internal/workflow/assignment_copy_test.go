@@ -17,7 +17,7 @@ func TestAssignmentCopyRewritesFilesPlacesUnpublishedAndDoesNotReplay(t *testing
 		t.Run(fmt.Sprintf("rubric-%v", withRubric), func(t *testing.T) {
 			source := fixtureAssignment()
 			source.Name, source.Points, source.SubmissionTypes, source.Published = "Paper practice", "100", []string{"on_paper"}, true
-			source.Description = `<p>Practice.</p><img src="/courses/1/files/99/preview?verifier=private" data-api-endpoint="/api/v1/courses/1/files/99"/><a href="/files/99/download">Sheet</a>`
+			source.Description = `<p>Practice.</p><img src="/courses/1/files/99/preview?verifier=private" data-api-endpoint="/api/v1/courses/1/files/99"/><a href="/files/99/download">Sheet</a>` + oldTimetable
 			if !withRubric {
 				source.Rubric, source.RubricAssociation = nil, nil
 			}
@@ -64,6 +64,9 @@ func TestAssignmentCopyRewritesFilesPlacesUnpublishedAndDoesNotReplay(t *testing
 					b, _ := json.Marshal(body.Assignment)
 					_ = json.Unmarshal(b, &target)
 					target.ID, target.CourseID, target.HTMLURL = 30, 2, "/courses/2/assignments/30"
+					if !strings.Contains(target.Description, oldTimetable) {
+						t.Error("copy modified the existing timetable")
+					}
 					if target.Published || target.AssignmentGroupID == nil || *target.AssignmentGroupID != 8 || strings.Contains(target.Description, "/courses/1/") || strings.Contains(target.Description, "verifier") || !strings.Contains(target.Description, "/courses/2/files/199/preview") || !strings.Contains(target.Description, "/api/v1/courses/2/files/199") {
 						t.Errorf("wrong copied assignment: %#v", target)
 					}

@@ -10,7 +10,7 @@
 <p>Tick each course you teach this term and give it a short name you'll recognize, such as <b>ELA 3rd</b>. Then choose <b>Save courses</b> at the bottom.</p>
 <p><b>Honest-effort floor</b> is optional. If you never enter less than, say, 50% for work a student truly tried, type <b>50</b>. The student's comment still shows the score they earned, plus a line saying what was entered. Leave it blank to enter the earned score.</p>
 <p><b>Minimum grade</b> is optional too. It's the lowest grade you give for work that wasn't turned in, or was turned in blank. For example, type <b>20</b> to give 20%. Your assistant enters it one student at a time, only when you say go. It never changes your Canvas settings. Leave it blank to keep entering those grades yourself. Keep the honest-effort floor at or above it.</p>
-<p><b>Late-work limit</b> is optional. Type how many school days after the due date late work is still accepted: <b>3</b> closes a new assignment three school days after it is due, and <b>0</b> means late work is not accepted at all. Leave it blank for no limit.</p>
+<p><b>Late-work limit</b> is the number of school days after the due date when late work is accepted. Enter <b>0</b> for no late work or leave it blank for no limit. The agent uses this when it sets closing dates.</p>
 {{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}
 <form method="post" action="/courses" data-draft-key="{{.DraftKey}}" data-draft-fields="active_ nick_ floor_ minimum_ cutoff_" data-clear-draft="{{.ClearDraft}}">
 <input type="hidden" name="request_secret" value="{{.Secret}}">

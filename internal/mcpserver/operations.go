@@ -13,7 +13,6 @@ import (
 
 	embedded "canvasexpertse"
 	"canvasexpertse/internal/doctor"
-	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/gitupdate"
 	"canvasexpertse/internal/hubcoord"
 	"canvasexpertse/internal/outlook"

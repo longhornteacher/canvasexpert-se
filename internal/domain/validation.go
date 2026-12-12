@@ -134,12 +134,6 @@ func ValidateAssignment(d AssignmentDocument, body string) error {
 	if d.Operation == "create" && strings.TrimSpace(body) == "" {
 		return fmt.Errorf("assignment teaching body cannot be empty")
 	}
-	if d.GradingTimetable != nil && d.Operation != "create" {
-		return fmt.Errorf("grading_timetable applies only to a create; an update keeps an existing timetable current from its dates")
-	}
-	if d.OmitCorrections && d.Operation != "create" {
-		return fmt.Errorf("omit_corrections applies only to a create")
-	}
 	if d.AllowedAttempts != nil {
 		if d.Operation != "create" {
 			return fmt.Errorf("allowed_attempts applies only to a create; change attempts on an existing assignment in Canvas")
