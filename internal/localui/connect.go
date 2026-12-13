@@ -21,7 +21,7 @@ type connectionData struct {
 func init() {
 	register(
 		page{Path: "/connect", Methods: []string{http.MethodGet, http.MethodPost}, Template: "connect", Scripts: []string{"appearance.js"},
-			Nav:    []navSlot{{Primary: "Settings", Label: "AI app", Order: 35}},
+
 			Handle: (*Hub).connectionPage},
 		page{Path: "/connect/extension", Handle: (*Hub).connectionExtension},
 	)

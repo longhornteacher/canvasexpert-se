@@ -5,7 +5,7 @@
 <title>CanvasExpert-SE students</title>
 <style>{{pageCSS}}</style>
 <main class="wide">
-{{if .Hub}}{{nav "Classroom" "Students" .Appearance}}{{else}}{{.Appearance.Control}}{{end}}
+{{if .Hub}}{{nav "Students" "Directory" .Appearance}}{{else}}{{.Appearance.Control}}{{end}}
 <h1>Students</h1><p>Quiz settings stay private. Saving them does not change Canvas accommodations yet.</p>
 {{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}
 {{if .Hub}}{{if .Tabs}}<nav class="course-tabs" aria-label="Active courses">{{range .Tabs}}<a href="/students?course={{.ID}}" {{if .Selected}}aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>

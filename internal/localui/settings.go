@@ -34,14 +34,7 @@ var settingsSections = []struct{ Key, Label string }{
 }
 
 func init() {
-	nav := []navSlot{{Primary: "Settings", Order: 30}}
-	for i, s := range settingsSections {
-		order := 31 + i
-		if s.Key == "system" {
-			order = 36 // after Agent (35)
-		}
-		nav = append(nav, navSlot{Primary: "Settings", Label: s.Label, Order: order, Href: "/settings?section=" + s.Key})
-	}
+	nav := []navSlot{{Primary: "Settings", Order: 50}, {Primary: "Settings", Label: "Connections", Order: 51, Href: "/settings?section=connections"}, {Primary: "Settings", Label: "Preferences", Order: 52, Href: "/settings?section=preferences"}}
 	register(
 		page{Path: "/settings", Methods: []string{http.MethodGet, http.MethodPost}, Template: "settings",
 			Scripts: []string{"canvas-health.js", "drafts.js", "appearance.js"}, Connect: true, Nav: nav, Handle: (*Hub).settingsPageHandler},
@@ -63,7 +56,7 @@ func (h *Hub) settingsPageHandler(w http.ResponseWriter, r *http.Request) {
 // settingsPage gathers the Settings page data for one section.
 func (h *Hub) settingsPage(section string) settingsData {
 	data := settingsData{homeData: h.pageData(), SettingsSection: validSettingsSection(section)}
-	data.SettingsNav = template.HTML(hubNavFor("Settings", settingsNavLabel(data.SettingsSection), data.Appearance))
+	data.SettingsNav = template.HTML(hubNavFor("Settings", settingsNavLabel(data.SettingsSection)))
 	if h.root != "" {
 		data.Playbook = playbookRows(h.root)
 		if g, _, err := readGrading(h.root); err == nil {

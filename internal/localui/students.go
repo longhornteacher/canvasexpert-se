@@ -447,7 +447,7 @@ func Students(ctx context.Context, root string, output io.Writer) error {
 func init() {
 	register(
 		page{Path: "/students", Methods: []string{http.MethodGet, http.MethodPost}, Template: "students", Scripts: []string{"drafts.js", "contacts.js", "appearance.js", "quiz-settings.js"},
-			Nav:    []navSlot{{Primary: "Classroom", Label: "Students", Order: 22}},
+			Nav:    []navSlot{{Primary: "Students", Order: 20}, {Primary: "Students", Label: "Directory", Order: 21}},
 			Handle: (*Hub).studentsPage},
 		page{Path: "/students/refresh", Methods: []string{http.MethodPost}, Handle: (*Hub).refreshStudents},
 	)

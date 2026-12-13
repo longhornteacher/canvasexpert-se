@@ -60,7 +60,11 @@ type contactRow struct {
 // pageTemplate parses templates/<name>.html once at init. Hub pages name their
 // template in register; review.go parses its own.
 func pageTemplate(name string) *template.Template {
-	return template.Must(template.New(name).Funcs(pageFuncs).Parse(assetText("templates/" + name + ".html")))
+	t := template.Must(template.New(name).Funcs(pageFuncs).Parse(assetText("templates/" + name + ".html")))
+	if name == "home" || name == "toolbox" {
+		t = template.Must(t.Parse(assetText("templates/task_row.html")))
+	}
+	return t
 }
 
 // serveScript serves the embedded scripts under /_cse/. Only files in assets/

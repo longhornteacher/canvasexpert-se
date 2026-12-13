@@ -60,7 +60,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [04 · Turn verified work into a scoped handoff](04-READY.md) | In progress | 04A and 04B complete; browser checks deferred. Next: 05. |
 | [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. Next: 06A. |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | In progress | 06A and 06B complete; browser navigation pending. Next: 07. |
-| [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Open | After 06 |
+| [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. Next: 08A. |
 | [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Open | After 07 |
 | [09 · Make appearance interchangeable](09-SKINS.md) | Open | After 08 |
 | [10 · Add the optional psychedelic skin](10-POP.md) | Open | After 09 |
@@ -123,3 +123,7 @@ Changed internal/hubcoord/pages.go and pages_test.go, internal/localui/review.go
 ## Unit 06B completion - 2026-12-13
 
 Added internal/localui/workbench_reviews.go, workbench_reviews_test.go, assets/reviews.js and reviews_interaction_test.cjs; updated Home, hubcoord origin validation and both capability records. Synthetic tests cover ID mismatch, redirects, timeout, legacy records, independent review IDs, revalidation at click and scope visibility. go test -count=1 ./internal/hubcoord ./internal/localui and node review visibility checks passed. Browser review navigation remains deferred; no review was sent or posted. Next: 07.
+
+## Unit 07 completion - 2026-12-13
+
+Updated page registry navigation, Settings, Help, course policy help and Home links; added Toolbox and shared task-row template, search script and tests. Updated scoring route instructions and capability records. go test -count=1 ./internal/localui, toolbox and Home synthetic interactions, and git diff --check passed. Browser keyboard and first-run checks remain deferred. Next: 08A.

@@ -27,7 +27,7 @@ func replacePlaybookFile(root, rel string, now time.Time) error {
 func init() {
 	register(
 		page{Path: "/how", Template: "how", Scripts: []string{"appearance.js"},
-			Nav:    []navSlot{{Primary: "Guide", Order: 40}, {Primary: "Guide", Label: "How it works", Order: 41}},
+			Nav:    []navSlot{{Primary: "Help", Order: 60}},
 			Handle: (*Hub).howPage},
 		page{Path: "/playbook/replace", Methods: []string{http.MethodPost}, Handle: (*Hub).replacePlaybook},
 	)

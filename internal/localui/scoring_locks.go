@@ -44,7 +44,7 @@ func init() {
 	register(page{
 		Path: scoringLocksPath, Methods: []string{http.MethodGet, http.MethodPost},
 		Template: "scoring_locks", Scripts: []string{"appearance.js"},
-		Nav: []navSlot{{Primary: "Classroom", Label: "Scoring locks", Order: 25}}, Handle: (*Hub).scoringLocksPage,
+		Nav: []navSlot{{Primary: "Students", Label: "Protected grades", Order: 23}}, Handle: (*Hub).scoringLocksPage,
 	})
 }
 

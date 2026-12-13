@@ -36,7 +36,7 @@ type coursesData struct {
 func init() {
 	register(
 		page{Path: "/courses", Methods: []string{http.MethodGet, http.MethodPost}, Template: "courses", Scripts: []string{"drafts.js", "appearance.js"},
-			Nav:    []navSlot{{Primary: "Classroom", Order: 20}, {Primary: "Classroom", Label: "Courses", Order: 21}},
+			Nav:    []navSlot{{Primary: "Courses", Order: 30}},
 			Handle: (*Hub).coursesPage},
 	)
 }

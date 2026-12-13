@@ -23,7 +23,14 @@ func hubNavFor(primary, secondary string, appearance ...appearanceData) string {
 	for _, e := range navEntries() {
 		switch {
 		case e.label == "":
-			tabs += link(e.primary, e.href, primary == e.primary)
+			label := e.primary
+			if label == "Settings" {
+				label = `<span aria-hidden="true">⚙</span> Settings`
+			}
+			if label == "Help" {
+				label = `<span aria-hidden="true">?</span> Help`
+			}
+			tabs += link(label, e.href, primary == e.primary)
 		case e.primary == primary:
 			secondaryNav += link(e.label, e.href, secondary == e.label)
 		}

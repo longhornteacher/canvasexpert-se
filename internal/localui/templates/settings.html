@@ -7,10 +7,12 @@
 <main class="wide" data-draft-key="{{.Secret}}" data-draft-key-prefix="settings:" data-draft-fields="aliases sync_root voice feedback_guidance" data-draft-groups="prefs:aliases grading:voice,feedback_guidance sync:sync_root" data-clear-draft="{{.SettingsDraftClear}}">
 {{.SettingsNav}}
 <h1>Settings</h1>
+<details {{if or (eq .SettingsSection "files") (eq .SettingsSection "system")}}open{{end}}><summary>Advanced</summary><p><a href="/settings?section=files"{{if eq .SettingsSection "files"}} aria-current="page"{{end}}>Files</a> · <a href="/settings?section=system"{{if eq .SettingsSection "system"}} aria-current="page"{{end}}>System</a> · <a href="/how">Help</a></p></details>
 {{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok" role="status">{{.Notice}}</p>{{end}}
 {{if eq .SettingsSection "connections"}}
 <section id="connections" class="settings-section home-status" data-canvas-health data-state="{{.CanvasHealth}}">
 <h2><span class="status-mark" data-health-mark aria-hidden="true"></span>Canvas connection</h2>
+<p><a href="/connect">Connect Claude or ChatGPT</a></p>
 <p class="health-state" data-health-state aria-live="polite">{{.CanvasHealthLabel}}</p>
 <p class="health-note" data-health-note aria-live="polite">{{.CanvasHealthNote}}</p>
 {{if .Connected}}<p><code>{{.CanvasOrigin}}</code></p>
@@ -51,6 +53,7 @@
 </section>
 {{end}}{{end}}
 {{if eq .SettingsSection "preferences"}}
+<section class="settings-section"><h2>Appearance</h2>{{.Appearance.Control}}</section>
 <section id="preferences" class="settings-section">
 <h2>Hide student names</h2>
 <p>When this is on, Claude or ChatGPT sees a made-up name for each student in the work it scores. You can see or change each made-up name on the <a href="/students">Students</a> page.</p>
