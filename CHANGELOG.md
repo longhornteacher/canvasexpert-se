@@ -2,7 +2,7 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
-## Unreleased
+## 2.21.1 (2026-12-13)
 
 ### Changed
 
