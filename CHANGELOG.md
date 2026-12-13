@@ -2,6 +2,18 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## 2.21.0 (2026-12-13)
+
+### Added
+
+- **Teacher workbench WebUI**: redesigned Home with course selection, editable prompt previews (clipboard-only copy), a scoped grading queue backed by a shared workload projection (`CLI`, `MCP`, and hub cache), unified private roster lookup and printing (name key and checklist), verified private review reopening with independent review IDs and closed-state probes, organized navigation with Toolbox search, simplified student directory form handling, and a protected grade assignment picker.
+- **WebUI skins**: shared appearance skin controls with `Studio` as the default fallback and an optional `Pop` skin, preserving independent Light/Dark/system mode and unknown skin values.
+- **Visual styles playbook**: added `playbooks/visual-styles.md` covering page looks, picture styles, and low-ink print guidance (independent of WebUI appearance).
+
+### Verification
+
+- Local Go tests (`go test -count=1 ./...`), `go vet ./...`, all seven localui synthetic interaction scripts, and synthetic headless Chrome layout/print-to-PDF checks passed. Human/installed-environment acceptance, actual clipboard, native 200% zoom, interactive print preview/physical printing, UserSync provider delivery, and Canvas Live checks remain pending.
+
 ## 2.20.0 (2026-12-12)
 
 - Canvas Live, CS8, 2026-12-12: created an unpublished disposable assignment, restricted it to one developer-chosen student, read back its settings and audience, updated a personal due date and published it after audience verification. A fresh read confirmed the date, while the write report incorrectly showed an unset override date and attributed the mismatch to another override. A local fix handles direct Canvas responses and no longer guesses the cause; on live retest it reported the saved override correctly and accurately warned that the cached date differed. A points-plus-Missing write, percent grade, excuse and excuse removal succeeded on the unsubmitted disposable assignment; grade reruns wrote nothing.
