@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,12 +17,12 @@ import (
 	"canvasexpertse/internal/workspace"
 )
 
-// maxStudentUpload: each student upload must be strictly smaller than this
-// (fewer than 150,000,000 bytes). Every check uses this one boundary; tests
-// lower it.
-var maxStudentUpload int64 = 150_000_000
+// maxStudentUpload: student uploads have no size cap (large recordings are
+// scoring evidence and are cleared with the session), so this is the largest
+// int64. Every size check uses this one boundary; tests lower it.
+var maxStudentUpload int64 = math.MaxInt64
 
-const studentUploadLimitText = "150,000,000 bytes"
+func studentUploadLimitText() string { return fmt.Sprintf("%d bytes", maxStudentUpload) }
 
 // maxTextPreview bounds the optional text preview of a saved text upload.
 // Larger text files stay downloaded originals to open directly.
@@ -67,7 +68,7 @@ func (s *Service) saveStudentFile(ctx context.Context, rel string, item domain.A
 	case url == "":
 		return fail("Canvas did not return a download address for it")
 	case item.Size >= maxStudentUpload:
-		return fail(fmt.Sprintf("Canvas reports %d bytes; files must be under %s. Open it in SpeedGrader", item.Size, studentUploadLimitText))
+		return fail(fmt.Sprintf("Canvas reports %d bytes; files must be under %s. Open it in SpeedGrader", item.Size, studentUploadLimitText()))
 	}
 	path, err := workspace.ConstrainPath(s.Root, rel)
 	if err != nil {
@@ -142,7 +143,7 @@ func downloadFailure(err error) string {
 	if errors.As(err, &ce) {
 		switch ce.Kind {
 		case "too_large":
-			return "it is " + studentUploadLimitText + " or larger, the download limit. Open it in SpeedGrader"
+			return "it is " + studentUploadLimitText() + " or larger, the download limit. Open it in SpeedGrader"
 		case "local":
 			return "the download could not be written in UserInstall (disk full or no permission)"
 		case "canceled":

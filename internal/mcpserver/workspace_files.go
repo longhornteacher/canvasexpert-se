@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"mime"
 	"os"
 	"path/filepath"
@@ -91,18 +92,17 @@ func (s *Server) registerWorkspaceTools(server *mcp.Server) {
 }
 
 // Whole-file reads and writes keep the 20 MiB contract. Ranged reads serve
-// student originals, which pulls save up to just under 150,000,000 bytes;
-// each ranged response carries at most assetChunkCeiling bytes (base64 adds a third).
+// student originals of any size (pulls have no per-file cap); each ranged response carries at most assetChunkCeiling bytes (base64 adds a third).
 // The variables exist so tests can use small values.
 var (
 	assetWholeLimit   = maxWorkspaceAsset
 	assetChunkCeiling = int64(4 << 20)
-	assetReadCeiling  = int64(150_000_000 - 1)
+	assetReadCeiling  = int64(math.MaxInt64)
 )
 
 const assetReadDescription = "Read a course attachment or student original as base64 with its SHA-256. " +
 	"Without offset/length, files up to 20 MiB come back whole as {path, sha256, base64}. " +
-	"Larger files (up to 149,999,999 bytes) are read in ranges: pass offset (default 0) and length (default and maximum 4194304 bytes); " +
+	"Larger files are read in ranges: pass offset (default 0) and length (default and maximum 4194304 bytes); " +
 	"each response is {path, mime_type, total_size, offset, length, next_offset, eof, sha256, base64}, where sha256 is of the whole file. " +
 	"Repeat with offset=next_offset until eof is true, base64-decode each chunk and append them in order, then check the result's SHA-256 against sha256. " +
 	"Ranges also work on small files."

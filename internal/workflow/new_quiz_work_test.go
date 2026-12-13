@@ -50,7 +50,7 @@ func TestSaveNewQuizFilesSanitizesNumbersCapsAndCleansFailures(t *testing.T) {
 		size      int64
 		reason    string
 	}{
-		{"declared-at-limit.bin", serverURL + "/good", 5, "files must be under 150,000,000 bytes"},
+		{"declared-at-limit.bin", serverURL + "/good", 5, "files must be under 5 bytes"},
 		{"streamed-at-limit.bin", serverURL + "/too-many", 0, "or larger"},
 		{"too-many.bin", serverURL + "/too-many", 4, "more than the 4 bytes"},
 		{"short.bin", serverURL + "/short", 4, "declared 4 bytes but sent 2"},

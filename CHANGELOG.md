@@ -2,6 +2,12 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## Unreleased
+
+### Changed
+
+- Student uploads have no download size cap. The 150,000,000-byte per-file cap blocked a 225,866,507-byte read-aloud video; large recordings are scoring evidence and are not kept past the session. `read_workspace_asset` ranged reads likewise accept originals of any size. Dev with local tests only: no Canvas Live download of a file over 150 MB yet.
+
 ## 2.21.0 (2026-12-13)
 
 ### Added

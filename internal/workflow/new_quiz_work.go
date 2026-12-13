@@ -270,7 +270,7 @@ func (s *Service) saveNewQuizFile(ctx context.Context, relDir, studentRef string
 		return item
 	}
 	if f.Size >= maxStudentUpload {
-		item.Reason = unavailable(fmt.Sprintf("Canvas reports %d bytes; files must be under %s. Open it in SpeedGrader", f.Size, studentUploadLimitText))
+		item.Reason = unavailable(fmt.Sprintf("Canvas reports %d bytes; files must be under %s. Open it in SpeedGrader", f.Size, studentUploadLimitText()))
 		return item
 	}
 	base := path.Base(strings.ReplaceAll(f.Name, "\\", "/"))

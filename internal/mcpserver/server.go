@@ -29,7 +29,7 @@ const maxWorkspaceFile = 1 << 20
 var commandTimeout = 15 * time.Minute
 
 // pullCommandTimeout applies to pulls, which download every student upload
-// (each under 150,000,000 bytes) for a whole class and can outlast
+// (no per-file size cap) for a whole class and can outlast
 // commandTimeout on a school connection. Each download still fails on its
 // own once it stalls.
 var pullCommandTimeout = 2 * time.Hour
