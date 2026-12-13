@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -951,7 +952,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 	case "pull-work":
 		nickname, query := "", ""
 		var groupID int64
-		groupScoped, session, list := false, false, false
+		groupScoped, session, list, workloadJSON := false, false, false, false
 		positionals, only := []string{}, []string{}
 		for i := 0; i < len(args); i++ {
 			switch args[i] {
@@ -965,6 +966,11 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 					return fail(fmt.Errorf("--list may be supplied once"), progress)
 				}
 				list = true
+			case "--workload-json":
+				if workloadJSON {
+					return fail(fmt.Errorf("--workload-json may be supplied once"), progress)
+				}
+				workloadJSON = true
 			case "--group":
 				if groupScoped || i+1 >= len(args) {
 					return fail(fmt.Errorf("--group requires one positive ID"), progress)
@@ -1002,6 +1008,14 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		}
 		if list && (!session || query != "" || groupScoped) {
 			return fail(fmt.Errorf("usage: pull-work [COURSE] --session --list (--list takes no assignment or --group)"), progress)
+		}
+		if workloadJSON && (!session || !list) {
+			return fail(fmt.Errorf("--workload-json requires --session --list"), progress)
+		}
+		originalOut := out
+		var workloadText bytes.Buffer
+		if workloadJSON {
+			out = &workloadText
 		}
 		var report workflow.PullReport
 		var e error
@@ -1068,6 +1082,17 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 			fmt.Fprintln(progress, "Note:", m)
 		}
 		fmt.Fprintf(status, "Discovery: %s, %d HTTP requests; fetch/download: %s, %d HTTP requests\n", report.DiscoveryElapsed.Round(time.Millisecond), report.DiscoveryRequests, report.FetchElapsed.Round(time.Millisecond), report.FetchRequests)
+		if workloadJSON && report.Workload != nil {
+			var partial *workflow.PullIncompleteError
+			if e == nil || errors.As(e, &partial) {
+				if encodeErr := json.NewEncoder(originalOut).Encode(struct {
+					Text     string                     `json:"text"`
+					Workload *workflow.WorkloadSnapshot `json:"workload"`
+				}{workloadText.String(), report.Workload}); encodeErr != nil {
+					return fail(encodeErr, progress)
+				}
+			}
+		}
 		if e != nil {
 			var partial *workflow.PullIncompleteError
 			if errors.As(e, &partial) {

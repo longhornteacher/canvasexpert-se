@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -25,6 +26,11 @@ func resultText(out TextOutput) string {
 	}
 	add("state", out.State)
 	add("outcome", out.Outcome)
+	if out.Workload != nil {
+		if data, err := json.Marshal(out.Workload); err == nil {
+			add("workload", string(data))
+		}
+	}
 	add("session_id", out.SessionID)
 	add("url", out.URL)
 	add("result_path", out.ResultPath)

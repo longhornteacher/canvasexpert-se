@@ -47,18 +47,19 @@ type Server struct {
 }
 
 type TextOutput struct {
-	Text                 string           `json:"text" jsonschema:"Result text"`
-	State                string           `json:"state,omitempty" jsonschema:"Local session state: pending, finished, or failed"`
-	SessionID            string           `json:"session_id,omitempty"`
-	URL                  string           `json:"url,omitempty" jsonschema:"Local page URL; returned only while the session is pending"`
-	Outcome              string           `json:"outcome,omitempty" jsonschema:"Review write outcome: completed, partial, or held"`
-	ResultPath           string           `json:"result_path,omitempty"`
-	RevisionNotes        []ReviewRevision `json:"revision_notes,omitempty"`
-	SetupStatusAvailable bool             `json:"setup_status_available,omitempty"`
-	CredentialSaved      *bool            `json:"credential_saved,omitempty"`
-	ValidationSucceeded  *bool            `json:"validation_succeeded,omitempty"`
-	ConnectionTested     *bool            `json:"connection_tested,omitempty"`
-	SetupOutcome         string           `json:"setup_outcome,omitempty"`
+	Text                 string                     `json:"text" jsonschema:"Result text"`
+	Workload             *workflow.WorkloadSnapshot `json:"workload,omitempty"`
+	State                string                     `json:"state,omitempty" jsonschema:"Local session state: pending, finished, or failed"`
+	SessionID            string                     `json:"session_id,omitempty"`
+	URL                  string                     `json:"url,omitempty" jsonschema:"Local page URL; returned only while the session is pending"`
+	Outcome              string                     `json:"outcome,omitempty" jsonschema:"Review write outcome: completed, partial, or held"`
+	ResultPath           string                     `json:"result_path,omitempty"`
+	RevisionNotes        []ReviewRevision           `json:"revision_notes,omitempty"`
+	SetupStatusAvailable bool                       `json:"setup_status_available,omitempty"`
+	CredentialSaved      *bool                      `json:"credential_saved,omitempty"`
+	ValidationSucceeded  *bool                      `json:"validation_succeeded,omitempty"`
+	ConnectionTested     *bool                      `json:"connection_tested,omitempty"`
+	SetupOutcome         string                     `json:"setup_outcome,omitempty"`
 }
 
 type ReviewRevision struct {
@@ -77,11 +78,11 @@ type WriteFileInput struct {
 }
 
 type PullWorkInput struct {
-	Course     string `json:"course,omitempty" jsonschema:"Configured course nickname; omit to pull current courses"`
-	Assignment string `json:"assignment,omitempty" jsonschema:"Optional assignment title or ID"`
-	GroupID    *int64 `json:"group_id,omitempty" jsonschema:"Optional exact collaborative group ID; requires course and assignment"`
-	Session    bool   `json:"session,omitempty" jsonschema:"Pull unscored submitted work for a scoring session, including not-yet-due work; timing applies only to work being scored"`
-	List       bool   `json:"list,omitempty" jsonschema:"With session: list assignments that have work to score without pulling anything"`
+	Course     string   `json:"course,omitempty" jsonschema:"Configured course nickname; omit to pull current courses"`
+	Assignment string   `json:"assignment,omitempty" jsonschema:"Optional assignment title or ID"`
+	GroupID    *int64   `json:"group_id,omitempty" jsonschema:"Optional exact collaborative group ID; requires course and assignment"`
+	Session    bool     `json:"session,omitempty" jsonschema:"Pull unscored submitted work for a scoring session, including not-yet-due work; timing applies only to work being scored"`
+	List       bool     `json:"list,omitempty" jsonschema:"With session: list assignments that have work to score without pulling anything"`
 	Students   []string `json:"students,omitempty" jsonschema:"Optional student_refs, aliases or Canvas user IDs; narrows an explicit assignment pull (no session or group_id), for re-scoring one student"`
 }
 
@@ -585,7 +586,23 @@ func (s *Server) command(ctx context.Context, args ...string) (TextOutput, error
 	if err := s.staleAdapter(args); err != nil {
 		return TextOutput{}, err
 	}
+	workloadList := false
+	if len(args) > 0 && args[0] == "pull-work" {
+		var session, list bool
+		for _, arg := range args[1:] {
+			if arg == "--session" {
+				session = true
+			}
+			if arg == "--list" {
+				list = true
+			}
+		}
+		workloadList = session && list
+	}
 	full := append([]string{"--workspace", s.root}, args...)
+	if workloadList {
+		full = append(full, "--workload-json")
+	}
 	// A stalled Canvas call must not hold the client's tool call forever.
 	timeout := commandTimeout
 	if len(args) > 0 && (args[0] == "pull-work" || (args[0] == "pull" && len(args) > 1 && args[1] == "discussion")) && pullCommandTimeout > timeout {
@@ -618,6 +635,16 @@ func (s *Server) command(ctx context.Context, args ...string) (TextOutput, error
 		err = cmd.Run()
 	}
 	result := strings.TrimSpace(stdout.String())
+	var workload *workflow.WorkloadSnapshot
+	var exit *exec.ExitError
+	partial := errors.As(err, &exit) && exit.ExitCode() == 3
+	if workloadList && (err == nil || partial) {
+		decoded, decodeErr := decodeWorkloadEnvelope(result)
+		if decodeErr != nil {
+			return TextOutput{}, fmt.Errorf("CE-SE workload protocol: %w", decodeErr)
+		}
+		result, workload = decoded.Text, decoded.Workload
+	}
 	if stderr.Len() > 0 {
 		if result != "" {
 			result += "\n"
@@ -633,15 +660,28 @@ func (s *Server) command(ctx context.Context, args ...string) (TextOutput, error
 		return TextOutput{Text: result + note, State: "incomplete", Outcome: exit3Outcome(args)}, nil
 	}
 	if err != nil {
-		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 3 {
 			// Exit 3 means some items were held, stopped or not completed: the outcomes are the
 			// result, not a tool failure.
-			return TextOutput{Text: result, State: "incomplete", Outcome: exit3Outcome(args)}, nil
+			return TextOutput{Text: result, Workload: workload, State: "incomplete", Outcome: exit3Outcome(args)}, nil
 		}
 		return TextOutput{}, fmt.Errorf("CE-SE command failed: %w\n%s", err, result)
 	}
-	return TextOutput{Text: result}, nil
+	return TextOutput{Text: result, Workload: workload}, nil
+}
+
+func decodeWorkloadEnvelope(raw string) (TextOutput, error) {
+	var envelope struct {
+		Text     string                     `json:"text"`
+		Workload *workflow.WorkloadSnapshot `json:"workload"`
+	}
+	if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
+		return TextOutput{}, err
+	}
+	if envelope.Workload == nil || envelope.Workload.Courses == nil || envelope.Workload.CheckedAt == "" || (envelope.Workload.State != "complete" && envelope.Workload.State != "partial" && envelope.Workload.State != "unavailable") {
+		return TextOutput{}, errors.New("missing workload")
+	}
+	return TextOutput{Text: envelope.Text, Workload: envelope.Workload}, nil
 }
 
 // gracefulStop lists the batch writers whose child Engine finishes the item in flight and stops

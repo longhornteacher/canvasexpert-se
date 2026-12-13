@@ -91,3 +91,16 @@ func TestLongPullPartialResultKeepsTheSameRun(t *testing.T) {
 		t.Fatalf("partial pull lost or repeated: %+v %v starts=%d", out, err, starts.Load())
 	}
 }
+
+func TestWorkloadEnvelopeDecode(t *testing.T) {
+	out, err := decodeWorkloadEnvelope(`{"text":"Listed only","workload":{"checked_at":"2026-12-12T18:00:00Z","state":"complete","courses":[]}}`)
+	if err != nil || out.Text != "Listed only" || out.Workload == nil || out.Workload.State != "complete" {
+		t.Fatalf("bad envelope: %+v, %v", out, err)
+	}
+	if _, err = decodeWorkloadEnvelope(`{"text":"missing"}`); err == nil {
+		t.Fatal("missing workload accepted")
+	}
+	if _, err = decodeWorkloadEnvelope(`not json`); err == nil {
+		t.Fatal("malformed workload accepted")
+	}
+}

@@ -24,6 +24,13 @@ func TestCommandChild(t *testing.T) {
 		fmt.Println("Results: synthetic")
 		os.Exit(3)
 	}
+	if mode == "workload" || mode == "workloadpartial" {
+		fmt.Println(`{"text":"Listed only","workload":{"checked_at":"2026-12-12T18:00:00Z","state":"complete","courses":[]}}`)
+		if mode == "workloadpartial" {
+			os.Exit(3)
+		}
+		os.Exit(0)
+	}
 	if mode == "pullpartial" {
 		fmt.Println("Pull outcome: partial; courses/Synthetic/packet.md; failed assignment 11: report retrieval")
 		os.Exit(3)
@@ -45,6 +52,25 @@ func TestCommandChild(t *testing.T) {
 		fmt.Printf("item %d done\n", i)
 	}
 	os.Exit(0)
+}
+
+func TestListWorkloadChildTransport(t *testing.T) {
+	for _, mode := range []string{"workload", "workloadpartial"} {
+		s := childServer(mode)
+		original := s.newChild
+		var gotArgs []string
+		s.newChild = func(args []string) *exec.Cmd { gotArgs = append([]string(nil), args...); return original(args) }
+		out, err := s.command(context.Background(), "pull-work", "--session", "--list")
+		if err != nil || out.Workload == nil || out.Text != "Listed only" || !strings.Contains(strings.Join(gotArgs, " "), "--workload-json") {
+			t.Fatalf("transport: %+v %v %v", out, gotArgs, err)
+		}
+		if mode == "workloadpartial" && (out.State != "incomplete" || out.Outcome != "partial") {
+			t.Fatalf("partial: %+v", out)
+		}
+		if !strings.Contains(resultText(out), `workload: {"checked_at":`) {
+			t.Fatalf("MCP text missing workload: %s", resultText(out))
+		}
+	}
 }
 
 func TestPartialPullSurvivesCommandAndSDK(t *testing.T) {
