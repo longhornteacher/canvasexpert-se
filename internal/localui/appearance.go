@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"os"
+	"sync"
 
 	"canvasexpertse/internal/workspace"
 )
@@ -14,9 +15,13 @@ import (
 const appearancePath = "context/appearance.md"
 
 type appearanceDocument struct {
-	Schema int    `yaml:"schema"`
-	Mode   string `yaml:"mode,omitempty"`
+	Schema int            `yaml:"schema"`
+	Mode   string         `yaml:"mode,omitempty"`
+	Skin   string         `yaml:"skin,omitempty"`
+	Extra  map[string]any `yaml:",inline"`
 }
+
+var appearanceWriteMu sync.Mutex
 
 func readAppearance(root string) (appearanceDocument, string, error) {
 	// Resolve first: an unavailable configured UserSync is never a missing
@@ -40,23 +45,42 @@ func saveAppearance(root, mode string) error {
 	if mode != "light" && mode != "dark" {
 		return fmt.Errorf("unsupported appearance mode")
 	}
+	return updateAppearance(root, &mode, nil)
+}
+
+func saveAppearanceSkin(root, skin string) error {
+	if skin != "studio" {
+		return fmt.Errorf("unsupported skin")
+	}
+	return updateAppearance(root, nil, &skin)
+}
+
+func updateAppearance(root string, mode, skin *string) error {
+	appearanceWriteMu.Lock()
+	defer appearanceWriteMu.Unlock()
 	doc, body, err := readAppearance(root)
 	if err != nil {
 		return err
 	}
-	doc.Schema, doc.Mode = 1, mode
+	doc.Schema = 1
+	if mode != nil {
+		doc.Mode = *mode
+	}
+	if skin != nil {
+		doc.Skin = *skin
+	}
 	return workspace.WriteTeacherDocument(root, appearancePath, doc, body)
 }
 
 // appearanceData belongs to one response. Shared CSS and template functions
 // stay immutable; each new page reads the active teacher authority afresh.
 type appearanceData struct {
-	Mode, Secret, Problem string
-	Enabled               bool
+	Mode, Skin, Secret, Problem string
+	Enabled                     bool
 }
 
 func appearanceFor(root, secret string) appearanceData {
-	a := appearanceData{Secret: secret, Enabled: root != ""}
+	a := appearanceData{Secret: secret, Skin: "studio", Enabled: root != ""}
 	if root == "" {
 		return a
 	} // Explicitly rootless wrappers follow the OS.
@@ -65,6 +89,9 @@ func appearanceFor(root, secret string) appearanceData {
 		a.Problem = "Appearance preference could not be read; using your computer setting."
 	} else {
 		a.Mode = doc.Mode
+		if doc.Skin == "studio" {
+			a.Skin = doc.Skin
+		}
 	}
 	return a
 }
@@ -107,7 +134,10 @@ func serveAppearance(w http.ResponseWriter, r *http.Request, root, origin, secre
 		http.Error(w, "Form request rejected", http.StatusForbidden)
 		return true
 	}
-	if len(r.PostForm) != 2 || len(r.PostForm["mode"]) != 1 || len(r.PostForm["request_secret"]) != 1 || (r.PostForm.Get("mode") != "light" && r.PostForm.Get("mode") != "dark") {
+	modeValues, skinValues := r.PostForm["mode"], r.PostForm["skin"]
+	validMode := len(modeValues) == 1 && len(skinValues) == 0 && (modeValues[0] == "light" || modeValues[0] == "dark")
+	validSkin := len(skinValues) == 1 && len(modeValues) == 0 && skinValues[0] == "studio"
+	if len(r.PostForm) != 2 || len(r.PostForm["request_secret"]) != 1 || (!validMode && !validSkin) {
 		http.Error(w, "Invalid appearance choice", http.StatusBadRequest)
 		return true
 	}
@@ -115,7 +145,19 @@ func serveAppearance(w http.ResponseWriter, r *http.Request, root, origin, secre
 		http.Error(w, "Appearance has no UserInstall", http.StatusBadRequest)
 		return true
 	}
-	mode := r.PostForm.Get("mode")
+	if validSkin {
+		skin := skinValues[0]
+		if err := saveAppearanceSkin(root, skin); err != nil {
+			http.Error(w, "Appearance could not be saved", http.StatusInternalServerError)
+			return true
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(struct {
+			Skin string `json:"skin"`
+		}{skin})
+		return true
+	}
+	mode := modeValues[0]
 	if err := saveAppearance(root, mode); err != nil {
 		http.Error(w, "Appearance could not be saved", http.StatusInternalServerError)
 		return true

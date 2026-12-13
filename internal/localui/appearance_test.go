@@ -224,3 +224,48 @@ func TestSetupAndStudentsUseExplicitAppearanceRoot(t *testing.T) {
 		t.Fatal("students did not finish")
 	}
 }
+
+func TestAppearanceSkinPreservesUnknownAndMetadata(t *testing.T) {
+	root := makeWorkspace(t)
+	p := filepath.Join(root, appearancePath)
+	if err := os.WriteFile(p, []byte("---\nschema: 1\nmode: dark\nskin: future-skin\ncustom: keep-me\n---\nTeacher body\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := appearanceFor(root, "secret"); got.Skin != "studio" {
+		t.Fatalf("unknown skin: %+v", got)
+	}
+	if err := saveAppearance(root, "light"); err != nil {
+		t.Fatal(err)
+	}
+	doc, body, err := readAppearance(root)
+	if err != nil || doc.Mode != "light" || doc.Skin != "future-skin" || doc.Extra["custom"] != "keep-me" || body != "Teacher body\n" {
+		t.Fatalf("lost metadata: %+v %q %v", doc, body, err)
+	}
+	if err := saveAppearanceSkin(root, "studio"); err != nil {
+		t.Fatal(err)
+	}
+	doc, _, err = readAppearance(root)
+	if err != nil || doc.Mode != "light" || doc.Skin != "studio" {
+		t.Fatalf("skin update: %+v %v", doc, err)
+	}
+}
+func TestAppearanceSkinRouteStrictForm(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	for _, tc := range []struct {
+		values url.Values
+		code   int
+	}{{url.Values{"request_secret": {"nonce"}, "skin": {"studio"}}, 200}, {url.Values{"request_secret": {"nonce"}, "skin": {"pop"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio"}, "mode": {"dark"}}, 400}, {url.Values{"request_secret": {"nonce"}}, 400}, {url.Values{"request_secret": {"nonce", "nonce"}, "skin": {"studio"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio", "studio"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio"}, "extra": {"x"}}, 400}} {
+		r := httptest.NewRequest(http.MethodPost, h.origin+"/_cse/appearance", strings.NewReader(tc.values.Encode()))
+		r.Header.Set("Origin", h.origin)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.code {
+			t.Errorf("%v => %d", tc.values, w.Code)
+		}
+		if tc.code == 200 && strings.TrimSpace(w.Body.String()) != `{"skin":"studio"}` {
+			t.Fatal(w.Body.String())
+		}
+	}
+}
