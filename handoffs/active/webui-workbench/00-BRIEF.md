@@ -57,7 +57,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [01 · Make Home useful before any new data arrives](01-HOME.md) | Done | Local checks passed; browser checks deferred at user direction. |
 | [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. Next: 03A. |
 | [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A–03C complete; Windows junction privacy test deferred at user direction. Next: 04A. |
-| [04 · Turn verified work into a scoped handoff](04-READY.md) | Open | After 03 |
+| [04 · Turn verified work into a scoped handoff](04-READY.md) | In progress | 04A complete; 04B next. |
 | [05 · One private student reference and print path](05-REFERENCE.md) | Open | After 04 |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Open | After 05 |
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Open | After 06 |
@@ -103,3 +103,7 @@ Changed cmd/cse/main.go and remote.go, internal/mcpserver/server.go, result_text
 ## Unit 03C completion - 2026-12-13
 
 User authorized deferring the junction-dependent privacy test after Windows denied temporary junction creation. Other MCP tests, workflow, CLI and UI suites passed as recorded above. Browser and live checks remain pending. Next: 04A.
+
+## Unit 04A completion - 2026-12-13
+
+Added internal/localui/workload.go and workload_test.go; extended Hub state. GET /workload uses identity-bound, shared 40-second discovery and five-minute success cache. Synthetic tests cover 299/300-second boundary, canceled waiter, changed credentials and scoring locks, obsolete generation, partial and unavailable responses, and shutdown. go test -count=1 ./internal/localui passed; go test -race could not run because CGO is disabled and no gcc is available. Browser and live Canvas checks remain pending. Next: 04B.

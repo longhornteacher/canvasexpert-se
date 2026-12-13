@@ -63,6 +63,10 @@ type Hub struct {
 	// already running, so that check's result counts as the manual test.
 	canvasManualPending bool
 	canvasHealthTimeout time.Duration
+	workload            workloadCache
+	workloadNow         func() time.Time
+	workloadIdentityFn  func() (workloadInput, error)
+	workloadListFn      func(context.Context, workloadInput) (*workflow.WorkloadSnapshot, error)
 	// seedNotice reports starter files added when the installation opened;
 	// Home shows it once.
 	seedNotice        string
