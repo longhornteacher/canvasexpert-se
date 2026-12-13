@@ -1,13 +1,10 @@
 (()=>{
-const text=document.querySelector("[data-prompt-text]"),copy=document.querySelector("[data-copy-prompt]");
-if(!text||!copy)return;
-const commands=[...document.querySelectorAll("[data-command]")],courses=[...document.querySelectorAll("[data-course]")];
-const pressed=list=>list.find(b=>b.getAttribute("aria-pressed")==="true");
-const draw=()=>{const c=pressed(commands)||commands[0],course=pressed(courses)?.dataset.course||"";text.textContent=c.dataset.prompt.split("{course}").join(course||"one of my courses");copy.textContent="Copy"};
-const pick=(list,b)=>{list.forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));draw()};
-commands.forEach(b=>b.addEventListener("click",()=>pick(commands,b)));
-courses.forEach(b=>b.addEventListener("click",()=>pick(courses,b)));
-const fallback=()=>{const r=document.createRange();r.selectNodeContents(text);const s=getSelection();s.removeAllRanges();s.addRange(r);return document.execCommand("copy")};
-copy.addEventListener("click",()=>{const done=()=>{copy.textContent="Copied";setTimeout(()=>{copy.textContent="Copy"},1500)};
- (navigator.clipboard?navigator.clipboard.writeText(text.textContent):Promise.reject()).then(done,()=>{if(fallback())done();else copy.textContent="Select and copy"})});
+const rows=[...document.querySelectorAll('[data-command]')],courses=[...document.querySelectorAll('[data-course-id]')],label=document.querySelector('[data-scope-label]'),drafts=new Map();
+const selected=()=>courses.find(b=>b.getAttribute('aria-pressed')==='true');
+let scope=selected()?.dataset.courseId||'';
+const key=(row,id)=>JSON.stringify([row.dataset.index,id||'all']);
+const source=(row)=>row.dataset.prompt.split('{course}').join(selected()?.dataset.promptScope||'one of my courses');
+const draw=()=>{const c=selected(),id=c?.dataset.courseId||'',name=c?.dataset.courseName||'';if(label)label.textContent=name||'All active courses';const hint=document.querySelector('[data-scope-hint]');if(hint)hint.hidden=!!id;document.querySelectorAll('[data-scope-link]').forEach(a=>{a.href=a.dataset.scopeLink==='roster'?'/students/roster?course='+(id||'all&scope=active'):(a.dataset.scopeLink==='absences'?'/absences':'/students')+(id?'?course='+id:'')});rows.forEach(row=>{const input=row.querySelector('[data-prompt-text]');input.value=drafts.has(key(row,id))?drafts.get(key(row,id)):source(row);row.querySelector('[data-copy-status]').textContent=''})};
+courses.forEach(b=>b.addEventListener('click',()=>{rows.forEach(row=>drafts.set(key(row,scope),row.querySelector('[data-prompt-text]').value));courses.forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));scope=b.dataset.courseId||'';draw()}));
+rows.forEach(row=>{const input=row.querySelector('[data-prompt-text]'),status=row.querySelector('[data-copy-status]');input.addEventListener('input',()=>drafts.set(key(row,scope),input.value));row.querySelector('[data-reset-prompt]').addEventListener('click',()=>{drafts.delete(key(row,scope));input.value=source(row);status.textContent='Prompt reset.'});row.querySelector('[data-copy-prompt]').addEventListener('click',()=>{const failed=()=>{input.closest('details').open=true;input.focus();input.select();status.textContent='Copy unavailable. Press Ctrl+C or Command+C to copy the selected text.'};if(!navigator.clipboard){failed();return}navigator.clipboard.writeText(input.value).then(()=>{status.textContent='Copied.'},failed)})});draw();
 })();

@@ -1,6 +1,6 @@
 ---
 schema: 1
-# Each command is a card on the WebUI Home page. Choosing it shows the prompt with a Copy button; the teacher pastes it into their teaching app.
+# Each command appears as a task on the WebUI Home page. Teachers can view or edit its prompt before copying it into their teaching app.
 # {course} becomes the course picked on Home, or "one of my courses" when none is picked.
 commands:
   - name: Scoring session

@@ -1,0 +1,89 @@
+# 00 · The teacher’s workbench
+
+A teacher has 35 minutes, two classes of submissions and a family update to review. Within one screen they should see the scope, copy a grounded request for their TA, and get on with their own work. They can finish the review or print a name key even if no AI app is open. No daily briefing, streaks, notification feed or dependency on an agent scheduler.
+
+## Execution
+
+Dev baseline 7e73d16 (2.20.0). Follow handoffs/README.md and root AGENTS.md first. Read this brief and the first unfinished slice below. Execute one unit at a time, in order. Each must leave a usable build. Record changed paths, checks actually run and remaining evidence in the ledger. Mark blocked pieces explicitly. Do not claim live verification from tests. No release, push, installation, teacher data access, real posting, sends or external automation in this project. Preserve unrelated work. When done, retire the packet together per repository convention.
+
+## Decisions that apply across slices
+
+- Keep the Go hub, embedded html/template, page registry, existing CSP and small local scripts. No frontend framework, CDN, remote font, background daemon or new database. Respect the origin and secret checks, page script declarations and local hub lifetime. Keep slow I/O out of the hub lock.
+- Structure, teacher language, actions and access rules belong to the product. A skin supplies only tokens and decorative artwork. Studio remains the fallback and default for new and existing profiles. Pop is an optional second skin. Light, Dark and system behavior remain independent. No brand-specific assets, wavy geometry or color names in feature code.
+- A teacher can inspect a request before copying it. Copy prompt means clipboard only. Opening Home, refreshing, searching, choosing a course or copying must never grade, post, send, start an agent or schedule a job. All review and authorization boundaries survive.
+- The Engine supplies mechanical facts. The UI and agents share scope and count semantics. Suggestions about pedagogy belong in commands and playbooks. No student names, private notes, contact data, tokens, local paths or review URLs in generated prompts or agent status. Keep the private name key in the local UI. Alias mode is not a screen privacy guarantee.
+- Preserve saved courses, commands, appearance, notes, scoring locks, drafts, review decisions, deep links and unsent work. Setup follows the active teacher authority. Work sessions stay local to UserInstall. No automatic replacement of customized seed files.
+- Use synthetic fixtures. Run go test -count=1 ./internal/localui after UI edits plus the packages named in the slice. Update internal/localui/capabilities.go and docs/engine-capabilities.md together when capability, limits or evidence change. Update stale route instructions in the seed and docs with each move. Never edit installed teacher copies.
+
+## Scope boundary
+
+Ship the workbench in useful increments. Do not add a scheduling engine, performance predictions, student risk rankings, a new grading workflow, a generic task database, an open skin marketplace or a Team page. The older audit covered 2.10.0. Team is already gone in this baseline. Leave classroom content visual-styles instructions independent of WebUI appearance.
+
+## Agent kickoff
+
+Read handoffs/active/webui-workbench/00-BRIEF.md and the first open slice. Implement only the next unit in that slice in Dev, run its checks, and update the ledger with evidence and the next starting point. Preserve all unrelated changes. Stop short of release.
+
+## Checkout preflight for this workspace
+
+Run Git and Go commands from the WebUI-Dev checkout containing this file. Follow AGENTS.md and attempt git fetch origin first. If shell DNS blocks GitHub, verify the current dev SHA directly through the GitHub connector (github_fetch_commit, repo_full_name longhornteacher/canvasexpert-se, commit_sha dev). Compare the returned full SHA to git rev-parse origin/dev and run git rev-list --left-right --count dev...origin/dev. A verified matching remote SHA and zero commits behind satisfy the comparison. Record the transport fallback. Never assume an old cached ref is current. If the remote has moved, obtain the missing commits and follow the normal sync procedure before editing. Preserve pending handoffs and local work.
+
+## Terra execution protocol
+
+Use GPT-6.1 Terra at High for each unit, including the technical slices. No model switch, agent delegation or additional design decision is required by this plan. Work sequentially. The original eleven milestones remain the navigation index. Each lettered unit is a separate small implementation pass. For a split slice read the whole file for context, implement just the current letter, then run its checks. Keep changes compilable at each boundary. Use intentionally pending assertions only during the current pass, never as the finished checkpoint.
+
+| Order | Units | What must work before advancing |
+|---|---|---|
+| 1 | 01, 02 | Course selection and exact editable copy without an agent |
+| 2 | 03A, 03B, 03C | Reducer fixtures, shared list facts, then transport parity |
+| 3 | 04A, 04B | Cache concurrency proof, then truthful task display |
+| 4 | 05 | One private name key, both sort orders and checklist |
+| 5 | 06A, 06B | Review identity probe, then real reopen and closed state |
+| 6 | 07, 08A, 08B | Navigation, form preservation, then grade protection controls |
+| 7 | 09A, 09B, 10 | Storage compatibility, shared shell, optional art |
+| 8 | 11 | Whole-product checks and documented residual limits |
+
+For each unit identify the named files and closest tests. Write the smallest failing behavior test, implement the bounded change, rerun focused tests and inspect git diff --check. For pure visual work use synthetic browser checks. Use existing fixtures before inventing a harness. Fix regressions in the owning unit. Do not weaken an assertion or expand permissions to get a green check. A changed symbol with equivalent behavior is routine, follow the current code. A changed authority, identity or write contract is substantive, record the conflict and stop that dependent path. Continue independent work when possible. Never use live teacher data to unblock tests.
+
+Record one line per unit under its ledger row or below the table: unit, changed files, actual checks and outcome, unresolved evidence, next unit. Use Open, In progress, Blocked or Done. Done means that unit’s applicable checks passed. Keep a split milestone In progress until all its letters pass. If only a human check is pending, identify it separately. No approval loop between units when explicitly assigned the whole packet.
+
+## Copyable execution request
+
+> In the CanvasExpert-SE Dev checkout, follow root AGENTS.md and handoffs/README.md. Open handoffs/active/webui-workbench/00-BRIEF.md. Execute the first unfinished unit in its Terra execution protocol. Follow the selected file's decisions, preserve existing behavior outside scope, run the indicated tests, update the ledger and tell me the next unit. No release, push or installation.
+
+## Execution ledger
+
+| Slice | State | Evidence and next step |
+|---|---|---|
+| [01 · Make Home useful before any new data arrives](01-HOME.md) | Done | Local checks passed; browser checks deferred at user direction. |
+| [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. Next: 03A. |
+| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | Open | After 02 |
+| [04 · Turn verified work into a scoped handoff](04-READY.md) | Open | After 03 |
+| [05 · One private student reference and print path](05-REFERENCE.md) | Open | After 04 |
+| [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Open | After 05 |
+| [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Open | After 06 |
+| [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Open | After 07 |
+| [09 · Make appearance interchangeable](09-SKINS.md) | Open | After 08 |
+| [10 · Add the optional psychedelic skin](10-POP.md) | Open | After 09 |
+| [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Open | After 10 |
+
+## Unit 01 evidence
+
+Changed: internal/localui/home.go, templates/home.html, assets/home.js, assets/hub.css, students_roster.go, home_workbench_test.go, capabilities.go and docs/engine-capabilities.md. Checks: failing behavior test first; go test -count=1 ./internal/localui; focused Home/roster tests; node --check and synthetic scope/clipboard interaction; git diff --check HEAD. Local fixtures cover zero, one, three and six courses, long names, legacy aggregate name-key exclusion, mismatched Canvas origins, general prompts that ask for one course, links and unchanged course file. The general prompt scope was corrected after a failing regression test to avoid implying bulk creation. Duplicate nicknames are rejected by existing course validation. Pending: browser keyboard, 360px overflow, health-state and actual clipboard verification. The in-app browser timed out connecting to the synthetic sandbox server; its security policy blocked opening a local file; no live verification claimed. Fresh git fetch failed due to DNS; saved dev and origin/dev refs are 0/0. Next: complete these checks for 01; then 02.
+
+## Unit 01 browser retry - 2026-12-13
+
+Fresh Git fetch failed due to DNS; GitHub connector verified dev SHA 7e73d16e3c0c4f69587eac85ee155a1d419f05f7 matches origin/dev, with dev 0 ahead and 0 behind. A temporary synthetic three-course hub was started for in-app browser checks, but two attempts to open 127.0.0.1:4444 returned ERR_CONNECTION_REFUSED; a local HTTP request timed out. Temporary fixture removed. git diff --check HEAD passed. Keyboard, 360px, health-state and actual clipboard checks remain unverified; 01 remains in progress and 02 is next after those pass.
+
+## Checkout history
+
+Terra originally reported the following blocker. No remote is configured and application source is untracked; required origin/dev comparison unavailable. Baseline go test -count=1 ./internal/localui and git diff --check passed. Restore Dev checkout, then begin 01.
+
+Resolved before 01. Imported the complete 538-commit dev history from a local Git bundle after confirming 7e73d16e3c0c4f69587eac85ee155a1d419f05f7 on GitHub. Restored upstream tracking, verified 0 ahead and 0 behind, and confirmed zero untracked files. Only handoff edits remain. Repeated go test -count=1 ./internal/localui and git diff --check HEAD successfully.
+
+## Unit 02 progress - 2026-12-13
+
+Changed home.go, templates/home.html, templates/how.html, assets/home.js, assets/hub.css, home_workbench_test.go and workspace-template/context/commands.md. Failing row-render test preceded implementation; go test -count=1 ./internal/localui and node --check passed. Browser checks deferred at user direction. Remaining: exercise draft isolation, reset and copy denial in synthetic interactions; rerun suite after final changes. Next: finish 02, then 03A.
+
+## Unit 02 completion - 2026-12-13
+
+Added internal/localui/home_interaction_test.cjs for scope-specific drafts, repeated placeholders and dollar signs, reset, successful copy and clipboard denial. node internal/localui/home_interaction_test.cjs passed; browser clipboard remains deferred at user direction. Next: 03A.

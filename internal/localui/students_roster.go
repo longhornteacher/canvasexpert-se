@@ -42,7 +42,7 @@ func (h *Hub) studentsRoster(w http.ResponseWriter, r *http.Request) {
 	var courses []rosterSection
 	var ids []int64
 	for _, c := range config.Courses {
-		if c.Current && (raw == "all" || raw == strconv.FormatInt(c.ID, 10)) {
+		if c.Current && !(raw == "all" && r.URL.Query().Get("scope") == "active" && c.Owner != "") && (raw == "all" || raw == strconv.FormatInt(c.ID, 10)) {
 			courses = append(courses, rosterSection{Course: c.Nickname})
 			ids = append(ids, c.ID)
 		}
@@ -86,6 +86,9 @@ func (h *Hub) studentsRoster(w http.ResponseWriter, r *http.Request) {
 		data.Title = "All courses"
 	}
 	q := url.Values{"course": {raw}}
+	if raw == "all" && r.URL.Query().Get("scope") == "active" {
+		q.Set("scope", "active")
+	}
 	data.ByName = "/students/roster?" + q.Encode()
 	q.Set("sort", "alias")
 	data.ByAliasHref = "/students/roster?" + q.Encode()

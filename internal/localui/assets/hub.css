@@ -39,3 +39,12 @@ details{margin:.55rem 0}details summary{cursor:pointer;text-underline-offset:.15
 .parent-contact [data-contact-hint], .parent-contact [data-remove-contact] { grid-column: 1 / -1; margin: 0; }
 .parent-contact [data-contact-hint]:empty { display: none; }
 .parent-contact [data-remove-contact] { justify-self: start; }
+/* Home workbench */
+main.workbench{max-width:76rem;box-sizing:border-box}.workbench section{min-width:0}.workbench-courses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1rem 0}.workbench-courses h3{margin:0;overflow-wrap:anywhere}.workbench-courses button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.workbench-working{display:grid;grid-template-columns:3fr 2fr;gap:1rem;margin-top:1.5rem}
+@media(max-width:1099px){.workbench-courses{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:759px){.workbench-courses,.workbench-working{grid-template-columns:1fr}}
+
+.workbench .command-row{padding:1rem 0;border-bottom:1px solid var(--line)}
+.workbench .command-row h3{margin:0 0 .25rem}.workbench .command-row p{margin:.25rem 0;color:var(--muted)}
+.workbench .command-row textarea{display:block;box-sizing:border-box;width:100%;margin:.5rem 0;resize:vertical}
+.workbench .command-row [role=status]{display:inline-block;margin-left:.5rem}

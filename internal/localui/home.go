@@ -3,8 +3,11 @@ package localui
 import (
 	"fmt"
 	"net/http"
+	"net/url"
+	"path/filepath"
 	"strings"
 
+	"canvasexpertse/internal/canvas"
 	"canvasexpertse/internal/workspace"
 )
 
@@ -16,6 +19,8 @@ type homeData struct {
 	CanvasChecking                                    bool
 	SyncHealth, SyncHealthNote                        string
 	ActiveCourses                                     int
+	PickedCourseID                                    int64
+	CanvasHost, SyncName                              string
 	CourseRows                                        []homeCourse
 	Connected                                         bool
 	ConnectionTested                                  bool
@@ -26,12 +31,20 @@ type homeData struct {
 	FoundSync                                         []string
 	FoundSyncNote                                     string
 	Commands                                          []homeCommand
+	CommandRows                                       []homeCommandRow
 	CommandsNote, PickedCourse, FirstPrompt           string
 }
 
+type homeCommandRow struct {
+	Index                       int
+	Name, About, Prompt, Filled string
+}
+
 type homeCourse struct {
-	ID       int64
-	Nickname string
+	ID          int64
+	Nickname    string
+	CanvasURL   string
+	PromptScope string
 }
 
 func init() {
@@ -51,9 +64,21 @@ func (h *Hub) home(w http.ResponseWriter, status int, message, notice string) {
 	data.Commands, data.CommandsNote = homeCommands(h.root)
 	if len(data.CourseRows) == 1 {
 		data.PickedCourse = data.CourseRows[0].Nickname
+		data.PickedCourseID = data.CourseRows[0].ID
 	}
 	if len(data.Commands) > 0 {
-		data.FirstPrompt = fillPrompt(data.Commands[0].Prompt, data.PickedCourse)
+		scope := "one of my courses"
+		if data.PickedCourseID != 0 {
+			scope = data.CourseRows[0].PromptScope
+		}
+		data.FirstPrompt = fillPrompt(data.Commands[0].Prompt, scope)
+	}
+	scope := "one of my courses"
+	if data.PickedCourseID != 0 {
+		scope = data.CourseRows[0].PromptScope
+	}
+	for i, c := range data.Commands {
+		data.CommandRows = append(data.CommandRows, homeCommandRow{i, c.Name, c.About, c.Prompt, fillPrompt(c.Prompt, scope)})
 	}
 	h.render(w, status, tmpl("home"), data)
 }
@@ -68,6 +93,14 @@ func (h *Hub) pageData() homeData {
 	data.CanvasHealthLabel, data.CanvasChecking = canvasHealthLabel(data.CanvasHealth), data.CanvasHealth == canvasHealthChecking
 	if c, err := h.loadSavedCredential(); err == nil {
 		data.Connected, data.CanvasOrigin, data.CanvasUser = true, c.Origin, h.canvasUser
+		if _, err := canvas.New(c.Origin, c.Token); err == nil {
+			if u, err := url.Parse(c.Origin); err == nil {
+				data.CanvasOrigin = "https://" + u.Host
+				data.CanvasHost = u.Host
+			}
+		} else {
+			data.CanvasOrigin = ""
+		}
 	}
 	if h.root != "" {
 		loc, health, healthNote, rulesErr := inspectRulesLocation(h.root)
@@ -75,6 +108,7 @@ func (h *Hub) pageData() homeData {
 		data.SyncHealth, data.SyncHealthNote = health, healthNote
 		if loc.Mode == "sync" {
 			data.SyncRoot = loc.RulesRoot
+			data.SyncName = filepath.Base(loc.RulesRoot)
 		} else if rulesErr == nil {
 			data.FoundSync = workspace.DiscoverUserSync(h.root)
 			if len(data.FoundSync) > 0 {
@@ -95,7 +129,11 @@ func (h *Hub) pageData() homeData {
 					if nickname == "" {
 						nickname = fmt.Sprintf("Course %d", c.ID)
 					}
-					data.CourseRows = append(data.CourseRows, homeCourse{ID: c.ID, Nickname: nickname})
+					row := homeCourse{ID: c.ID, Nickname: nickname, PromptScope: fmt.Sprintf("%s (course ID %d)", nickname, c.ID)}
+					if data.CanvasOrigin != "" && strings.EqualFold(strings.TrimRight(config.Instance, "/"), data.CanvasOrigin) && c.ID > 0 {
+						row.CanvasURL = fmt.Sprintf("%s/courses/%d", data.CanvasOrigin, c.ID)
+					}
+					data.CourseRows = append(data.CourseRows, row)
 				}
 			}
 		}

@@ -1,44 +1,34 @@
 <!doctype html>
 <html lang="en" data-appearance="{{.Appearance.Mode}}">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CanvasExpert: Special Edition</title>
-<style>{{pageCSS}}</style>
-<main class="wide">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CanvasExpert: Special Edition</title><style>{{pageCSS}}</style>
+<main class="wide workbench">
 {{nav "Home" "" .Appearance}}
 <section class="status-strip" aria-label="Connection status">
 <div class="status-line home-status" id="home-canvas" data-canvas-health data-state="{{.CanvasHealth}}">
-<span class="status-mark" data-health-mark aria-hidden="true"></span><span class="status-name">Canvas</span><b data-health-state aria-live="polite">{{.CanvasHealthLabel}}</b><span class="health-note" data-health-note aria-live="polite">{{.CanvasHealthNote}}</span>
-{{if .Connected}}<form method="post" action="/canvas/test"><input type="hidden" name="request_secret" value="{{.Secret}}"><button type="submit" data-canvas-test class="small" {{if .CanvasChecking}}disabled{{end}}>Test</button></form><a class="status-fix" href="/setup">Replace token</a>{{else}}<a href="/setup">Connect Canvas</a>{{end}}
+<span class="status-mark" data-health-mark aria-hidden="true"></span><span class="status-name">Canvas{{if .CanvasHost}}: {{.CanvasHost}}{{end}}</span><b data-health-state aria-live="polite">{{.CanvasHealthLabel}}</b><span class="health-note" data-health-note aria-live="polite">{{.CanvasHealthNote}}</span>
+{{if .Connected}}<a class="status-fix" href="/setup">Replace token</a>{{else}}<a href="/setup">Connect Canvas</a>{{end}}
 </div>
-<div class="status-line" id="home-sync">
-<span class="status-mark" aria-hidden="true"></span><span class="status-name">Other PCs</span><b>{{.SyncHealth}}</b><span class="health-note">{{.SyncHealthNote}}</span>
-</div>
-<div class="status-links"><a href="/settings?section=connections">Canvas and other PCs</a><a href="/connect">Connect Claude or ChatGPT</a></div>
+<div class="status-line" id="home-sync"><span class="status-name">{{if .SyncName}}Sync: {{.SyncName}}{{else}}{{.SyncHealth}}{{end}}</span>{{if .SyncName}}<b>{{.SyncHealth}}</b>{{end}}<span class="health-note">{{.SyncHealthNote}}</span></div>
+<div>Aliases {{if .Preferences}}{{if .Aliases}}on{{else}}off{{end}}{{else}}unavailable{{end}}</div>
+<details><summary>Connection details</summary><p>Local folder: {{.RulesRoot}}</p><p>{{.SyncHealthNote}} Local access does not confirm delivery to other PCs.</p>
+{{if .Connected}}<form method="post" action="/canvas/test"><input type="hidden" name="request_secret" value="{{.Secret}}"><button type="submit" data-canvas-test class="small" {{if .CanvasChecking}}disabled{{end}}>Test</button></form><a href="/setup">Replace token</a>{{end}}
+<div class="status-links"><a href="/settings?section=connections">Canvas and other PCs</a><a href="/connect">Connect Claude or ChatGPT</a></div></details>
 </section>
 {{if .FoundSyncNote}}<div class="error" role="alert" id="home-found-sync"><p>{{.FoundSyncNote}}</p>{{range .FoundSync}}<form method="post" action="/rules-location?section=connections"><input type="hidden" name="request_secret" value="{{$.Secret}}"><input type="hidden" name="sync_root" value="{{.}}"><button type="submit" name="action" value="save">Connect this PC to {{.}}</button></form>{{end}}</div>{{end}}
 {{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}
-<div class="home-layout">
-<section class="home-commands" aria-labelledby="commands-head">
-<div class="section-head"><h2 id="commands-head">What do you want to do?</h2></div>
-{{if .CommandsNote}}<p class="error">{{.CommandsNote}}</p>{{end}}
-{{if .Commands}}
-<div class="cmd-grid">{{range $i, $c := .Commands}}<button type="button" class="cmd" data-command data-prompt="{{$c.Prompt}}" aria-pressed="{{if eq $i 0}}true{{else}}false{{end}}"><span class="cmd-name">{{$c.Name}}</span>{{if $c.About}}<span class="cmd-about">{{$c.About}}</span>{{end}}</button>{{end}}</div>
-<div class="prompt-box">
-<p class="prompt-label">Choose Copy, then paste this into a new chat in Claude or ChatGPT</p>
-<div class="prompt-row"><span class="prompt-text" data-prompt-text aria-live="polite">{{.FirstPrompt}}</span><button type="button" class="small" data-copy-prompt>Copy</button></div>
-</div>
-<p class="health-note">Want your own button here? Ask Claude or ChatGPT to add one.</p>
-{{end}}
-</section>
-<aside class="home-courses" aria-labelledby="courses-head">
-<div class="section-head"><h2 id="courses-head">Courses <span class="count">{{.ActiveCourses}}</span></h2><a href="/courses">Manage</a></div>
-{{if .CourseRows}}<ul class="course-pick">{{range .CourseRows}}<li><button type="button" data-course="{{.Nickname}}" aria-pressed="{{if eq .Nickname $.PickedCourse}}true{{else}}false{{end}}">{{.Nickname}} <small>{{.ID}}</small></button></li>{{end}}<li><button type="button" class="any" data-course="" aria-pressed="{{if eq "" .PickedCourse}}true{{else}}false{{end}}">Any course (it will ask)</button></li></ul>
-<p class="health-note">Pick a course to add it to the message.</p>{{else}}<p class="health-note">No courses yet. Choose the courses you teach this term and they'll show up here.</p><a class="go" href="/courses">Choose courses</a>{{end}}
-</aside>
-</div>
-<script src="/_cse/canvas-health.js" defer></script>
-<script src="/_cse/home.js" defer></script>
-</main>
-{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}
-</html>
+<section aria-labelledby="courses-head"><div class="section-head"><h2 id="courses-head">Courses</h2><a href="/courses">Manage courses</a></div>
+<p>Scope: <strong data-scope-label>{{if .PickedCourse}}{{.PickedCourse}}{{else}}All active courses{{end}}</strong></p>
+<button type="button" data-course-id="" data-course-name="" data-prompt-scope="one of my courses" aria-pressed="{{if .PickedCourse}}false{{else}}true{{end}}">All active courses</button>
+{{if .CourseRows}}<div class="workbench-courses">{{range .CourseRows}}<article class="card"><h3>{{.Nickname}}</h3><div class="row"><a href="/students?course={{.ID}}">Roster</a>{{if .CanvasURL}}<a href="{{.CanvasURL}}">Canvas</a>{{else}}<span>Canvas unavailable: check Canvas and course settings</span>{{end}}</div><button type="button" data-course-id="{{.ID}}" data-course-name="{{.Nickname}}" data-prompt-scope="{{.PromptScope}}" aria-pressed="{{if eq .ID $.PickedCourseID}}true{{else}}false{{end}}">Select scope</button></article>{{end}}</div>
+{{else}}<p>No courses yet. Choose the courses you teach this term and they'll show up here.</p><a class="go" href="/courses">Choose courses</a>{{end}}</section>
+<div class="workbench-working"><section aria-labelledby="commands-head"><h2 id="commands-head">Hand off to your TA</h2>
+{{if .CommandsNote}}<p class="error">{{.CommandsNote}} <a href="/how">How to customize tasks</a></p>{{end}}
+{{if .CommandRows}}<p data-scope-hint {{if .PickedCourse}}hidden{{end}}>Your TA will ask which course.</p><p id="copy-help">Paste this into your connected AI chat. You can change it first.</p>
+{{range .CommandRows}}{{if lt .Index 3}}{{template "command-row" .}}{{end}}{{end}}
+{{if gt (len .CommandRows) 3}}<details><summary>All tasks</summary>{{range .CommandRows}}{{if ge .Index 3}}{{template "command-row" .}}{{end}}{{end}}</details>{{end}}
+{{else}}<p>No tasks are configured. Ask your teaching app to add tasks in context/commands.md.</p>{{end}}</section>
+<section aria-labelledby="tools-head"><h2 id="tools-head">Quick tools</h2><ul><li><a href="/students/roster?course=all&amp;scope=active" data-scope-link="roster">Name key</a></li><li><a href="/students" data-scope-link="students">Students</a></li><li><a href="/absences" data-scope-link="absences">Absences</a></li></ul></section></div>
+<script src="/_cse/canvas-health.js" defer></script><script src="/_cse/home.js" defer></script></main>
+{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}</html>
+{{define "command-row"}}<article class="command-row" data-command data-index="{{.Index}}" data-prompt="{{.Prompt}}"><h3>{{.Name}}</h3>{{if .About}}<p>{{.About}}</p>{{end}}<details><summary>View prompt</summary><label>Prompt<textarea data-prompt-text rows="4">{{.Filled}}</textarea></label><button type="button" data-reset-prompt>Reset</button></details><button type="button" data-copy-prompt aria-describedby="copy-help">Copy prompt</button><span role="status" data-copy-status></span></article>{{end}}
