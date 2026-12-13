@@ -1,8 +1,10 @@
 # Versions and releases
 
-The current version is **2.21.2**, cut from `dev` on 2026-12-13: the WebUI Pop skin gets a background photo (a static image served by the WebUI itself), a redrawn course edge, and prompt rows with icons and their own Copy prompt button. The Home aliases switch returns to Home with a notice, and the roster search fills in a search term from the page address. Local tests only.
+The current version is **2.21.3**, cut from `dev` on 2026-12-13: the WebUI desktop shortcut icon is updated to the psychedelic-pop winged one-eyed book mascot matching the WebUI Pop skin background, with embedded `CanvasExpert.ico` and packaged `canvasexpert.ico` kept in sync by `scripts/make-shortcut-icon.ps1`. Local tests only.
 
-The previous version was **2.21.1**, cut from `dev` on 2026-12-13: student uploads have no download size cap (the 150,000,000-byte per-file cap blocked a 225,866,507-byte read-aloud video), and `read_workspace_asset` ranged reads accept originals of any size. Local tests only; no Canvas Live download over 150 MB yet.
+The previous version was **2.21.2**, cut from `dev` on 2026-12-13: the WebUI Pop skin gets a background photo (a static image served by the WebUI itself), a redrawn course edge, and prompt rows with icons and their own Copy prompt button. The Home aliases switch returns to Home with a notice, and the roster search fills in a search term from the page address. Local tests only.
+
+Before it was **2.21.1**, cut from `dev` on 2026-12-13: student uploads have no download size cap (the 150,000,000-byte per-file cap blocked a 225,866,507-byte read-aloud video), and `read_workspace_asset` ranged reads accept originals of any size. Local tests only; no Canvas Live download over 150 MB yet.
 
 Before it was **2.21.0**, cut from `dev` on 2026-12-13: the teacher workbench WebUI (Home with course selection and editable prompt previews, scoped grading queue backed by shared workload projection in CLI/MCP/hub, unified private name key and checklist printing, verified private review reopening, organized navigation and Toolbox search, simplified student directory, protected grade assignment picker, shared WebUI skin controls with optional Pop skin) plus the `visual-styles.md` playbook. Local Go tests, `go vet`, synthetic interaction scripts, and synthetic headless Chrome checks passed; human/installed-environment acceptance, actual clipboard, native 200% zoom, interactive print preview/physical printing, UserSync provider delivery, and Canvas Live checks remain pending.
 

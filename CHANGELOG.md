@@ -2,6 +2,12 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## 2.21.3 (2026-12-13)
+
+### Changed
+
+- Updated the WebUI desktop shortcut icon (`CanvasExpert.ico` / `canvasexpert.ico`) to the psychedelic-pop winged one-eyed book mascot matching the WebUI Pop skin background, with both embedded and packaged icon files built in sync from `scripts/make-shortcut-icon.ps1`. Local tests only.
+
 ## 2.21.2 (2026-12-13)
 
 ### Changed
