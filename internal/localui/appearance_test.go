@@ -269,3 +269,14 @@ func TestAppearanceSkinRouteStrictForm(t *testing.T) {
 		}
 	}
 }
+
+func TestHubAppearanceIncludesStudioSkinPicker(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	page := hubGet(h, "/settings?section=preferences").Body.String()
+	for _, want := range []string{`data-skin="studio"`, `data-skin-select`, `value="studio"`, `Appearance`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}

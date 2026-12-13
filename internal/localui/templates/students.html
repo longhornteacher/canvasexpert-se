@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-appearance="{{.Appearance.Mode}}">
+<html lang="en" data-appearance="{{.Appearance.Mode}}"{{if .Hub}} data-skin="{{.Appearance.Skin}}"{{end}}>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanvasExpert-SE students</title>
 <style>{{pageCSS}}</style>
-<main class="wide">
+{{if .Hub}}{{hubDecoration .Appearance}}{{end}}<main class="wide">
 {{if .Hub}}{{nav "Students" "Directory" .Appearance}}{{else}}{{.Appearance.Control}}{{end}}
 <h1>Students</h1><p>Quiz settings stay private. Saving them does not change Canvas accommodations yet.</p>
 {{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}

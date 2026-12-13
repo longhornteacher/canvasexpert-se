@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en" data-appearance="{{.Appearance.Mode}}">
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanvasExpert: Special Edition</title><style>{{pageCSS}}</style>
-<main class="wide workbench">
+{{hubDecoration .Appearance}}<main class="wide workbench">
 {{nav "Home" "" .Appearance}}
 <section class="status-strip" aria-label="Connection status">
 <div class="status-line home-status" id="home-canvas" data-canvas-health data-state="{{.CanvasHealth}}">
@@ -20,7 +20,7 @@
 <section aria-labelledby="courses-head"><div class="section-head"><h2 id="courses-head">Courses</h2><a href="/courses">Manage courses</a></div>
 <p>Scope: <strong data-scope-label>{{if .PickedCourse}}{{.PickedCourse}}{{else}}All active courses{{end}}</strong></p>
 <button type="button" data-course-id="" data-course-name="" data-prompt-scope="one of my courses" aria-pressed="{{if .PickedCourse}}false{{else}}true{{end}}">All active courses</button>
-{{if .CourseRows}}<div class="workbench-courses">{{range .CourseRows}}<article class="card"><h3>{{.Nickname}}</h3><div class="row"><a href="/students?course={{.ID}}">Roster</a>{{if .CanvasURL}}<a href="{{.CanvasURL}}">Canvas</a>{{else}}<span>Canvas unavailable: check Canvas and course settings</span>{{end}}</div><button type="button" data-course-id="{{.ID}}" data-course-name="{{.Nickname}}" data-active-scope="{{.ActiveScope}}" data-prompt-scope="{{.PromptScope}}" aria-pressed="{{if eq .ID $.PickedCourseID}}true{{else}}false{{end}}">Select scope</button></article>{{end}}</div>
+{{if .CourseRows}}<div class="workbench-courses">{{range .CourseRows}}<article class="card"><span class="course-edge" aria-hidden="true"></span><h3>{{.Nickname}}</h3><div class="row"><a href="/students?course={{.ID}}">Roster</a>{{if .CanvasURL}}<a href="{{.CanvasURL}}">Canvas</a>{{else}}<span>Canvas unavailable: check Canvas and course settings</span>{{end}}</div><button type="button" data-course-id="{{.ID}}" data-course-name="{{.Nickname}}" data-active-scope="{{.ActiveScope}}" data-prompt-scope="{{.PromptScope}}" aria-pressed="{{if eq .ID $.PickedCourseID}}true{{else}}false{{end}}">Select scope</button></article>{{end}}</div>
 {{else}}<p>No courses yet. Choose the courses you teach this term and they'll show up here.</p><a class="go" href="/courses">Choose courses</a>{{end}}</section>
 <section class="card" aria-labelledby="workload-head"><h2 id="workload-head">Grading queue</h2><p data-workload-status role="status">{{if .CourseRows}}Checking connection.{{else}}Choose courses to check your grading queue.{{end}}</p><button type="button" data-workload-refresh hidden>Refresh</button></section>
 <section class="card"><h2>Pokémon ↔ Real Name</h2><p>Find a student or alias in your private name key. The printed sheet contains real names.</p><a href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}" data-scope-link="roster">Open private lookup</a> · <a href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}" data-scope-link="roster">Print name key</a></section>

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-appearance="{{.Appearance.Mode}}">
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanvasExpert-SE absences</title>
 <style>{{pageCSS}}</style>
-<main class="wide">
+{{hubDecoration .Appearance}}<main class="wide">
 {{nav "Students" "Absences" .Appearance}}
 <h1>Absences</h1>
 {{if .CourseID}}<p><a href="/students?course={{.CourseID}}">Back to this course's students</a></p>{{end}}

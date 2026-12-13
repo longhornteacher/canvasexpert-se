@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-appearance="{{.Appearance.Mode}}">
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanvasExpert-SE capabilities</title>
 <style>{{pageCSS}}</style>
-<main class="wide cap-page">
+{{hubDecoration .Appearance}}<main class="wide cap-page">
 {{nav "Help" "" .Appearance}}
 <h1>What can CE-SE do?</h1>
 <p class="reassure"><b>Reviewed <time datetime="{{.Reviewed}}">{{.Reviewed}}</time>.</b> This recorded evidence and remaining human checks do not show real-time Canvas health. Open a feature to read its evidence, local checks and limits.</p>

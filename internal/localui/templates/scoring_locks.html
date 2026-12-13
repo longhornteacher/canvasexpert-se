@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-appearance="{{.Appearance.Mode}}">
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanvasExpert-SE protected grades</title>
 <style>{{pageCSS}}</style>
-<main class="wide">
+{{hubDecoration .Appearance}}<main class="wide">
 {{nav "Students" "Protected grades" .Appearance}}
 <h1>Protected grades</h1>
 <p>Keep a teacher-confirmed decision out of future scoring. Saving a lock records the final points here. Canvas grades can still be edited directly in Canvas.</p>

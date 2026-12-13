@@ -64,7 +64,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Implemented | 06A and 06B complete; browser navigation pending. |
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. |
 | [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Implemented | 08A and 08B complete; browser checks deferred. |
-| [09 · Make appearance interchangeable](09-SKINS.md) | In progress | 09A committed. Resume 09B from existing edits after checking for an active editor. Then 10 and 11. |
+| [09 · Make appearance interchangeable](09-SKINS.md) | Implemented | 09A and 09B local checks passed; full browser and human checks remain in 11. Next: 10. |
 | [10 · Add the optional psychedelic skin](10-POP.md) | Open | After 09 |
 | [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Open | After 10 |
 
@@ -141,3 +141,11 @@ Updated Students and Absences links, scoring_locks.go and template, picker tests
 ## Unit 09A completion - 2026-12-13
 
 Updated internal/localui/appearance.go and appearance_test.go. Schema 1 preserves unknown skin values, unrelated YAML fields and document body; independent mode/skin writes are serialized and strict form validation retains existing security guards. Focused tests and go test -count=1 ./internal/localui passed. Next: 09B.
+
+## Unit 09B transfer and progress - 2026-12-13
+
+Transferred the 15-commit snapshot and pending 09B patch to the clean primary dev checkout after verifying the source tip, reverse-applicability of the patch and no matching active editor process. Fresh origin fetch succeeded; before transfer dev and origin/dev matched at 7e73d16. Extracted Studio token defaults into embedded internal/localui/assets/skin-studio.css and composed it in assets.go. Checks: go test -count=1 ./internal/localui, node --check internal/localui/assets/appearance.js, node internal/localui/appearance_interaction_test.cjs and git diff --check passed. 09B remains in progress: verify the complete token contract with a test palette, asset and action inventory, remaining storage/route cases and deferred browser checks before marking it done. Next: finish 09B, then 10. Nothing pushed.
+
+## Unit 09B completion - 2026-12-13
+
+Changed the shared hub templates, assets.go, assets/base.css, assets/hub.css, assets/skin-studio.css, assets/appearance.js, appearance tests, localui README and both capability records. Existing endpoint fixtures cover metadata, unknown skins, authority failure, rejection and review isolation; page registry and existing CSP remain unchanged. Checks: go test -count=1 ./internal/localui; node --check and appearance_interaction_test.cjs; git diff --check. A synthetic headless Chrome document using the embedded styles and a test palette showed independent page and three course colors without template changes. Full browser keyboard, draft preservation, forced-color and print checks remain pending in 11; this is not teacher or live verification. Next: 10.

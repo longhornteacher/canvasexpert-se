@@ -1,0 +1,2 @@
+/* Shared skin contract. Defaults resolve to the existing Studio palette. */
+:root{--wb-bg:var(--page);--wb-surface:var(--surface);--wb-text:var(--ink);--wb-muted:var(--muted);--wb-border:var(--line);--wb-focus:var(--focus);--wb-accent:var(--accent);--wb-accent-text:var(--accent-ink);--wb-course-1:var(--card);--wb-course-2:var(--card);--wb-course-3:var(--card);--wb-course-text:var(--ink);--wb-radius:.875rem;--wb-stroke:1px;--wb-heading:inherit;--wb-backdrop:none;--wb-edge:transparent}
