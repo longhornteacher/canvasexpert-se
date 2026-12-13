@@ -51,7 +51,7 @@ type homeCourse struct {
 
 func init() {
 	register(
-		page{Path: "/", Template: "home", Scripts: []string{"canvas-health.js", "home.js", "workload.js", "appearance.js"}, Connect: true,
+		page{Path: "/", Template: "home", Scripts: []string{"canvas-health.js", "home.js", "workload.js", "reviews.js", "appearance.js"}, Connect: true,
 			Nav:    []navSlot{{Primary: "Home", Order: 10}},
 			Handle: func(h *Hub, w http.ResponseWriter, r *http.Request) { h.home(w, 200, "", "") }},
 	)

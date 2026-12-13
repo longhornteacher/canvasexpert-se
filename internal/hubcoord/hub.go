@@ -85,6 +85,9 @@ func validURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+// ValidLocalOrigin applies the same literal loopback check used for hub records.
+func ValidLocalOrigin(raw string) bool { _, err := validURL(raw); return err == nil }
+
 func Acquire(root string, timeout time.Duration) (func(), error) {
 	dir := filepath.Join(root, ".cse")
 	if err := os.MkdirAll(dir, 0700); err != nil {
