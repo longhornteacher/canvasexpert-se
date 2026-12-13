@@ -14,7 +14,7 @@ What students should learn; preferred scaffolds, challenge and lesson structure.
 
 Differentiation tag names (record only if this teacher's tags differ from Green, Silver, Red and Blue):
 
-Visual style for pages (ask on the first page build; clean and academic, or warm and engaging):
+Visual style (a page look and a picture style from `playbooks/visual-styles.md`, or the teacher's own with exact colors and fonts; per course if they differ):
 
 ## Standards and curriculum
 
