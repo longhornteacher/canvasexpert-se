@@ -19,7 +19,7 @@ skip_score: 90
 
 Parent-update rules (teacher instruction, updated 2026-11-15; all courses):
 
-- Use the full requested term through the report date. The below-70 assignment list is not limited to the correction window.
+- Use the full requested term through the report date.
 - List every published, assigned, required assignment whose current released score is below 70%. Exactly 70% is excluded. Use the Engine's percentage calculation and latest released grade; never manufacture a zero.
 - Purpose: the email sends the student back to Canvas to own the next steps. The student looks through each linked assignment, does what they know they can do at home, and brings a list of questions and needs to tutorials. The links are for easy access, not a promise that anything can be redone. Say in general terms that some work is locked at its grade and other work might have corrections or late turn-in available; never say which. Do not offer to make a plan together, schedule a meeting or invite a reply.
 - The table shows only Assignment (a direct Canvas link) and Score. Due date and turned-in status are not shown unless the teacher asks.

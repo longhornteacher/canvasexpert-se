@@ -26,7 +26,7 @@ Review the assessment and timing together with the teacher as in `score.md`. Use
 
 1. Read `gradebook_facts` with `view: dates` and `assignment_ids`. Use `pull` with `kind: assignment_dates` and `push_document` for base dates, section dates or general visibility changes.
 2. The teacher says which students get which extension: new dates, or a number of school days. Don't work one out from saved extra-time settings unless the teacher asks. For school days, read `school_calendar` for those students and batch `shift_days` from each current date, with the student's absences in `exclude_dates`.
-3. Move `lock_at` only as the teacher says. Check `view: dates` so an extension already in an override isn't applied twice. Reopen work for corrections only at the teacher's direction.
+3. Move `lock_at` only as the teacher says. Check `view: dates` so an extension already in an override isn't applied twice. Reopen work only at the teacher's direction.
 4. Preview `set_dates` once across all assignments. Give each row a student, assignment ID and only the intended dates with timezone offsets. Use `none` to clear a date, or `remove: true` alone to restore inherited dates. Compare current, requested and resulting dates. Keep a more generous date set by hand unless directed otherwise. Explain `earlier_than_current`, `after_lock`, `changes_visibility` and any later effective date from another override. `set_dates` holds a row whose override also covers students the request did not name; ask the teacher to split that override in Canvas.
 5. Apply the agreed rows with each row's entire preview `current` copied into `expected`, including `own_override` even when null. Report any holds and the effective due dates Canvas returned.
 
@@ -36,3 +36,15 @@ Review the assessment and timing together with the teacher as in `score.md`. Use
 2. Apply the teacher's conversion to completed grades. Take conflicting sources and unfinished grading to the teacher by alias. Do not silently substitute zero or deduct a late penalty twice.
 3. Preview `set_submission` on the target with the converted grade and `expected: {entered_score}` from the target (`none` if blank). Show the teacher each change and any exact comment. Short direct comments are reviewed in that preview. Apply the agreed rows with the same guards and report outcomes. Publishing a new column is a separate teacher decision.
 4. A New Quiz target takes no typed grade, so reach the converted total with fudge points. Use `pull_work` on the target (add `students` for a few) for each student's `quiz_result` and `comments`. Preview `set_quiz_result` with `expected_version`, the absolute `fudge_points` that brings the quiz total to the converted score (keep an earlier adjustment the comment chain explains, unless the teacher says to replace it) and a `comment` explaining it, for example `Carried from Unit 3 Quiz: 17/20. Fudge points 0 to 5.` A student with no quiz attempt has no result to adjust: list them for the teacher to enter in SpeedGrader.
+
+## Paper corrections and hand-changed scores
+
+Corrections are the teacher's call, on any assignment, at any time; there is no correction window. The Corrections page handles dailies (the rule and the student-visible comment wording are in the `corrections` block of `context/grading.md`). Never offer a correction to students.
+
+**Pending Major corrections.** The page saves ticked Majors to `context/courses/<course-id>/corrections.md` (each entry: assignment, `student_ref` and alias, date ticked). At session start, or when the teacher opens that class, mention any pending ones in one line ("3 Major corrections waiting in ELA7") and move on unless the teacher wants them now. To settle one:
+
+1. Settle the new score in conversation. If the teacher brings the paper, look at it with them. One round per assignment; a student who already has a corrections comment is done.
+2. Preview `set_submission` with the new score, `expected: {entered_score}` from Canvas, and the comment filled from `corrections.comment` in `context/grading.md` (`{date}`, `{from}` the earned score, `{to}`, `{earned}`). Show it, then post after the go-ahead.
+3. Remove that entry from `corrections.md`. Leave the others.
+
+**Scores changed in Canvas by hand.** When a "Score updated by teacher" or corrections comment explains a changed entered score, it is the teacher's own choice: do not question it or post over it. For an unexplained one, say once that the Corrections page has a tray for it; the teacher marks it there as a paper correction or "My call". Never add the comment yourself unless asked.
