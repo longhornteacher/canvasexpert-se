@@ -1,0 +1,436 @@
+{
+  "checked_at": "2026-12-12T18:00:00Z",
+  "cases": [
+    {
+      "name": "known",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 24
+            }
+          ]
+        },
+        {
+          "id": 102,
+          "nickname": "Course 2",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 12
+            }
+          ]
+        },
+        {
+          "id": 103,
+          "nickname": "Course 3",
+          "finished": true,
+          "rows": []
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": 24,
+            "flagged_assignments": 1,
+            "state": "complete"
+          },
+          {
+            "course_id": 102,
+            "candidate_count": 12,
+            "flagged_assignments": 1,
+            "state": "complete"
+          },
+          {
+            "course_id": 103,
+            "candidate_count": 0,
+            "flagged_assignments": 0,
+            "state": "complete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "raw",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "canvas_count": 24
+            }
+          ]
+        },
+        {
+          "id": 102,
+          "nickname": "Course 2",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "canvas_count": 12
+            }
+          ]
+        },
+        {
+          "id": 103,
+          "nickname": "Course 3",
+          "finished": true,
+          "rows": []
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": null,
+            "flagged_assignments": 1,
+            "state": "complete"
+          },
+          {
+            "course_id": 102,
+            "candidate_count": null,
+            "flagged_assignments": 1,
+            "state": "complete"
+          },
+          {
+            "course_id": 103,
+            "candidate_count": 0,
+            "flagged_assignments": 0,
+            "state": "complete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "nil",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "partial",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": null,
+            "flagged_assignments": 1,
+            "state": "partial"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mixed",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 3
+            },
+            {
+              "assignment_id": 202,
+              "outcome": "listed",
+              "canvas_count": 5
+            },
+            {
+              "assignment_id": 203,
+              "outcome": "skipped",
+              "skip_reason": "no unlocked work to score"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": null,
+            "flagged_assignments": 2,
+            "state": "complete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "interrupted",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 24
+            }
+          ]
+        },
+        {
+          "id": 102,
+          "nickname": "Course 2",
+          "finished": false,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "failed"
+            }
+          ]
+        },
+        {
+          "id": 103,
+          "nickname": "Course 3",
+          "finished": false,
+          "rows": []
+        }
+      ],
+      "expected": {
+        "state": "partial",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": 24,
+            "flagged_assignments": 1,
+            "state": "complete"
+          },
+          {
+            "course_id": 102,
+            "candidate_count": null,
+            "flagged_assignments": 0,
+            "state": "unavailable"
+          },
+          {
+            "course_id": 103,
+            "candidate_count": null,
+            "flagged_assignments": 0,
+            "state": "unavailable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "groups",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "grouped": true,
+              "candidates_known": true,
+              "candidates": 4
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": null,
+            "flagged_assignments": 1,
+            "state": "complete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "locks",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "skipped",
+              "skip_reason": "no unlocked work to score"
+            },
+            {
+              "assignment_id": 202,
+              "outcome": "skipped",
+              "skip_reason": "no unlocked work to score"
+            },
+            {
+              "assignment_id": 203,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 1
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": 1,
+            "flagged_assignments": 1,
+            "state": "complete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dup",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 2
+            },
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 2
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": 2,
+            "flagged_assignments": 1,
+            "state": "complete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "conflict",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 2
+            },
+            {
+              "assignment_id": 201,
+              "outcome": "listed",
+              "candidates_known": true,
+              "candidates": 3
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "partial",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": null,
+            "flagged_assignments": 1,
+            "state": "partial"
+          }
+        ]
+      }
+    },
+    {
+      "name": "only_failed",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": false,
+          "rows": []
+        }
+      ],
+      "expected": {
+        "state": "unavailable",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": null,
+            "flagged_assignments": 0,
+            "state": "unavailable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "locked",
+      "input": [
+        {
+          "id": 101,
+          "nickname": "Course 1",
+          "finished": true,
+          "rows": [
+            {
+              "assignment_id": 201,
+              "outcome": "skipped",
+              "skip_reason": "no unlocked work to score"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": "complete",
+        "courses": [
+          {
+            "course_id": 101,
+            "candidate_count": 0,
+            "flagged_assignments": 0,
+            "state": "complete"
+          }
+        ]
+      }
+    }
+  ]
+}

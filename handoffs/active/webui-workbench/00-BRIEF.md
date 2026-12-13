@@ -56,7 +56,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 |---|---|---|
 | [01 · Make Home useful before any new data arrives](01-HOME.md) | Done | Local checks passed; browser checks deferred at user direction. |
 | [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. Next: 03A. |
-| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | Open | After 02 |
+| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A complete; next 03B. |
 | [04 · Turn verified work into a scoped handoff](04-READY.md) | Open | After 03 |
 | [05 · One private student reference and print path](05-REFERENCE.md) | Open | After 04 |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Open | After 05 |
@@ -87,3 +87,7 @@ Changed home.go, templates/home.html, templates/how.html, assets/home.js, assets
 ## Unit 02 completion - 2026-12-13
 
 Added internal/localui/home_interaction_test.cjs for scope-specific drafts, repeated placeholders and dollar signs, reset, successful copy and clipboard denial. node internal/localui/home_interaction_test.cjs passed; browser clipboard remains deferred at user direction. Next: 03A.
+
+## Unit 03A completion - 2026-12-13
+
+Added internal/workflow/workload.go, workload_test.go and testdata/workbench-workload.json. The fixed-clock eleven-case oracle, JSON shape and failure tests passed; go test -count=1 ./internal/workflow passed. No discovery integration or live data checked. Next: 03B.
