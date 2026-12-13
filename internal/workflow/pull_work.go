@@ -20,6 +20,7 @@ import (
 )
 
 type PullReport struct {
+	Workload          *WorkloadSnapshot `json:"workload,omitempty"`
 	Partial           bool
 	Packets           []string
 	Students          int
@@ -232,6 +233,26 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 	if len(courses) == 0 {
 		return report, fmt.Errorf("no current courses configured")
 	}
+	var workloadCourses []WorkloadCourse
+	workloadIndex, workloadStart := -1, 0
+	var workloadGroups map[int64]bool
+	if options.List {
+		for _, c := range courses {
+			workloadCourses = append(workloadCourses, reduceWorkloadCourse(c.ID, c.Nickname, nil, false))
+		}
+		defer func() {
+			if workloadIndex >= 0 {
+				c := courses[workloadIndex]
+				rows := make([]workloadRow, 0, len(report.Assignments)-workloadStart)
+				for _, row := range report.Assignments[workloadStart:] {
+					rows = append(rows, workloadRow{summary: row, grouped: workloadGroups[row.AssignmentID]})
+				}
+				workloadCourses[workloadIndex] = reduceWorkloadCourse(c.ID, c.Nickname, rows, false)
+			}
+			snapshot := makeWorkloadSnapshot(time.Now(), workloadCourses)
+			report.Workload = &snapshot
+		}()
+	}
 	var locks workspace.ScoringLocks
 	if builtin == nil {
 		locks, err = workspace.ReadScoringLocks(s.Root)
@@ -256,7 +277,10 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 		return report, e
 	}
 	outer := s
-	for _, course := range courses {
+	for courseIndex, course := range courses {
+		if options.List {
+			workloadIndex, workloadStart, workloadGroups = courseIndex, len(report.Assignments), make(map[int64]bool)
+		}
 		stopPhase = course.Nickname + ": course setup"
 		setPhase("discovery")
 		s := outer
@@ -333,6 +357,9 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 		summaryStart := len(report.Assignments)
 		var sessionAssignments []Assignment
 		for _, a := range assignments {
+			if options.List {
+				workloadGroups[a.ID] = a.GroupCategoryID != nil && *a.GroupCategoryID > 0
+			}
 			setPhase("discovery")
 			row := PullAssignmentSummary{Outcome: "not-reached", Course: course.Nickname, AssignmentID: a.ID, Title: a.Name, NeedsGradingCount: a.NeedsGradingCount, DueState: assignmentDueState(a, time.Now())}
 			row.NeedsGradingCountUnknown = options.Session && a.NeedsGradingCount == nil
@@ -373,6 +400,12 @@ func (s *Service) pullWork(ctx context.Context, nickname, query string, builtin 
 			report.Assignments = append(report.Assignments, row)
 		}
 		if options.List {
+			rows := make([]workloadRow, 0, len(report.Assignments)-summaryStart)
+			for _, row := range report.Assignments[summaryStart:] {
+				rows = append(rows, workloadRow{summary: row, grouped: workloadGroups[row.AssignmentID]})
+			}
+			workloadCourses[courseIndex] = reduceWorkloadCourse(course.ID, course.Nickname, rows, true)
+			workloadIndex = -1
 			continue
 		}
 		stopPhase = course.Nickname + ": submission discovery"

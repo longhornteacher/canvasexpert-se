@@ -56,7 +56,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 |---|---|---|
 | [01 · Make Home useful before any new data arrives](01-HOME.md) | Done | Local checks passed; browser checks deferred at user direction. |
 | [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. Next: 03A. |
-| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A complete; next 03B. |
+| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A and 03B complete; next 03C. |
 | [04 · Turn verified work into a scoped handoff](04-READY.md) | Open | After 03 |
 | [05 · One private student reference and print path](05-REFERENCE.md) | Open | After 04 |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Open | After 05 |
@@ -91,3 +91,7 @@ Added internal/localui/home_interaction_test.cjs for scope-specific drafts, repe
 ## Unit 03A completion - 2026-12-13
 
 Added internal/workflow/workload.go, workload_test.go and testdata/workbench-workload.json. The fixed-clock eleven-case oracle, JSON shape and failure tests passed; go test -count=1 ./internal/workflow passed. No discovery integration or live data checked. Next: 03B.
+
+## Unit 03B completion - 2026-12-13
+
+Changed internal/workflow/pull_work.go and scoring_lock_discovery_test.go. The existing list discovery now supplies a workload projection, including unfinished courses on early failure. Focused tests cover normal request count, no local file writes and failure in course two of three; go test -count=1 ./internal/workflow passed. Live Canvas not checked. Next: 03C.

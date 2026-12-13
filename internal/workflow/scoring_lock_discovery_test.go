@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -173,5 +174,63 @@ func TestScoringLockSkipsExactSharedGroupPull(t *testing.T) {
 	report, err := env.s.PullWorkGroup(context.Background(), "TEST", "10", 60)
 	if err != nil || len(report.Packets) != 0 || len(report.Assignments) != 1 || report.Assignments[0].SkipReason != NoUnlockedScoringWork {
 		t.Fatalf("locked shared group produced a scoring packet (error %v): %+v", err, report)
+	}
+}
+
+func TestListDiscoveryReturnsWorkload(t *testing.T) {
+	count := 3
+	assignment := fixtureAssignment()
+	assignment.NeedsGradingCount = &count
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/courses/1/enrollments":
+			_, _ = w.Write([]byte(`[]`))
+		case "/api/v1/courses/1/assignments":
+			_ = json.NewEncoder(w).Encode([]Assignment{assignment})
+		case "/api/v1/courses/1/assignment_groups":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+	report, err := s.PullWorkWithOptions(context.Background(), "TEST", "", PullWorkOptions{Session: true, List: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Workload == nil || report.Workload.State != "complete" || len(report.Workload.Courses) != 1 || report.Workload.Courses[0].FlaggedAssignments != 1 || report.Workload.Courses[0].CandidateCount != nil {
+		t.Fatalf("bad workload: %+v", report.Workload)
+	}
+	if report.Requests != 3 {
+		t.Fatalf("unexpected discovery requests: %d", report.Requests)
+	}
+	entries, err := os.ReadDir(s.Root)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("list wrote local files: %v %v", entries, err)
+	}
+}
+
+func TestListWorkloadRetainsCoursesOnFailure(t *testing.T) {
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/courses/1/enrollments", "/api/v1/courses/1/assignments", "/api/v1/courses/1/assignment_groups":
+			_, _ = w.Write([]byte(`[]`))
+		case "/api/v1/courses/2/enrollments":
+			http.Error(w, "unavailable", http.StatusForbidden)
+		default:
+			t.Errorf("unexpected request: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+	s.Config.Courses = []domain.Course{{ID: 1, Nickname: "One", Current: true}, {ID: 2, Nickname: "Two", Current: true}, {ID: 3, Nickname: "Three", Current: true}}
+	report, err := s.PullWorkWithOptions(context.Background(), "", "", PullWorkOptions{Session: true, List: true})
+	if err == nil || report.Workload == nil || report.Workload.State != "partial" || len(report.Workload.Courses) != 3 {
+		t.Fatalf("missing partial: %+v, %v", report.Workload, err)
+	}
+	c := report.Workload.Courses
+	if c[0].State != "complete" || c[0].CandidateCount == nil || *c[0].CandidateCount != 0 || c[1].State != "unavailable" || c[2].State != "unavailable" {
+		t.Fatalf("bad course states: %+v", c)
 	}
 }
