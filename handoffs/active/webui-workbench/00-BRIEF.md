@@ -52,17 +52,19 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 
 ## Execution ledger
 
+[Active work list](../README.md) · Implemented means the code is in place and deferred verification belongs to 11. For split milestones, continue with the first unfinished letter. Review git status and the latest completion entry before starting. Older progress notes below are historical.
+
 | Slice | State | Evidence and next step |
 |---|---|---|
 | [01 · Make Home useful before any new data arrives](01-HOME.md) | Done | Local checks passed; browser checks deferred at user direction. |
-| [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. Next: 03A. |
-| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A–03C complete; Windows junction privacy test deferred at user direction. Next: 04A. |
-| [04 · Turn verified work into a scoped handoff](04-READY.md) | In progress | 04A and 04B complete; browser checks deferred. Next: 05. |
-| [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. Next: 06A. |
-| [06 · Resume only work the teacher can really reopen](06-RESUME.md) | In progress | 06A and 06B complete; browser navigation pending. Next: 07. |
-| [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. Next: 08A. |
-| [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | In progress | 08A and 08B complete; browser checks deferred. Next: 09A. |
-| [09 · Make appearance interchangeable](09-SKINS.md) | In progress | 09A complete; 09B next. |
+| [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. |
+| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | Implemented | 03A–03C complete; Windows junction privacy test deferred at user direction. |
+| [04 · Turn verified work into a scoped handoff](04-READY.md) | Implemented | 04A and 04B complete; browser checks deferred. |
+| [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. |
+| [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Implemented | 06A and 06B complete; browser navigation pending. |
+| [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. |
+| [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Implemented | 08A and 08B complete; browser checks deferred. |
+| [09 · Make appearance interchangeable](09-SKINS.md) | In progress | 09A committed. Resume 09B from existing edits after checking for an active editor. Then 10 and 11. |
 | [10 · Add the optional psychedelic skin](10-POP.md) | Open | After 09 |
 | [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Open | After 10 |
 
