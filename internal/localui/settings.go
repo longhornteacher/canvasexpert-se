@@ -124,6 +124,14 @@ func (h *Hub) saveSettings(w http.ResponseWriter, r *http.Request) {
 		h.settingsSection(w, 400, "Couldn't save your settings. Try again.", "", "preferences")
 		return
 	}
+	if r.PostForm.Get("return") == "home" {
+		notice := "Aliases turned off."
+		if config.Aliases {
+			notice = "Aliases turned on."
+		}
+		h.redirect(w, r, "/", notice, "")
+		return
+	}
 	h.redirect(w, r, "/settings?section=preferences&clear=prefs", "Settings saved.", "")
 }
 

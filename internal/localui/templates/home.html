@@ -4,34 +4,65 @@
 <title>CanvasExpert: Special Edition</title><style>{{pageCSS}}</style>
 {{hubDecoration .Appearance}}<main class="wide workbench">
 {{nav "Home" "" .Appearance}}
-<section class="status-strip" aria-label="Connection status">
-<div class="status-line home-status" id="home-canvas" data-canvas-health data-state="{{.CanvasHealth}}">
-<span class="status-mark" data-health-mark aria-hidden="true"></span><span class="status-name">Canvas{{if .CanvasHost}}: {{.CanvasHost}}{{end}}</span><b data-health-state aria-live="polite">{{.CanvasHealthLabel}}</b><span class="health-note" data-health-note aria-live="polite">{{.CanvasHealthNote}}</span>
-{{if .Connected}}<a class="status-fix" href="/setup">Replace token</a>{{else}}<a href="/setup">Connect Canvas</a>{{end}}
+<section class="status-strip status-pill-bar" aria-label="Connection status">
+<div class="status-pill-row">
+<div class="status-item home-status" id="home-canvas" data-canvas-health data-state="{{.CanvasHealth}}" title="Canvas{{if .CanvasHost}} · {{.CanvasHost}}{{end}} — {{.CanvasHealthLabel}}">
+<span class="status-mark" data-health-mark aria-hidden="true"></span><span class="status-name">Canvas</span><span class="sr-only" data-health-state aria-live="polite">{{.CanvasHealthLabel}}</span><span class="sr-only" data-health-note aria-live="polite">{{.CanvasHealthNote}}</span>
+{{if not .Connected}}<a class="status-connect-link" href="/setup">Connect</a>{{end}}<a class="status-fix" href="/setup">Fix</a><a class="status-gear" href="{{if .Connected}}/settings?section=connections{{else}}/setup{{end}}" aria-label="Canvas connection settings" title="Canvas connection settings">⚙</a>
 </div>
-<div class="status-line" id="home-sync"><span class="status-name">{{if .SyncName}}Sync: {{.SyncName}}{{else}}{{.SyncHealth}}{{end}}</span>{{if .SyncName}}<b>{{.SyncHealth}}</b>{{end}}<span class="health-note">{{.SyncHealthNote}}</span></div>
-<div>Aliases {{if .Preferences}}{{if .Aliases}}on{{else}}off{{end}}{{else}}unavailable{{end}}</div>
-<details><summary>Connection details</summary><p>Local folder: {{.RulesRoot}}</p><p>{{.SyncHealthNote}} Local access does not confirm delivery to other PCs.</p>
-{{if .Connected}}<form method="post" action="/canvas/test"><input type="hidden" name="request_secret" value="{{.Secret}}"><button type="submit" data-canvas-test class="small" {{if .CanvasChecking}}disabled{{end}}>Test</button></form><a href="/setup">Replace token</a>{{end}}
-<div class="status-links"><a href="/settings?section=connections">Canvas and other PCs</a><a href="/connect">Connect Claude or ChatGPT</a></div></details>
+<span class="status-sep" aria-hidden="true">|</span>
+<div class="status-item" id="home-sync" title="{{if .SyncName}}Sync · {{.SyncName}} — {{.SyncHealth}}{{else}}{{.SyncHealth}}{{end}}">
+<span class="status-mark {{if eq .SyncHealth "Unavailable"}}bad{{else if .SyncName}}good{{else}}waiting{{end}}" aria-hidden="true"></span><span class="status-name">Sync</span><span class="sr-only">{{.SyncHealth}}: {{.SyncHealthNote}}</span><a class="status-gear" href="/settings?section=connections" aria-label="Sync folder settings" title="Sync folder settings">⚙</a><a class="sr-only" href="/settings?section=connections">Canvas and other PCs</a>
+</div>
+<span class="status-sep" aria-hidden="true">|</span>
+<div class="status-item status-aliases">
+{{if .Preferences}}<form class="aliases-toggle-form" method="post" action="/settings"><input type="hidden" name="request_secret" value="{{.Secret}}"><input type="hidden" name="return" value="home">{{if not .Aliases}}<input type="hidden" name="aliases" value="on">{{end}}<button type="submit" class="aliases-switch" role="switch" aria-checked="{{if .Aliases}}true{{else}}false{{end}}"><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span>Aliases {{if .Aliases}}on{{else}}off{{end}}</span></button></form>{{else}}<span class="status-name">Aliases unavailable</span>{{end}}
+</div>
+</div>
 </section>
+{{if eq .SyncHealth "Unavailable"}}<div class="error" role="alert"><p><strong>Sync unavailable:</strong> {{.SyncHealthNote}}</p><p><a href="/settings?section=connections">Fix sync folder</a></p></div>{{end}}
 {{if .FoundSyncNote}}<div class="error" role="alert" id="home-found-sync"><p>{{.FoundSyncNote}}</p>{{range .FoundSync}}<form method="post" action="/rules-location?section=connections"><input type="hidden" name="request_secret" value="{{$.Secret}}"><input type="hidden" name="sync_root" value="{{.}}"><button type="submit" name="action" value="save">Connect this PC to {{.}}</button></form>{{end}}</div>{{end}}
 {{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}
-<section aria-labelledby="courses-head"><div class="section-head"><h2 id="courses-head">Courses</h2><a href="/courses">Manage courses</a></div>
-<p>Scope: <strong data-scope-label>{{if .PickedCourse}}{{.PickedCourse}}{{else}}All active courses{{end}}</strong></p>
-<button type="button" data-course-id="" data-course-name="" data-prompt-scope="one of my courses" aria-pressed="{{if .PickedCourse}}false{{else}}true{{end}}">All active courses</button>
-{{if .CourseRows}}<div class="workbench-courses">{{range .CourseRows}}<article class="card">{{courseEdge}}<h3>{{.Nickname}}</h3><div class="row"><a href="/students?course={{.ID}}">Roster</a>{{if .CanvasURL}}<a href="{{.CanvasURL}}">Canvas</a>{{else}}<span>Canvas unavailable: check Canvas and course settings</span>{{end}}</div><button type="button" data-course-id="{{.ID}}" data-course-name="{{.Nickname}}" data-active-scope="{{.ActiveScope}}" data-prompt-scope="{{.PromptScope}}" aria-pressed="{{if eq .ID $.PickedCourseID}}true{{else}}false{{end}}">Select scope</button></article>{{end}}</div>
-{{else}}<p>No courses yet. Choose the courses you teach this term and they'll show up here.</p><a class="go" href="/courses">Choose courses</a>{{end}}</section>
-<section class="card" aria-labelledby="workload-head"><h2 id="workload-head">Grading queue</h2><p data-workload-status role="status">{{if .CourseRows}}Checking connection.{{else}}Choose courses to check your grading queue.{{end}}</p><button type="button" data-workload-refresh hidden>Refresh</button></section>
-<section class="card"><h2>Pokémon ↔ Real Name</h2><p>Find a student or alias in your private name key. The printed sheet contains real names.</p><a href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}" data-scope-link="roster">Open private lookup</a> · <a href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}" data-scope-link="roster">Print name key</a></section>
-<section class="card" data-reviews-section hidden><h2>Continue a review</h2><ul data-reviews-list></ul></section>
-<div class="workbench-working"><section aria-labelledby="commands-head"><h2 id="commands-head">Hand off to your TA</h2>
-<button type="button" data-reviews-refresh>Refresh open reviews</button>
+<section class="wb-courses-section" aria-labelledby="courses-head">
+<h2 id="courses-head" class="sr-only">Courses</h2>
+<span class="sr-only" data-scope-label>{{if .PickedCourse}}{{.PickedCourse}}{{else}}All active courses{{end}}</span>
+<div class="wb-scope-reset"><button type="button" class="scope-all-btn" data-course-id="" data-course-name="" data-prompt-scope="one of my courses" aria-pressed="{{if .PickedCourse}}false{{else}}true{{end}}">← All active courses</button></div>
+{{if .CourseRows}}<div class="workbench-courses">{{range .CourseRows}}<article class="card course-card">{{courseEdge}}<button type="button" class="course-pick-btn" data-course-id="{{.ID}}" data-course-name="{{.Nickname}}" data-active-scope="{{.ActiveScope}}" data-prompt-scope="{{.PromptScope}}" aria-pressed="{{if eq .ID $.PickedCourseID}}true{{else}}false{{end}}"><span class="course-title">{{.Nickname}}</span><span class="course-count" data-course-count="{{.ID}}">Checking…</span></button><div class="course-foot"><a href="/students?course={{.ID}}">Roster</a>{{if .CanvasURL}}<a href="{{.CanvasURL}}" target="_blank" rel="noopener noreferrer">Canvas ↗</a>{{else}}<span class="course-unavail">Canvas unavailable: check Canvas and course settings</span>{{end}}</div></article>{{end}}</div>
+{{else}}<div class="card"><p>No courses yet. Choose the courses you teach this term and they'll show up here.</p><a class="go" href="/courses">Choose courses</a></div>{{end}}
+</section>
+<div class="workbench-bento">
+<section class="card bento-ta" aria-labelledby="commands-head">
+<div class="bento-head"><h2 id="commands-head">Hand off to your TA</h2><div class="wb-queue-inline"><span class="queue-status" data-workload-status role="status">{{if .CourseRows}}Checking connection.{{else}}Choose courses to check your grading queue.{{end}}</span><button type="button" class="small" data-workload-refresh hidden>Refresh</button><a class="bento-link" href="/toolbox{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="toolbox">All tasks</a></div></div>
 {{if .CommandsNote}}<p class="error">{{.CommandsNote}} <a href="/how">How to customize tasks</a></p>{{end}}
-{{if .CommandRows}}<p data-scope-hint {{if .PickedCourse}}hidden{{end}}>Your TA will ask which course.</p><p id="copy-help">Paste this into your connected AI chat. You can change it first.</p>
-<div data-primary-tasks><article class="command-row" data-command data-index="workload" data-workload-task data-prompt="Start a scoring session for {course}. Check what still needs grading, respect my scoring preferences and protected grades, and show me what needs my judgment before posting anything." hidden><h3 data-workload-task-name>Check grading queue</h3><details><summary>View prompt</summary><label>Prompt<textarea data-prompt-text rows="4"></textarea></label><button type="button" data-reset-prompt>Reset</button></details><button type="button" data-copy-prompt aria-describedby="copy-help">Copy prompt</button><span role="status" data-copy-status></span></article>{{range .CommandRows}}{{if lt .Index 3}}{{template "command-row" .}}{{end}}{{end}}</div>
-<div data-more-tasks hidden>{{range .CommandRows}}{{if ge .Index 3}}{{template "command-row" .}}{{end}}{{end}}</div><p><a href="/toolbox{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="toolbox">All tasks</a></p>
-{{else}}<p>No tasks are configured. Ask your teaching app to add tasks in context/commands.md.</p>{{end}}</section>
-<section aria-labelledby="tools-head"><h2 id="tools-head">Quick tools</h2><ul><li><a href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}&amp;view=checklist" data-scope-link="checklist">Print roster</a></li><li><a href="/students{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="students">Student notes</a></li><li><a href="/absences{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="absences">Absences</a></li><li><a href="/toolbox{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="toolbox">All tasks</a></li></ul></section></div>
+{{if .CommandRows}}<p class="bento-hint" data-scope-hint {{if .PickedCourse}}hidden{{end}}>Your TA will ask which course.</p><p class="bento-help" id="copy-help">Paste this into your connected AI chat. You can change it first.</p>
+<div class="command-list" data-primary-tasks><article class="command-row" data-command data-index="workload" data-workload-task data-prompt="Start a scoring session for {course}. Check what still needs grading, respect my scoring preferences and protected grades, and show me what needs my judgment before posting anything." hidden><div class="command-row-main"><span class="command-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><div class="command-text"><h3 data-workload-task-name>Check grading queue</h3></div><button type="button" class="btn-copy" data-copy-prompt aria-describedby="copy-help"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy prompt</span></button></div><div class="command-row-meta"><details><summary>View prompt</summary><label>Prompt<textarea data-prompt-text rows="4"></textarea></label><button type="button" class="small" data-reset-prompt>Reset</button></details><span role="status" data-copy-status></span></div></article>{{range .CommandRows}}{{if lt .Index 3}}{{template "command-row" .}}{{end}}{{end}}</div>
+<div data-more-tasks hidden>{{range .CommandRows}}{{if ge .Index 3}}{{template "command-row" .}}{{end}}{{end}}</div>
+{{else}}<p>No tasks are configured. Ask your teaching app to add tasks in context/commands.md.</p>{{end}}
+</section>
+<section class="card bento-resume" aria-labelledby="resume-head">
+<div class="bento-head"><h2 id="resume-head">Resume work</h2><button type="button" class="small btn-refresh-reviews" data-reviews-refresh>Refresh</button></div>
+<div data-reviews-section hidden><ul class="resume-list" data-reviews-list></ul></div>
+<p class="resume-empty">No open reviews right now. Parent updates and family contact drafts you open in your TA chat appear here.</p>
+</section>
+<section class="card bento-lookup" aria-labelledby="lookup-head">
+<h2 id="lookup-head">Pokémon ↔ Real Name</h2>
+<form class="lookup-form" method="get" action="/students/roster">
+<input type="hidden" name="course" value="{{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all{{end}}">
+{{if not .PickedCourseID}}<input type="hidden" name="scope" value="active">{{end}}
+<div class="lookup-input-wrap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" name="q" placeholder="Find a student or alias" aria-label="Find a student or alias"></div>
+<button type="submit" class="sr-only">Search</button>
+</form>
+<div class="lookup-actions"><a class="btn-print-key" href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}" data-scope-link="roster"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg><span>Print name key</span></a></div>
+</section>
+<section class="card bento-tools" aria-labelledby="tools-head">
+<h2 id="tools-head">Quick tools</h2>
+<div class="quick-tiles">
+<a class="quick-tile" href="/students/roster?course={{if .PickedCourseID}}{{.PickedCourseID}}{{else}}all&amp;scope=active{{end}}&amp;view=checklist" data-scope-link="checklist"><span class="tile-icon tile-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg></span><span>Print roster</span></a>
+<a class="quick-tile" href="/students{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="students"><span class="tile-icon tile-yellow" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span>Student notes</span></a>
+<a class="quick-tile" href="/absences{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="absences"><span class="tile-icon tile-lime" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4"/></svg></span><span>Absences</span></a>
+<a class="quick-tile" href="/toolbox{{if .PickedCourseID}}?course={{.PickedCourseID}}{{end}}" data-scope-link="toolbox"><span class="tile-icon tile-pink" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 9h8M8 13h5M8 17h8"/></svg></span><span>All tasks →</span></a>
+</div>
+</section>
+</div>
 <script src="/_cse/canvas-health.js" defer></script><script src="/_cse/home.js" defer></script><script src="/_cse/workload.js" defer></script><script src="/_cse/reviews.js" defer></script></main>
 {{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}</html>

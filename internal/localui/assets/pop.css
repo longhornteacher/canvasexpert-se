@@ -1,23 +1,480 @@
-/* Psychedelic Pop supplies appearance only; the shared hub owns layout and controls. */
-:root[data-skin="pop"]{--wb-bg:#fff6db;--wb-surface:#fff6db;--wb-text:#111;--wb-muted:#383838;--wb-border:#111;--wb-focus:#224aff;--wb-accent:#1737a9;--wb-accent-text:#fff;--wb-course-1:#ffda16;--wb-course-2:#ffb6d3;--wb-course-3:#cafa36;--wb-course-text:#111;--wb-radius:18px;--wb-stroke:3px;--wb-heading:"Cooper Black","Arial Rounded MT Bold",Georgia,serif;--wb-edge:currentColor;--wb-backdrop:none}
-:root[data-skin="pop"][data-appearance="dark"]{--wb-bg:#17191e;--wb-surface:#252831;--wb-text:#fff6db;--wb-muted:#e0d8c6;--wb-border:#fff6db;--wb-focus:#5ad6ff;--wb-accent:#a8dfff;--wb-accent-text:#111;--wb-course-1:#534418;--wb-course-2:#573047;--wb-course-3:#354927;--wb-course-text:#fff6db}
-@media(prefers-color-scheme:dark){:root[data-skin="pop"]:not([data-appearance="light"]):not([data-appearance="dark"]){--wb-bg:#17191e;--wb-surface:#252831;--wb-text:#fff6db;--wb-muted:#e0d8c6;--wb-border:#fff6db;--wb-focus:#5ad6ff;--wb-accent:#a8dfff;--wb-accent-text:#111;--wb-course-1:#534418;--wb-course-2:#573047;--wb-course-3:#354927;--wb-course-text:#fff6db}}
-:root[data-skin="pop"] body{background:var(--wb-bg)}
-:root[data-skin="pop"] main{z-index:1;border-width:3px;border-radius:18px;box-shadow:none}
-:root[data-skin="pop"] main::before{background:#ffda16;height:5px}
-:root[data-skin="pop"] .workbench-decoration{display:block;position:fixed;inset:0;z-index:0;overflow:hidden}
-:root[data-skin="pop"] .workbench-decoration svg{width:100%;height:100%;display:block}
-:root[data-skin="pop"] .course-edge{display:block;position:absolute;left:0;right:0;top:-10px;height:12px;overflow:visible;color:var(--wb-border)}
-:root[data-skin="pop"] .course-edge svg{display:block;width:100%;height:12px;fill:var(--wb-edge)}
-:root[data-skin="pop"] h1,:root[data-skin="pop"] h2,:root[data-skin="pop"] h3,:root[data-skin="pop"] .hub-brand{font-weight:900}
-@media(max-width:759px){:root[data-skin="pop"] .pop-character{display:none}}
-@media print,(forced-colors:active){:root[data-skin="pop"] .workbench-decoration,:root[data-skin="pop"] .course-edge{display:none!important}}
-:root[data-skin="pop"] .hub-header{background:#ffda16;border:3px solid #111;border-radius:12px;padding:.55rem .7rem;margin-top:-.3rem}
-:root[data-skin="pop"] .hub-brand,:root[data-skin="pop"] .hub-nav a{color:#111}
-:root[data-skin="pop"] .hub-nav a[aria-current=page]{background:#fff6db;border-color:#111;color:#111}
-:root[data-skin="pop"] .workbench-courses .card:nth-child(3n+1){--pop-course:var(--wb-course-1)}
-:root[data-skin="pop"] .workbench-courses .card:nth-child(3n+2){--pop-course:var(--wb-course-2)}
-:root[data-skin="pop"] .workbench-courses .card:nth-child(3n+3){--pop-course:var(--wb-course-3)}
-:root[data-skin="pop"] .course-edge svg{fill:var(--pop-course);stroke:var(--wb-border);stroke-width:2;vector-effect:non-scaling-stroke}
-:root[data-skin="pop"] [data-reviews-section]{border-left:6px solid #ffda16}
-:root[data-skin="pop"] .hub-header .appearance-status{color:#111}
+/* Psychedelic Pop: bright, high-contrast 1970s Yellow Submarine / Blue Meanie skin. */
+:root[data-skin="pop"] {
+  --wb-bg: #ffd600;
+  --wb-surface: #fff9eb;
+  --wb-text: #111111;
+  --wb-muted: #2c2c2c;
+  --wb-border: #111111;
+  --wb-focus: #1d4ed8;
+  --wb-accent: #111111;
+  --wb-accent-text: #fff9eb;
+  --wb-course-1: #ff5fb7;
+  --wb-course-2: #c8ff2e;
+  --wb-course-3: #4ce0ff;
+  --wb-course-text: #111111;
+  --wb-radius: 22px;
+  --wb-stroke: 3.5px;
+  --wb-heading: "Cooper Black", "Arial Rounded MT Bold", "Rockwell Extra Bold", Georgia, serif;
+  --wb-edge: currentColor;
+  --wb-backdrop: none;
+  --page: #ffd600;
+  --surface: #fff9eb;
+  --card: #fff9eb;
+  --surface-soft: #ffefbe;
+  --ink: #111111;
+  --muted: #2c2c2c;
+  --line: #111111;
+  --field-line: #111111;
+  --accent: #111111;
+  --accent-soft: #ffd600;
+  --accent-line: #111111;
+  --nav: #fff9eb;
+  --nav-line: #111111;
+  --nav-ink: #111111;
+  --mark-good: #76e82b;
+  --mark-bad: #ff3b5c;
+  --mark-wait: #ffd600;
+}
+
+/* Pop Dark = 70s Blacklight Poster: jet-black cards with electric neon accents */
+:root[data-skin="pop"][data-appearance="dark"] {
+  --wb-bg: #110d1a;
+  --wb-surface: #14131c;
+  --wb-text: #fff9eb;
+  --wb-muted: #e2dccb;
+  --wb-border: #ffd600;
+  --wb-focus: #4ce0ff;
+  --wb-accent: #ffd600;
+  --wb-accent-text: #111111;
+  --wb-course-1: #ff5fb7;
+  --wb-course-2: #c8ff2e;
+  --wb-course-3: #4ce0ff;
+  --wb-course-text: #111111;
+  --page: #110d1a;
+  --surface: #14131c;
+  --card: #14131c;
+  --surface-soft: #221f30;
+  --ink: #fff9eb;
+  --muted: #e2dccb;
+  --line: #ffd600;
+  --field-line: #4ce0ff;
+  --accent: #ffd600;
+  --accent-soft: #262136;
+  --accent-line: #ffd600;
+  --nav: #ffd600;
+  --nav-line: #111111;
+  --nav-ink: #111111;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="pop"]:not([data-appearance="light"]):not([data-appearance="dark"]) {
+    --wb-bg: #110d1a;
+    --wb-surface: #14131c;
+    --wb-text: #fff9eb;
+    --wb-muted: #e2dccb;
+    --wb-border: #ffd600;
+    --wb-focus: #4ce0ff;
+    --wb-accent: #ffd600;
+    --wb-accent-text: #111111;
+    --page: #110d1a;
+    --surface: #14131c;
+    --card: #14131c;
+    --surface-soft: #221f30;
+    --ink: #fff9eb;
+    --muted: #e2dccb;
+    --line: #ffd600;
+    --field-line: #4ce0ff;
+    --accent: #ffd600;
+    --accent-soft: #262136;
+    --accent-line: #ffd600;
+  }
+}
+
+:root[data-skin="pop"] body {
+  background: #ffd600;
+  color: #111111;
+}
+
+/* Full-bleed 70s psychedelic artwork behind floating cards */
+:root[data-skin="pop"] .workbench-decoration {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #ffd600 url('/_cse/pop-bg.jpg') center center / cover no-repeat;
+}
+
+/* On Home workbench, cards float directly over the psychedelic artwork */
+:root[data-skin="pop"] main {
+  position: relative;
+  z-index: 1;
+  background: #fff9eb;
+  border: 3.5px solid #111111;
+  border-radius: 24px;
+  box-shadow: 6px 6px 0 #111111;
+}
+:root[data-skin="pop"] main::before {
+  display: none;
+}
+:root[data-skin="pop"] main.workbench {
+  max-width: 68rem;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: .6rem 1.2rem 2.2rem;
+}
+
+/* Bold sunny-yellow top nav pill bar */
+:root[data-skin="pop"] .hub-header {
+  background: #ffd600;
+  border: 3.5px solid #111111;
+  border-radius: 20px;
+  padding: .65rem 1rem;
+  margin-bottom: .9rem;
+  box-shadow: 5px 5px 0 #111111;
+}
+:root[data-skin="pop"] .hub-brand {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #111111;
+  letter-spacing: -.01em;
+}
+:root[data-skin="pop"] .hub-brand span {
+  background: #111111;
+  color: #ffd600;
+  border: 2px solid #111111;
+  border-radius: 8px;
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .hub-nav a {
+  color: #111111;
+  font-weight: 800;
+  border: 2.5px solid transparent;
+  border-radius: 999px;
+  padding: .35rem .85rem;
+}
+:root[data-skin="pop"] .hub-nav a:hover {
+  background: rgba(255, 249, 235, 0.7);
+  border-color: #111111;
+}
+:root[data-skin="pop"] .hub-nav a[aria-current="page"] {
+  background: #fff9eb;
+  border: 2.5px solid #111111;
+  color: #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .hub-header .appearance-status {
+  color: #111111;
+  font-weight: 700;
+}
+
+/* Compact cream status pill bar */
+:root[data-skin="pop"] .status-pill-bar {
+  background: #fff9eb;
+  border: 3px solid #111111;
+  border-radius: 999px;
+  box-shadow: 4px 4px 0 #111111;
+  padding: .45rem 1.2rem;
+  margin-bottom: 1.35rem;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .status-mark {
+  width: .9rem;
+  height: .9rem;
+  border: 2.5px solid #111111;
+}
+:root[data-skin="pop"] .status-sep {
+  color: #111111;
+  opacity: 1;
+  font-weight: 900;
+}
+:root[data-skin="pop"] .status-gear {
+  color: #111111;
+  border: 2px solid transparent;
+}
+:root[data-skin="pop"] .status-gear:hover {
+  background: #ffd600;
+  border-color: #111111;
+}
+:root[data-skin="pop"] .aliases-switch {
+  color: #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .switch-track {
+  border: 2.5px solid #111111;
+  background: #ffefbe;
+}
+:root[data-skin="pop"] .aliases-switch[aria-checked="true"] .switch-track {
+  background: #76e82b;
+}
+
+/* Floating course scope reset pill (only visible when a course is selected) */
+:root[data-skin="pop"] .scope-all-btn {
+  background: #fff9eb;
+  border: 3px solid #111111;
+  color: #111111;
+  box-shadow: 3px 3px 0 #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .scope-all-btn:hover {
+  background: #ffd600;
+}
+
+/* Course cards with vivid single-fill colors & wavy top edges */
+:root[data-skin="pop"] .workbench-courses .course-card {
+  border: 3.5px solid #111111;
+  border-radius: 24px;
+  box-shadow: 5px 5px 0 #111111;
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+:root[data-skin="pop"] .workbench-courses .course-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 #111111;
+}
+:root[data-skin="pop"] .workbench-courses .course-card:nth-child(3n+1) { --pop-course: #ff5fb7; background: #ff5fb7; }
+:root[data-skin="pop"] .workbench-courses .course-card:nth-child(3n+2) { --pop-course: #c8ff2e; background: #c8ff2e; }
+:root[data-skin="pop"] .workbench-courses .course-card:nth-child(3n+3) { --pop-course: #4ce0ff; background: #4ce0ff; }
+
+:root[data-skin="pop"] .course-edge {
+  display: block;
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -13px;
+  height: 16px;
+  overflow: visible;
+  z-index: 2;
+}
+:root[data-skin="pop"] .course-edge svg {
+  display: block;
+  width: 100%;
+  height: 16px;
+}
+:root[data-skin="pop"] .course-edge .edge-fill {
+  fill: var(--pop-course);
+  stroke: none;
+}
+:root[data-skin="pop"] .course-edge .edge-line {
+  fill: none;
+  stroke: #111111;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+:root[data-skin="pop"] .course-title {
+  font-size: 1.75rem;
+  font-weight: 900;
+  color: #111111;
+  letter-spacing: -.01em;
+}
+:root[data-skin="pop"] .course-count {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #111111;
+}
+:root[data-skin="pop"] .course-foot {
+  background: #fff9eb;
+  border-top: 3.5px solid #111111;
+  border-radius: 0 0 20px 20px;
+  padding: .65rem 1.15rem;
+}
+:root[data-skin="pop"] .course-foot a {
+  color: #111111;
+  font-weight: 800;
+}
+
+/* Bento cards: floating cream & sunny yellow with bold ink borders */
+:root[data-skin="pop"] .workbench-bento > .card {
+  background: #fff9eb;
+  border: 3.5px solid #111111;
+  border-radius: 24px;
+  box-shadow: 5px 5px 0 #111111;
+}
+:root[data-skin="pop"] .workbench-bento > .bento-resume {
+  background: #ffd600;
+}
+:root[data-skin="pop"] h1,
+:root[data-skin="pop"] h2,
+:root[data-skin="pop"] h3 {
+  font-weight: 900;
+  color: #111111;
+}
+:root[data-skin="pop"] .bento-head h2,
+:root[data-skin="pop"] .bento-lookup h2,
+:root[data-skin="pop"] .bento-tools h2 {
+  font-size: 1.65rem;
+}
+
+/* Hand off to your TA pill rows & color-coded Copy buttons */
+:root[data-skin="pop"] .workbench .command-row {
+  background: #fffdf7;
+  border: 2.5px solid #111111;
+  border-radius: 16px;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .btn-copy {
+  border: 2.5px solid #111111;
+  color: #111111;
+  box-shadow: 2px 2px 0 #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .btn-copy:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #111111;
+}
+:root[data-skin="pop"] .command-list .command-row:nth-of-type(4n+1) .btn-copy { background: #ff5fb7; }
+:root[data-skin="pop"] .command-list .command-row:nth-of-type(4n+2) .btn-copy { background: #c8ff2e; }
+:root[data-skin="pop"] .command-list .command-row:nth-of-type(4n+3) .btn-copy { background: #4ce0ff; }
+:root[data-skin="pop"] .command-list .command-row:nth-of-type(4n+4) .btn-copy { background: #ffd600; }
+
+/* Resume work inner cream pill rows */
+:root[data-skin="pop"] .bento-resume .resume-list a {
+  background: #fff9eb;
+  border: 2.5px solid #111111;
+  border-radius: 16px;
+  box-shadow: 3px 3px 0 #111111;
+  color: #111111;
+}
+:root[data-skin="pop"] .btn-refresh-reviews {
+  background: #fff9eb;
+  border: 2.5px solid #111111;
+  border-radius: 999px;
+  color: #111111;
+  font-weight: 800;
+}
+
+/* Pokémon <-> Real Name search + chunky yellow Print button */
+:root[data-skin="pop"] .lookup-input-wrap {
+  background: #fffdf7;
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .btn-print-key {
+  background: #ffd600;
+  border: 3px solid #111111;
+  color: #111111;
+  box-shadow: 3px 3px 0 #111111;
+  font-size: 1.02rem;
+  font-weight: 850;
+}
+:root[data-skin="pop"] .btn-print-key:hover {
+  background: #ffe033;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #111111;
+}
+
+/* Quick tools colorful pop-art icon tiles */
+:root[data-skin="pop"] .quick-tile {
+  background: #fffdf7;
+  border: 2.5px solid #111111;
+  border-radius: 16px;
+  box-shadow: 2px 2px 0 #111111;
+  color: #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .quick-tile:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #111111;
+}
+:root[data-skin="pop"] .tile-icon {
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .tile-cyan { background: #4ce0ff; }
+:root[data-skin="pop"] .tile-yellow { background: #ffd600; }
+:root[data-skin="pop"] .tile-lime { background: #c8ff2e; }
+:root[data-skin="pop"] .tile-pink { background: #ff5fb7; }
+
+/* 70s Blacklight Poster Dark Mode overrides */
+:root[data-skin="pop"][data-appearance="dark"] .workbench-decoration::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 8, 24, 0.58);
+}
+:root[data-skin="pop"][data-appearance="dark"] main:not(.workbench),
+:root[data-skin="pop"][data-appearance="dark"] .status-pill-bar,
+:root[data-skin="pop"][data-appearance="dark"] .wb-courses-bar,
+:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .card:not(.bento-resume) {
+  background: #14131c;
+  color: #fff9eb;
+  border-color: #ffd600;
+  box-shadow: 5px 5px 0 #ff5fb7;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .card:not(.bento-resume) h2,
+:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .card:not(.bento-resume) h3,
+:root[data-skin="pop"][data-appearance="dark"] main:not(.workbench) h1,
+:root[data-skin="pop"][data-appearance="dark"] main:not(.workbench) h2,
+:root[data-skin="pop"][data-appearance="dark"] main:not(.workbench) h3,
+:root[data-skin="pop"][data-appearance="dark"] .status-pill-bar .status-gear,
+:root[data-skin="pop"][data-appearance="dark"] .status-pill-bar .aliases-switch,
+:root[data-skin="pop"][data-appearance="dark"] .status-pill-bar .status-sep,
+:root[data-skin="pop"][data-appearance="dark"] .wb-queue-inline .queue-status {
+  color: #fff9eb;
+}
+:root[data-skin="pop"][data-appearance="dark"] .status-pill-bar .status-gear:hover {
+  background: #ffd600;
+  color: #111111;
+}
+:root[data-skin="pop"][data-appearance="dark"] .switch-track {
+  border-color: #ffd600;
+  background: #262136;
+}
+:root[data-skin="pop"][data-appearance="dark"] .switch-thumb {
+  background: #ffd600;
+}
+:root[data-skin="pop"][data-appearance="dark"] .aliases-switch[aria-checked="true"] .switch-thumb {
+  background: #111111;
+}
+:root[data-skin="pop"][data-appearance="dark"] .course-foot {
+  background: #14131c;
+  border-top-color: #111111;
+}
+:root[data-skin="pop"][data-appearance="dark"] .course-foot a {
+  color: #ffd600;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench .command-row,
+:root[data-skin="pop"][data-appearance="dark"] .lookup-input-wrap,
+:root[data-skin="pop"][data-appearance="dark"] .quick-tile {
+  background: #1f1d2b;
+  border-color: #4ce0ff;
+  color: #fff9eb;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench .command-row h3,
+:root[data-skin="pop"][data-appearance="dark"] .command-icon {
+  color: #fff9eb;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench .command-row summary,
+:root[data-skin="pop"][data-appearance="dark"] .bento-hint,
+:root[data-skin="pop"][data-appearance="dark"] .bento-help,
+:root[data-skin="pop"][data-appearance="dark"] .scope-chip {
+  color: #d7d0be;
+}
+:root[data-skin="pop"][data-appearance="dark"] .tile-icon {
+  color: #111111;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .bento-resume {
+  background: #ffd600;
+  color: #111111;
+  border-color: #111111;
+  box-shadow: 5px 5px 0 #4ce0ff;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .bento-resume h2,
+:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .bento-resume .resume-empty {
+  color: #111111;
+}
+:root[data-skin="pop"][data-appearance="dark"] .hub-header {
+  box-shadow: 5px 5px 0 #4ce0ff;
+}
+
+@media print, (forced-colors: active) {
+  :root[data-skin="pop"] .workbench-decoration,
+  :root[data-skin="pop"] .course-edge {
+    display: none !important;
+  }
+  :root[data-skin="pop"] main.workbench {
+    background: #ffffff;
+  }
+}

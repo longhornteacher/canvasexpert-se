@@ -50,10 +50,10 @@ var pageFuncs = template.FuncMap{
 	},
 	"inc": func(i int) int { return i + 1 },
 	"hubDecoration": func(a appearanceData) template.HTML {
-		return template.HTML(`<div class="workbench-decoration" aria-hidden="true">` + assetText("assets/pop.svg") + `</div>`)
+		return template.HTML(`<div class="workbench-decoration" aria-hidden="true"></div>`)
 	},
 	"courseEdge": func() template.HTML {
-		return `<span class="course-edge" aria-hidden="true"><svg viewBox="0 0 200 12" preserveAspectRatio="none" focusable="false"><path d="M0 7 Q25 -3 50 7 T100 7 T150 7 T200 7 V12 H0Z"/></svg></span>`
+		return `<span class="course-edge" aria-hidden="true"><svg viewBox="0 0 240 20" preserveAspectRatio="none" focusable="false"><path class="edge-fill" d="M0 14 Q30 0 60 11 T120 11 T180 11 T240 14 V20 H0Z"/><path class="edge-line" fill="none" d="M0 14 Q30 0 60 11 T120 11 T180 11 T240 14"/></svg></span>`
 	},
 }
 
@@ -73,11 +73,21 @@ func pageTemplate(name string) *template.Template {
 	return t
 }
 
-// serveScript serves the embedded scripts under /_cse/. Only files in assets/
-// ending in .js are reachable.
+// serveScript serves embedded scripts and approved static skin images under
+// /_cse/. Only .js files and pop-bg.jpg in assets/ are reachable.
 func serveScript(w http.ResponseWriter, r *http.Request) bool {
 	name := strings.TrimPrefix(r.URL.Path, "/_cse/")
-	if !strings.HasPrefix(r.URL.Path, "/_cse/") || path.Ext(name) != ".js" || strings.Contains(name, "/") {
+	if !strings.HasPrefix(r.URL.Path, "/_cse/") || strings.Contains(name, "/") {
+		return false
+	}
+	ext := path.Ext(name)
+	contentType := ""
+	switch {
+	case ext == ".js":
+		contentType = "application/javascript; charset=utf-8"
+	case name == "pop-bg.jpg":
+		contentType = "image/jpeg"
+	default:
 		return false
 	}
 	body, err := assetFS.ReadFile("assets/" + name)
@@ -90,7 +100,10 @@ func serveScript(w http.ResponseWriter, r *http.Request) bool {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return true
 	}
-	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Content-Type", contentType)
+	if name == "pop-bg.jpg" {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	}
 	_, _ = w.Write(body)
 	return true
 }
