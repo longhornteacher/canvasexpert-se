@@ -255,7 +255,7 @@ func TestAppearanceSkinRouteStrictForm(t *testing.T) {
 	for _, tc := range []struct {
 		values url.Values
 		code   int
-	}{{url.Values{"request_secret": {"nonce"}, "skin": {"studio"}}, 200}, {url.Values{"request_secret": {"nonce"}, "skin": {"pop"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio"}, "mode": {"dark"}}, 400}, {url.Values{"request_secret": {"nonce"}}, 400}, {url.Values{"request_secret": {"nonce", "nonce"}, "skin": {"studio"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio", "studio"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio"}, "extra": {"x"}}, 400}} {
+	}{{url.Values{"request_secret": {"nonce"}, "skin": {"studio"}}, 200}, {url.Values{"request_secret": {"nonce"}, "skin": {"unknown"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio"}, "mode": {"dark"}}, 400}, {url.Values{"request_secret": {"nonce"}}, 400}, {url.Values{"request_secret": {"nonce", "nonce"}, "skin": {"studio"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio", "studio"}}, 400}, {url.Values{"request_secret": {"nonce"}, "skin": {"studio"}, "extra": {"x"}}, 400}} {
 		r := httptest.NewRequest(http.MethodPost, h.origin+"/_cse/appearance", strings.NewReader(tc.values.Encode()))
 		r.Header.Set("Origin", h.origin)
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -278,5 +278,45 @@ func TestHubAppearanceIncludesStudioSkinPicker(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("missing %s", want)
 		}
+	}
+}
+
+func TestPopSkinPersistsAndAppearsInPreferences(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	if err := saveAppearanceSkin(h.root, "pop"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveAppearance(h.root, "dark"); err != nil {
+		t.Fatal(err)
+	}
+	page := hubGet(h, "/settings?section=preferences").Body.String()
+	for _, want := range []string{`data-skin="pop"`, `value="pop"`, `Psychedelic Pop`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if got := appearanceFor(h.root, h.secret); got.Skin != "pop" || got.Mode != "dark" {
+		t.Fatal(got)
+	}
+}
+
+func TestPopAppearanceRouteAndRestart(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	values := url.Values{"request_secret": {h.secret}, "skin": {"pop"}}
+	req := httptest.NewRequest(http.MethodPost, h.origin+"/_cse/appearance", strings.NewReader(values.Encode()))
+	req.Header.Set("Origin", h.origin)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"skin":"pop"}` {
+		t.Fatal(rec.Code, rec.Body.String())
+	}
+	next := newTestHub()
+	next.root = h.root
+	body := hubGet(next, "/").Body.String()
+	if !strings.Contains(body, `data-skin="pop"`) || !strings.Contains(body, `class="workbench-decoration"`) {
+		t.Fatal("pop not restored on new hub")
 	}
 }

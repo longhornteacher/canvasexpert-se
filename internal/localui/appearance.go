@@ -49,7 +49,7 @@ func saveAppearance(root, mode string) error {
 }
 
 func saveAppearanceSkin(root, skin string) error {
-	if skin != "studio" {
+	if skin != "studio" && skin != "pop" {
 		return fmt.Errorf("unsupported skin")
 	}
 	return updateAppearance(root, nil, &skin)
@@ -89,7 +89,7 @@ func appearanceFor(root, secret string) appearanceData {
 		a.Problem = "Appearance preference could not be read; using your computer setting."
 	} else {
 		a.Mode = doc.Mode
-		if doc.Skin == "studio" {
+		if doc.Skin == "studio" || doc.Skin == "pop" {
 			a.Skin = doc.Skin
 		}
 	}
@@ -136,7 +136,7 @@ func serveAppearance(w http.ResponseWriter, r *http.Request, root, origin, secre
 	}
 	modeValues, skinValues := r.PostForm["mode"], r.PostForm["skin"]
 	validMode := len(modeValues) == 1 && len(skinValues) == 0 && (modeValues[0] == "light" || modeValues[0] == "dark")
-	validSkin := len(skinValues) == 1 && len(modeValues) == 0 && skinValues[0] == "studio"
+	validSkin := len(skinValues) == 1 && len(modeValues) == 0 && (skinValues[0] == "studio" || skinValues[0] == "pop")
 	if len(r.PostForm) != 2 || len(r.PostForm["request_secret"]) != 1 || (!validMode && !validSkin) {
 		http.Error(w, "Invalid appearance choice", http.StatusBadRequest)
 		return true

@@ -53,7 +53,7 @@
 </section>
 {{end}}{{end}}
 {{if eq .SettingsSection "preferences"}}
-<section class="settings-section"><h2>Appearance</h2>{{.Appearance.Control}}<label for="skin">Skin</label><select id="skin" data-skin-select data-request-secret="{{.Secret}}"><option value="studio" selected>Studio</option></select><span role="status" aria-live="polite" data-skin-status></span></section>
+<section class="settings-section"><h2>Appearance</h2>{{.Appearance.Control}}<label for="skin">Skin</label><select id="skin" data-skin-select data-request-secret="{{.Secret}}"><option value="studio">Studio</option><option value="pop"{{if eq .Appearance.Skin "pop"}} selected{{end}}>Psychedelic Pop</option></select><span role="status" aria-live="polite" data-skin-status></span></section>
 <section id="preferences" class="settings-section">
 <h2>Hide student names</h2>
 <p>When this is on, Claude or ChatGPT sees a made-up name for each student in the work it scores. You can see or change each made-up name on the <a href="/students">Students</a> page.</p>

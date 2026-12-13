@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+ <g stroke="#111" stroke-width="9" stroke-linejoin="round">
+  <path fill="#224aff" d="M0 30 C320 270 500 10 800 150 S1320 300 1600 25 V150 C1320 390 1110 270 800 260 S300 400 0 155Z"/>
+  <path fill="#ff65ac" d="M0 265 C290 80 520 400 800 310 S1300 130 1600 340 V440 C1310 230 1090 430 800 420 S290 210 0 375Z"/>
+  <path fill="#cafa36" d="M0 530 C290 320 510 600 800 500 S1300 340 1600 540 V650 C1300 440 1090 650 800 610 S310 450 0 640Z"/>
+  <path fill="#5ad6ff" d="M0 770 C300 580 510 850 800 760 S1300 590 1600 800 V925 C1300 700 1090 910 800 870 S300 700 0 890Z"/>
+  <g class="pop-character">
+   <path fill="#fff6db" d="M15 380 Q60 340 95 370 Q130 335 177 365 L177 500 Q125 478 95 510 Q55 475 15 505Z"/><path fill="none" d="M95 370 V510 M18 398 Q55 380 83 397 M107 397 Q140 378 171 390"/>
+   <path fill="#ffda16" d="M18 365 Q-5 320 12 299 Q33 325 48 348 M170 360 Q201 310 183 291 Q157 320 143 347"/>
+   <path fill="none" stroke-linecap="round" d="M25 466 Q-8 480 15 551 M167 462 Q206 474 182 548"/><path fill="#ffda16" d="M3 550 L25 533 L41 553 L18 570Z M170 548 L187 532 L201 550 L185 569Z"/>
+   <path fill="#ff8b27" d="M1430 370 Q1495 345 1575 372 L1575 493 Q1500 512 1430 490Z"/><rect x="1450" y="390" width="100" height="70" rx="18" fill="#5ad6ff"/><path fill="none" d="M1475 373 L1462 344 M1534 370 L1548 342 M1460 500 L1455 550 M1542 500 L1550 550"/><path fill="#111" d="M1425 550 Q1460 535 1472 550 L1472 570 H1415Z M1536 550 Q1570 535 1586 555 L1590 570 H1536Z"/>
+   <path fill="#fff6db" d="M1410 655 Q1440 641 1470 655 L1470 735 Q1452 723 1440 741 Q1425 753 1425 729 L1410 735Z"/><path fill="#ffda16" d="M1470 655 Q1500 641 1530 655 L1530 735 Q1517 725 1505 743 Q1492 751 1490 729 L1470 735Z"/><path fill="none" d="M1470 655 V735"/>
+   <path fill="#5ad6ff" d="M1542 705 L1570 620 L1585 625 L1558 710 L1540 729Z"/><path fill="#111" d="M1540 729 L1542 705 L1558 710Z"/>
+   <path fill="#ff65ac" d="M52 685 Q12 658 39 632 Q55 620 65 646 Q80 612 99 631 Q114 648 89 662 Q125 670 105 690 Q93 701 78 686 Q70 724 52 708Z"/><circle cx="70" cy="670" r="12" fill="#fff6db"/><circle cx="70" cy="670" r="4" fill="#111"/><path fill="none" d="M70 711 Q45 750 55 806"/>
+  </g>
+ </g>
+</svg>

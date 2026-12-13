@@ -65,7 +65,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. |
 | [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Implemented | 08A and 08B complete; browser checks deferred. |
 | [09 · Make appearance interchangeable](09-SKINS.md) | Implemented | 09A and 09B local checks passed; full browser and human checks remain in 11. Next: 10. |
-| [10 · Add the optional psychedelic skin](10-POP.md) | Open | After 09 |
+| [10 · Add the optional psychedelic skin](10-POP.md) | In progress | Pop implemented with local tests and partial synthetic visual checks; finish visual acceptance in both modes and interaction checks. |
 | [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Open | After 10 |
 
 ## Unit 01 evidence
@@ -149,3 +149,11 @@ Transferred the 15-commit snapshot and pending 09B patch to the clean primary de
 ## Unit 09B completion - 2026-12-13
 
 Changed the shared hub templates, assets.go, assets/base.css, assets/hub.css, assets/skin-studio.css, assets/appearance.js, appearance tests, localui README and both capability records. Existing endpoint fixtures cover metadata, unknown skins, authority failure, rejection and review isolation; page registry and existing CSP remain unchanged. Checks: go test -count=1 ./internal/localui; node --check and appearance_interaction_test.cjs; git diff --check. A synthetic headless Chrome document using the embedded styles and a test palette showed independent page and three course colors without template changes. Full browser keyboard, draft preservation, forced-color and print checks remain pending in 11; this is not teacher or live verification. Next: 10.
+
+## Unit 10 progress - 2026-12-13
+
+Added embedded assets/pop.css and assets/pop.svg, shared decoration and course-edge markup, Pop preference selection and persistence, appearance tests, and both capability records. Failing Pop persistence test preceded implementation. go test -count=1 ./internal/localui and focused Pop tests passed; appearance synthetic interaction checks passed; git diff --check passed. Synthetic Chrome rendered the same six-course Home fixture in both skins; light desktop screenshots and constrained-width phone previews were inspected. Chrome device emulation reported viewport and document widths equal at 1440, 1024 and 360 in both modes and skins. Basic course-text/link color pairs meet 4.5:1 by calculation. The phone image uses a constrained document because direct headless screenshot capture could not capture the emulated viewport; it is not a substitute for the remaining actual browser visual acceptance. Pending: full comparison at 1024 and dark, real 360px screenshots, 200% zoom, keyboard/focus, missing artwork, collapsed Resume and in-page switch with unsaved work. Next: finish 10 acceptance; continue independent 11 local checks.
+
+## Unit 11 local checks in progress - 2026-12-13
+
+The ordered targeted suite go test -count=1 ./internal/workflow ./cmd/cse ./internal/mcpserver ./internal/hubcoord ./internal/localui passed, including the previously deferred junction test. All seven localui synthetic interaction scripts passed. go vet ./... passed once; rerun after the full suite and final edits. Browser workflow, print preview, accessibility and human acceptance remain pending.

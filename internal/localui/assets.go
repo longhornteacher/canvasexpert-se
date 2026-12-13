@@ -27,7 +27,7 @@ func assetText(name string) string {
 var (
 	baseCSS = assetText("assets/base.css")
 	// pageCSS is the shared look of the hub pages; reviewCSS the review pages'.
-	pageCSS   = template.CSS(baseCSS + assetText("assets/hub.css") + assetText("assets/skin-studio.css"))
+	pageCSS   = template.CSS(baseCSS + assetText("assets/hub.css") + assetText("assets/skin-studio.css") + assetText("assets/pop.css"))
 	reviewCSS = template.CSS(baseCSS + assetText("assets/review.css"))
 )
 
@@ -50,7 +50,10 @@ var pageFuncs = template.FuncMap{
 	},
 	"inc": func(i int) int { return i + 1 },
 	"hubDecoration": func(a appearanceData) template.HTML {
-		return `<div class="workbench-decoration" aria-hidden="true"></div>`
+		return template.HTML(`<div class="workbench-decoration" aria-hidden="true">` + assetText("assets/pop.svg") + `</div>`)
+	},
+	"courseEdge": func() template.HTML {
+		return `<span class="course-edge" aria-hidden="true"><svg viewBox="0 0 200 12" preserveAspectRatio="none" focusable="false"><path d="M0 7 Q25 -3 50 7 T100 7 T150 7 T200 7 V12 H0Z"/></svg></span>`
 	},
 }
 
