@@ -1,6 +1,7 @@
 package hubcoord
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"net"
 	"os"
@@ -15,9 +16,10 @@ const pagesDir = "open-pages"
 // PageRecord describes one private page that is open in a UserInstall.
 // Subject is the file or folder the page reviews, when it has one.
 type PageRecord struct {
-	Kind    string `json:"kind"`
-	URL     string `json:"url"`
-	Subject string `json:"subject,omitempty"`
+	Kind     string `json:"kind"`
+	URL      string `json:"url"`
+	Subject  string `json:"subject,omitempty"`
+	ReviewID string `json:"review_id,omitempty"`
 }
 
 // MarkPage records that a private page (a review, setup or students page) is
@@ -25,6 +27,21 @@ type PageRecord struct {
 // and a restarted agent can reconnect to it. The returned func removes the
 // record when the page closes.
 func MarkPage(root, kind, origin, subject string) func() {
+	return markPage(root, kind, origin, subject, "")
+}
+
+// MarkReview records an independently identified private review page.
+func MarkReview(root, origin, subject, reviewID string) func() {
+	if len(reviewID) != 32 {
+		return func() {}
+	}
+	if _, err := hex.DecodeString(reviewID); err != nil {
+		return func() {}
+	}
+	return markPage(root, "review", origin, subject, reviewID)
+}
+
+func markPage(root, kind, origin, subject, reviewID string) func() {
 	if root == "" {
 		return func() {}
 	}
@@ -38,8 +55,12 @@ func MarkPage(root, kind, origin, subject string) func() {
 	if subject != "" {
 		subject = CanonicalRoot(subject)
 	}
-	path := filepath.Join(dir, strconv.Itoa(os.Getpid())+"-"+kind+".json")
-	b, _ := json.Marshal(PageRecord{Kind: kind, URL: origin, Subject: subject})
+	name := strconv.Itoa(os.Getpid()) + "-" + kind
+	if reviewID != "" {
+		name += "-" + reviewID
+	}
+	path := filepath.Join(dir, name+".json")
+	b, _ := json.Marshal(PageRecord{Kind: kind, URL: origin, Subject: subject, ReviewID: reviewID})
 	if os.WriteFile(path, b, 0600) != nil {
 		return func() {}
 	}

@@ -78,6 +78,7 @@ type reviewCardView struct {
 
 type reviewHandler struct {
 	origin, secret, path string
+	reviewID             string
 	root                 string
 	build                func() (workflow.ReviewModel, error)
 	post                 ReviewPoster
@@ -152,6 +153,26 @@ func (h *reviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; frame-src about:")
 	if "http://"+r.Host != h.origin {
 		h.reviewError(w, http.StatusNotFound, "Review page not found", "This temporary review link is not available.")
+		return
+	}
+	if r.Method == http.MethodHead && r.URL.Path == "/_cse/review-ready" {
+		if h.reviewID == "" || !h.mu.TryLock() {
+			w.WriteHeader(http.StatusGone)
+			return
+		}
+		defer h.mu.Unlock()
+		if h.outcome != nil || (h.ctx != nil && h.ctx.Err() != nil) {
+			w.WriteHeader(http.StatusGone)
+			return
+		}
+		select {
+		case <-h.done:
+			w.WriteHeader(http.StatusGone)
+			return
+		default:
+		}
+		w.Header().Set("X-CSE-Review-ID", h.reviewID)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if serveAppearance(w, r, h.root, h.origin, h.secret) {
@@ -324,13 +345,18 @@ func ReviewWithTest(ctx context.Context, path string, build func() (workflow.Rev
 	if _, err = rand.Read(nonce[:]); err != nil {
 		return ReviewOutcome{}, errors.New("could not create the local review form")
 	}
+	var reviewID [16]byte
+	if _, err = rand.Read(reviewID[:]); err != nil {
+		return ReviewOutcome{}, errors.New("could not create the local review identity")
+	}
 	origin := "http://" + listener.Addr().String()
 	root := ""
 	if len(roots) > 0 {
 		root = roots[0]
 	}
-	defer hubcoord.MarkPage(root, "review", origin, path)()
-	h := &reviewHandler{root: root, origin: origin, secret: hex.EncodeToString(nonce[:]), path: path, build: build, post: post, test: test, ctx: ctx, done: make(chan struct{})}
+	id := hex.EncodeToString(reviewID[:])
+	defer hubcoord.MarkReview(root, origin, path, id)()
+	h := &reviewHandler{root: root, origin: origin, secret: hex.EncodeToString(nonce[:]), reviewID: id, path: path, build: build, post: post, test: test, ctx: ctx, done: make(chan struct{})}
 	server := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 11 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()

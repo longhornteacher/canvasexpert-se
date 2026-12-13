@@ -59,7 +59,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A–03C complete; Windows junction privacy test deferred at user direction. Next: 04A. |
 | [04 · Turn verified work into a scoped handoff](04-READY.md) | In progress | 04A and 04B complete; browser checks deferred. Next: 05. |
 | [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. Next: 06A. |
-| [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Open | After 05 |
+| [06 · Resume only work the teacher can really reopen](06-RESUME.md) | In progress | 06A complete; 06B next. |
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Open | After 06 |
 | [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Open | After 07 |
 | [09 · Make appearance interchangeable](09-SKINS.md) | Open | After 08 |
@@ -115,3 +115,7 @@ Changed Home, canvas-health.js, home.js, new workload.js, Home fixtures and synt
 ## Unit 05 completion - 2026-12-13
 
 Updated Home, Students, students_roster.go and its template, print.js, relevant tests, seed instructions and both capability records; retired student-reference.js. Local fixtures cover scoped saved rosters, contacts excluded, name-key/checklist separation and no Home roster data. Synthetic search/print checks and go test -count=1 ./internal/localui passed. Browser print preview and physical printing remain pending. Next: 06A.
+
+## Unit 06A completion - 2026-12-13
+
+Changed internal/hubcoord/pages.go and pages_test.go, internal/localui/review.go and review_test.go. Independent 128-bit review IDs are recorded; the read-only readiness probe rejects busy, closed and canceled reviews without building content. Independent-marker and probe fixtures passed; go test -count=1 ./internal/hubcoord ./internal/localui passed. No live review or real send used. Next: 06B.

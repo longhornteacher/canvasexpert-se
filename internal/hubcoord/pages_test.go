@@ -39,3 +39,34 @@ func TestOpenPagesListsLivePagesAndDropsClosedOnes(t *testing.T) {
 		t.Fatal("empty root must return a no-op release")
 	}
 }
+
+func TestReviewMarkersHaveIndependentIDs(t *testing.T) {
+	root := t.TempDir()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	origin := "http://" + listener.Addr().String()
+	releaseA := MarkReview(root, origin, "", "00112233445566778899aabbccddeeff")
+	defer releaseA()
+	releaseB := MarkReview(root, origin, "", "11223344556677889900aabbccddeeff")
+	defer releaseB()
+	legacy := MarkPage(root, "review", origin, "")
+	defer legacy()
+	records := OpenPageRecords(root)
+	if len(records) != 3 {
+		t.Fatalf("review markers: %+v", records)
+	}
+	seen := map[string]bool{}
+	for _, r := range records {
+		seen[r.ReviewID] = true
+	}
+	if !seen[""] || !seen["00112233445566778899aabbccddeeff"] || !seen["11223344556677889900aabbccddeeff"] {
+		t.Fatalf("ids: %+v", seen)
+	}
+	releaseA()
+	if len(OpenPageRecords(root)) != 2 {
+		t.Fatal("closing one marker removed another")
+	}
+}

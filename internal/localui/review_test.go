@@ -219,3 +219,30 @@ func TestReviewExtraActionAndTestButton(t *testing.T) {
 		t.Fatalf("extra action not passed to the poster: %q", got)
 	}
 }
+
+func TestReviewReadyProbeIsReadOnlyAndNonblocking(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	built := 0
+	h := &reviewHandler{origin: "http://127.0.0.1:1234", secret: "private-secret", reviewID: "00112233445566778899aabbccddeeff", ctx: ctx, done: make(chan struct{}), build: func() (workflow.ReviewModel, error) { built++; return workflow.ReviewModel{}, nil }}
+	probe := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodHead, h.origin+"/_cse/review-ready", nil))
+		return w
+	}
+	w := probe()
+	if w.Code != 204 || w.Header().Get("X-CSE-Review-ID") != h.reviewID || built != 0 || strings.Contains(w.Header().Get("X-CSE-Review-ID"), h.secret) {
+		t.Fatalf("bad ready probe: %d %v", w.Code, w.Header())
+	}
+	h.mu.Lock()
+	w = probe()
+	h.mu.Unlock()
+	if w.Code != 410 {
+		t.Fatalf("busy review offered: %d", w.Code)
+	}
+	cancel()
+	w = probe()
+	if w.Code != 410 {
+		t.Fatalf("canceled review offered: %d", w.Code)
+	}
+}
