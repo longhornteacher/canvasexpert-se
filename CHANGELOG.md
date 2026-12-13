@@ -2,6 +2,12 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## 2.21.2 (2026-12-13)
+
+### Changed
+
+- The WebUI Pop skin gets a background photo (a static image served by the WebUI itself), a redrawn course edge, and prompt rows with icons and their own Copy prompt button. The Home aliases switch returns to Home with a notice, and the roster search fills in a search term from the page address. Local tests only.
+
 ## 2.21.1 (2026-12-13)
 
 ### Changed
