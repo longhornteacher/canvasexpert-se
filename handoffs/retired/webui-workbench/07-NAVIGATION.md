@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 07 · Organize the tools around teacher tasks
 
 Use the internal/localui page registry and its navSlot ordering. Keep old GET routes, form methods, secrets, selected sections, redirect targets and direct setup links working. Change navigation and contextual entry points before deleting redundant markup. No second router.

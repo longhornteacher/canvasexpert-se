@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 02 · Make delegation visible and teachable
 
 Start in commands.go, assets/home.js, templates/home.html and workspace-template/context/commands.md. Reuse schema 1 name/about/prompt and {course}. Read customized commands from the same authority. Do not infer intent from translated display names or rewrite saved strings.

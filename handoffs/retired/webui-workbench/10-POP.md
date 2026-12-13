@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 10 · Add the optional psychedelic skin
 
 Register pop as the second choice, displayed as Psychedelic Pop. This is an art pass only. No feature or navigation changes. Reference is the approved “Psychedelic CanvasExpert teacher workbench” concept from December 12, 2026. It is a visual guide, not a screenshot to ship. The following direction is sufficient without access to the image.

@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 05 · One private student reference and print path
 
 Inspect students.go, students_roster.go, templates/students.html, templates/students_roster.html, assets/student-reference.js and print.js. Start from the dedicated /students/roster route and its existing student/alias sorting, Goes By column, per-course and all-course grouping. Preserve the current query contract.

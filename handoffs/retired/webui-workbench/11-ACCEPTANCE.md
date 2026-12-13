@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 11 · Walk the complete teacher workflow and close the handoff
 
 Use a disposable synthetic Dev workspace and fake Canvas only. Do not open real teacher pages or send test mail. Preserve any work already in progress. Compare both skins with identical fixture data. Review docs, route inventory and existing tests before deleting dead markup or scripts.

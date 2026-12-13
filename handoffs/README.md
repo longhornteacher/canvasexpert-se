@@ -4,7 +4,7 @@ Open implementation lives in `active/`; completed or superseded instructions liv
 
 ## Active
 
-- [WebUI workbench](active/webui-workbench/00-BRIEF.md) — use the [active work list](active/README.md) and current ledger to pick the next unfinished unit. Studio and Psychedelic Pop share the same workflows.
+- None. The [WebUI workbench](retired/webui-workbench/00-BRIEF.md) is retired after local synthetic acceptance; its human and installed-environment evidence remains open in that record.
 
 Engine tool surface 3.0, released as **2.20.0**, is [retired](retired/tool-surface-3.0/00-BRIEF.md): implementation, live checks and the [cold read](retired/tool-surface-3.0/17-COLD-READ.md) are done, and its open items stay in that record. Remaining live checks wait until school is back in session. The developer handles merge and release. [Planning history](retired/tool-surface-3.0-planning/SPEC_Engine_Tool_Surface_Minimalism_2026-12-11.md) is retired.
 

@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 09 · Make appearance interchangeable
 
 Read appearance.go, assets/appearance.js, theme.go, assets.go, pages.go and README.md. Build one shared semantic DOM. Studio is the reference implementation. This slice must be independently shippable without any illustration.

@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 01 · Make Home useful before any new data arrives
 
 Start in internal/localui/home.go, templates/home.html, assets/home.js, theme.go, pages.go and README.md. Retain pageData and the existing health checks. Build semantic sections using Studio first. Keep current routes reachable throughout the transition.

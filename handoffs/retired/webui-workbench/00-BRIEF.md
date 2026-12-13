@@ -1,3 +1,5 @@
+> **Retired 2026-12-13.** Local workbench implementation and synthetic acceptance are complete. Human and installed-environment evidence remains explicitly recorded in the brief; this packet is retained as evidence, not a request to repeat the work.
+
 # 00 · The teacher’s workbench
 
 A teacher has 35 minutes, two classes of submissions and a family update to review. Within one screen they should see the scope, copy a grounded request for their TA, and get on with their own work. They can finish the review or print a name key even if no AI app is open. No daily briefing, streaks, notification feed or dependency on an agent scheduler.
@@ -52,7 +54,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 
 ## Execution ledger
 
-[Active work list](../README.md) · Implemented means the code is in place and deferred verification belongs to 11. For split milestones, continue with the first unfinished letter. Review git status and the latest completion entry before starting. Older progress notes below are historical.
+[Handoffs](../../README.md) · Implemented means the code is in place and deferred verification belongs to 11. For split milestones, continue with the first unfinished letter. Review git status and the latest completion entry before starting. Older progress notes below are historical.
 
 | Slice | State | Evidence and next step |
 |---|---|---|
@@ -65,8 +67,8 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. |
 | [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Implemented | 08A and 08B complete; browser checks deferred. |
 | [09 · Make appearance interchangeable](09-SKINS.md) | Implemented | 09A and 09B local checks passed; full browser and human checks remain in 11. Next: 10. |
-| [10 · Add the optional psychedelic skin](10-POP.md) | In progress | Pop implemented with local tests and partial synthetic visual checks; finish visual acceptance in both modes and interaction checks. |
-| [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Open | After 10 |
+| [10 · Add the optional psychedelic skin](10-POP.md) | Done | Local synthetic visual and interaction checks passed; installed-teacher and native zoom observation remain separate. |
+| [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Done | Local automated and synthetic browser checks passed; human and installed-environment evidence is recorded below. |
 
 ## Unit 01 evidence
 
@@ -161,3 +163,13 @@ The ordered targeted suite go test -count=1 ./internal/workflow ./cmd/cse ./inte
 ## Units 10–11 synthetic follow-up - 2026-12-13
 
 The full go test -count=1 ./... and go vet ./... passed; all seven localui interaction scripts passed. A disposable httptest hub with three synthetic courses was exercised through Chrome at an emulated 360px viewport. Choosing course 2 and changing mode preserved a modified request; choosing Pop on Preferences saved and reloading Home retained Pop and mode. The only observed POSTs were to /_cse/appearance. Keyboard Tab reached a visible focus outline in both skins; emulated print and forced colors hid Pop art and course edges. The temporary server and test source were removed. Synthetic fixtures do not prove Canvas Live or human acceptance. Still open: the complete 11 walkthrough (including workload and closed-review browser scenarios, print preview, zoom and teacher acceptance), full 10 visual comparisons and real phone-width screenshots. Do not retire the packet yet.
+
+## Units 10–11 acceptance continuation - 2026-12-13
+
+Synthetic Chrome at actual emulated CSS widths of 1440, 1024 and 360 compared both skins and both modes with six course cards and long labels; a 720px viewport also represented the layout available at 200% on a 1440px display. No page-wide overflow appeared in these fixtures. Side-by-side screenshots were inspected. A disposable hub supplied verified A=24, B=12 and C=0, unknown-count and partial-failure projections: the browser showed 36, B=12, two assignments to check, incomplete aggregate and A=24 independently, without a POST. A new interaction assertion checks C=0 shows caught up without another request. Browser checks exercised selected-course prompt editing, mocked clipboard and reset; a synthetic review opened, then returned 410 after closure. Name-key filtering and alias order, checklist, note-row isolation, Toolbox search, protected-grade and connection links, saved course limit, saved skin with an unsaved Preferences draft, and offline Sync warning/repair were exercised with temporary data. Twelve Tab targets had visible focus. Chrome's print-to-PDF rendering with a synthetic long name wrapped the name and included the filtered-out row; emulated print and forced colors suppressed decoration. All synthetic interaction scripts passed. The ordinary non-list pull regression TestPullWorkFullRosterNotesAndAttachmentsAndPreservesResults passed. Previously deferred junction coverage passed in the full MCP suite. Architecture and both capability records were reconciled. No Canvas Live, actual clipboard, physical printer, installed teacher or human acceptance is claimed; native browser zoom remains unobserved. The 04A race-detector check remains unrun because CGO and a C compiler were unavailable.
+
+During the first disposable course-save attempt the fixture omitted the saved-origin stub, so the handler consulted the machine credential store. It rejected the save on an origin mismatch; no credential value was displayed and no Canvas request was made. The fixture was corrected to use an explicit synthetic origin before the successful retry, then removed.
+
+## Local acceptance closeout - 2026-12-13
+
+After fixture cleanup, go test -count=1 ./internal/workflow ./cmd/cse ./internal/mcpserver ./internal/hubcoord ./internal/localui, go test -count=1 ./..., go vet ./..., the seven synthetic interaction scripts, and git diff --check passed. This closes the local implementation packet. Human evidence remains: teacher visual acceptance and installed-client behavior, actual clipboard, native 200% browser zoom, actual print preview and physical printing, UserSync provider delivery, and Canvas Live. The 04A race detector remains unrun because CGO and a C compiler were unavailable. None of those items is represented as passed.
