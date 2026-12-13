@@ -1,6 +1,6 @@
 # Paper corrections and scores changed in Canvas — 2026-12-13
 
-Status: design agreed with the teacher in conversation on 2026-12-13, all decisions settled. Not started.
+Status: implemented in Dev 2026-12-13 (local tests only); Canvas Live check pending for the teacher. See "Implementation record" at the end.
 
 ## Why
 
@@ -93,3 +93,18 @@ Keep the rule that student-facing text never invites a correction or promises po
 - Digital corrections (already handled by the agent from the new attempt).
 - Second rounds, correction windows, and offering corrections to students.
 - Canvas custom grade statuses (they need a district admin).
+
+## Implementation record (2026-12-13)
+
+Implemented on branch `claude/paper-corrections-491c48`:
+- Engine: `internal/domain` (`CorrectionsPolicy`, `HalfBack`), `internal/workflow/corrections.go` (roster read, changed-in-Canvas tray read, earned from the first graded version, Done detection by matching the context comment template, explained rule: teacher comment within 5 minutes of `graded_at`, or a later matching comment naming the new score). `correction_school_days` stays accepted and ignored.
+- WebUI: `/corrections` page (box, tray, pending Majors in `context/courses/<course-id>/corrections.md`), in new files only under `internal/localui`; nav slot under Toolbox.
+- Seed/docs: correction window removed from the listed files; `corrections` block and templates in `context/grading.md`; pending-Major and hand-changed-score steps in `playbooks/gradebook.md`.
+- Capability records updated together (`capabilities.go`, `docs/engine-capabilities.md`).
+
+**Explained-change rule check:** `post_results` can write points only (no comment) and `set_submission` comments are optional, so the Canvas-only rule is not exact. Kept the Canvas-only rule: such a write appears in the tray and costs one "My call" click. No local record was added.
+
+**Checks that ran:** `go build ./...`; `go test -count=1` on workflow, domain and localui (unit tests for half-back, Done, explained/unexplained, pending-Major file, page rendering). **Not covered:** the Post and "My call" `SetSubmission` wiring, roster/tray Canvas reads and the browser script have no fixture or JS test. `GradingConfig.Validate()` does not call `CorrectionsPolicy.Validate()` (checked when the policy is read).
+
+**Pending (teacher):** Canvas Live check on a test course as listed under Checks.
+
