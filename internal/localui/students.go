@@ -63,6 +63,7 @@ type studentsData struct {
 	Rows                              []studentRow
 	Hub, NotesOn                      bool
 	ContactsOn                        bool
+	ContactDirty                      bool
 	Tabs                              []courseTab
 	CourseID                          int64
 	CourseName, UpdatedAt, TagMessage string
@@ -94,6 +95,7 @@ func (h *studentHandler) pageNotice(w http.ResponseWriter, status int, message, 
 	data := h.data
 	data.Appearance = appearanceFor(h.notesRoot, h.secret)
 	data.Secret, data.Message, data.Notice, data.Hub = h.secret, message, notice, h.hub
+	data.ContactDirty = len(h.contactDraft) > 0 && !h.data.ClearDraft
 	// Drafts keep the teacher's typed edits if a save is turned away as stale.
 	data.DraftKey, data.Version = "students:"+h.secret, h.store.Version
 	data.Rows = nil
@@ -446,7 +448,7 @@ func Students(ctx context.Context, root string, output io.Writer) error {
 
 func init() {
 	register(
-		page{Path: "/students", Methods: []string{http.MethodGet, http.MethodPost}, Template: "students", Scripts: []string{"drafts.js", "contacts.js", "appearance.js", "quiz-settings.js"},
+		page{Path: "/students", Methods: []string{http.MethodGet, http.MethodPost}, Template: "students", Scripts: []string{"drafts.js", "contacts.js", "appearance.js", "quiz-settings.js", "student-directory.js"},
 			Nav:    []navSlot{{Primary: "Students", Order: 20}, {Primary: "Students", Label: "Directory", Order: 21}},
 			Handle: (*Hub).studentsPage},
 		page{Path: "/students/refresh", Methods: []string{http.MethodPost}, Handle: (*Hub).refreshStudents},

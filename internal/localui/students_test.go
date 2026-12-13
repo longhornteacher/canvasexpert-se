@@ -175,3 +175,20 @@ func TestStaleStudentSaveKeepsNewerRowsAndSettings(t *testing.T) {
 		t.Fatalf("fresh save: %+v %v", loaded, err)
 	}
 }
+
+func TestDirectoryUsesPairedRowsAndRetainsFields(t *testing.T) {
+	data := studentsData{Hub: true, CourseID: 11, NotesOn: true, ContactsOn: true, Rows: []studentRow{{Student: workspace.Student{Name: "Ana Example", FirstName: "Sam", Alias: "Pika", Ref: "ref-one"}}, {Student: workspace.Student{Name: "Bo Example", FirstName: "Sam", Alias: "Eevee", Ref: "ref-two"}}}}
+	var out bytes.Buffer
+	if err := tmpl("students").Execute(&out, data); err != nil {
+		t.Fatal(err)
+	}
+	body := out.String()
+	for _, want := range []string{`data-student-search`, `data-student-row="ref-one"`, `data-student-detail="ref-one"`, `aria-controls="detail-ref-one"`, `name="alias_ref-one"`, `name="extra_time_ref-one"`, `name="student_email_ref-one"`, `name="note_ref-one"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Count(body, `name="alias_ref-one"`) != 1 || strings.Count(body, `data-student-row="ref-one"`) != 1 || strings.Count(body, `data-student-detail="ref-one"`) != 1 {
+		t.Fatal("duplicate fields or rows")
+	}
+}

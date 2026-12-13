@@ -46,7 +46,7 @@ func TestStudentContactsOptionalDestinationsAndInvalidDraft(t *testing.T) {
 	}
 	form["contact_phone_"+student.Ref] = []string{"123", ""}
 	form["contact_email_"+student.Ref] = []string{"unsaved@example.com", ""}
-	if w := post(); w.Code != 400 || !strings.Contains(w.Body.String(), "unsaved@example.com") || !strings.Contains(w.Body.String(), `value="123"`) {
+	if w := post(); w.Code != 400 || !strings.Contains(w.Body.String(), "unsaved@example.com") || !strings.Contains(w.Body.String(), `value="123"`) || !strings.Contains(w.Body.String(), `data-contact-dirty="true"`) {
 		t.Fatal("invalid entries were not preserved", w.Code, w.Body.String())
 	}
 	contacts, err = workspace.OpenContacts(root)
