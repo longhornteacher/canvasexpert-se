@@ -25,7 +25,7 @@ Read handoffs/active/webui-workbench/00-BRIEF.md and the first open slice. Imple
 
 ## Checkout preflight for this workspace
 
-Run Git and Go commands from the WebUI-Dev checkout containing this file. Follow AGENTS.md and attempt git fetch origin first. If shell DNS blocks GitHub, verify the current dev SHA directly through the GitHub connector (github_fetch_commit, repo_full_name longhornteacher/canvasexpert-se, commit_sha dev). Compare the returned full SHA to git rev-parse origin/dev and run git rev-list --left-right --count dev...origin/dev. A verified matching remote SHA and zero commits behind satisfy the comparison. Record the transport fallback. Never assume an old cached ref is current. If the remote has moved, obtain the missing commits and follow the normal sync procedure before editing. Preserve pending handoffs and local work.
+Use the primary CanvasExpert-SE development checkout on dev. Run Git and Go commands at its repository root. Keep changes local unless the developer authorizes a push. Follow AGENTS.md and attempt git fetch origin first. If shell DNS blocks GitHub, verify the current dev SHA directly through the GitHub connector (github_fetch_commit, repo_full_name longhornteacher/canvasexpert-se, commit_sha dev). Compare the returned full SHA to git rev-parse origin/dev and run git rev-list --left-right --count dev...origin/dev. A verified matching remote SHA and zero commits behind satisfy the comparison. Record the transport fallback. Never assume an old cached ref is current. If the remote has moved, obtain the missing commits and follow the normal sync procedure before editing. Preserve pending handoffs and local work.
 
 ## Terra execution protocol
 
