@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CanvasExpert-SE corrections</title>
+<style>{{pageCSS}}</style>
+{{hubDecoration .Appearance}}<main class="wide">
+{{nav "Toolbox" "Corrections" .Appearance}}
+<h1>Paper corrections</h1>
+<p>When students hand back corrected paper, pick the class and the assignment, then tick each student. For a Daily, one click posts half the missed points back with a dated note the student can see. For a Major, ticking only saves a reminder for your agent; nothing changes in Canvas until the two of you settle the score.</p>
+{{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}
+{{if .Tabs}}<nav class="course-tabs" aria-label="Active courses">{{range .Tabs}}<a href="/corrections?course={{.ID}}" {{if .Selected}}aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>
+{{if .CourseID}}
+<h2 class="grp">{{.CourseName}}</h2>
+{{if .AssignmentID}}
+<h3>{{.AssignmentName}}</h3>
+<p><a href="/corrections?course={{.CourseID}}">Choose a different assignment</a> &middot; This one is treated as a {{if .IsMajor}}Major{{else}}Daily{{end}}. <a href="/corrections?course={{.CourseID}}&amp;assignment={{.AssignmentID}}&amp;kind={{.OtherKind}}">{{.OtherKindLabel}}</a></p>
+{{if .BoxMessage}}<p class="error">{{.BoxMessage}}</p>{{else if .Rows}}
+<form method="post" action="/corrections" data-corrections-box data-kind="{{.Kind}}">
+<input type="hidden" name="request_secret" value="{{.Secret}}"><input type="hidden" name="course" value="{{.CourseID}}"><input type="hidden" name="assignment" value="{{.AssignmentID}}"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="assignment_name" value="{{.AssignmentName}}">
+<p><label>Type the start of a student's name, then press Enter to tick them <input type="text" data-alias-search autocomplete="off" placeholder="for example pik"></label> <span data-search-note aria-live="polite"></span></p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Tick</th><th scope="col">Student</th><th scope="col">Earned</th><th scope="col">New score</th><th scope="col"></th></tr></thead><tbody>
+{{range .Rows}}<tr data-corr-row data-alias="{{.Alias}}" data-comment="{{.Comment}}" {{if not .Tickable}}data-locked{{end}}>
+<td>{{if .Tickable}}<input type="checkbox" name="pick" value="{{.StudentRef}}" id="pick_{{.StudentRef}}" {{if .Ticked}}checked{{end}}>{{else}}<input type="checkbox" disabled aria-label="Can't be ticked">{{end}}<input type="hidden" name="entered_{{.StudentRef}}" value="{{.Entered}}"><input type="hidden" name="attempt_{{.StudentRef}}" value="{{.Attempt}}"><input type="hidden" name="alias_{{.StudentRef}}" value="{{.Alias}}"></td>
+<td><label for="pick_{{.StudentRef}}">{{.Alias}}</label></td><td>{{.Earned}} / {{$.PointsPossible}}</td><td>{{if .CanCorrect}}{{if $.IsMajor}}settled with your agent{{else}}{{if .HandEntered}}{{.Entered}} (yours){{else}}{{.NewScore}}{{end}}{{end}}{{else}}&ndash;{{end}}</td>
+<td>{{if .Note}}<span class="pill {{if eq .Note "Done"}}on{{else}}warn{{end}}">{{.Note}}</span>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+{{if not .IsMajor}}<div class="card" data-preview hidden><strong>This note goes to the student:</strong><p data-preview-text></p><p data-preview-more></p></div>
+<button type="submit" name="action" value="post" data-act>Post to Canvas for the ticked students</button>
+<p>Pressing Post is your go-ahead: the new score and the note go to Canvas right away. A score you typed in Canvas yourself is kept; only the note is added.</p>
+{{else}}<button type="submit" name="action" value="pending" data-act>Save the ticked students for my agent</button>
+<p>Nothing is sent to Canvas. Your agent will mention these next time you open this class.</p>{{end}}
+</form>
+{{else}}<p class="card">No graded work to correct on this assignment yet.</p>{{end}}
+{{else}}
+<h3>Pick an assignment</h3>
+{{if .BoxMessage}}<p class="error">{{.BoxMessage}}</p>{{end}}
+{{if .Assignments}}<div class="table-scroll"><table><thead><tr><th scope="col">Assignment</th><th scope="col">Due</th><th scope="col">Counts as</th></tr></thead><tbody>
+{{range .Assignments}}<tr><td><a href="/corrections?course={{$.CourseID}}&amp;assignment={{.ID}}">{{.Name}}</a></td><td>{{.Due}}</td><td>{{if .Major}}Major{{else}}Daily{{end}}</td></tr>
+{{end}}</tbody></table></div>{{end}}
+{{end}}
+<h3>Saved for your agent</h3>
+{{if .PendingMessage}}<p class="error">{{.PendingMessage}}</p>{{end}}
+{{if .Pending}}<div class="table-scroll"><table><thead><tr><th scope="col">Assignment</th><th scope="col">Student</th><th scope="col">Saved on</th><th scope="col"></th></tr></thead><tbody>
+{{range .Pending}}<tr><td>{{.Assignment}}</td><td>{{.Alias}}</td><td>{{.Date}}</td><td><form method="post" action="/corrections"><input type="hidden" name="request_secret" value="{{$.Secret}}"><input type="hidden" name="course" value="{{$.CourseID}}"><input type="hidden" name="assignment" value="{{.AssignmentID}}"><input type="hidden" name="ref" value="{{.Ref}}"><button type="submit" name="action" value="pending_remove" class="small">Remove</button></form></td></tr>
+{{end}}</tbody></table></div>{{else}}<p>Nothing saved for this class.</p>{{end}}
+<h3>Scores you changed in Canvas</h3>
+<p>These are scores that changed in Canvas without a note explaining why. Tell CanvasExpert what they were so the history stays clear for you, your students and your agent.</p>
+{{if .TrayMessage}}<p class="error">{{.TrayMessage}}</p>{{else if .Tray}}<div class="table-scroll"><table><thead><tr><th scope="col">Assignment</th><th scope="col">Student</th><th scope="col">Change</th><th scope="col"></th></tr></thead><tbody>
+{{range .Tray}}<tr><td>{{.AssignmentName}}</td><td>{{.Alias}}</td><td>{{.From}} &rarr; {{.To}}{{if .DiffersFromHalfBack}}<br><small>half back would be {{.HalfBack}}</small>{{end}}</td>
+<td><form method="post" action="/corrections" class="row"><input type="hidden" name="request_secret" value="{{$.Secret}}"><input type="hidden" name="course" value="{{$.CourseID}}"><input type="hidden" name="assignment" value="{{.AssignmentID}}"><input type="hidden" name="ref" value="{{.StudentRef}}"><input type="hidden" name="alias" value="{{.Alias}}"><input type="hidden" name="from" value="{{.From}}"><input type="hidden" name="to" value="{{.To}}"><input type="hidden" name="attempt" value="{{.Attempt}}">
+<button type="submit" name="action" value="tray_paper" class="small">Paper corrections</button><button type="submit" name="action" value="tray_call" class="small secondary">My call</button></form></td></tr>
+{{end}}</tbody></table></div>
+<p>Paper corrections opens that student in the box above (your score is kept; only the note is added). My call adds a "score updated by you" note and leaves the score alone.</p>
+{{else}}<p>No unexplained changes. Everything in Canvas matches its history.</p>{{end}}
+{{end}}
+{{else}}<p class="card">No courses yet. <a href="/courses">Choose your courses</a> first.</p>{{end}}
+</main>
+{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}<script src="/_cse/corrections.js" defer></script>
+</html>
