@@ -58,7 +58,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 |---|---|---|
 | [01 · Make Home useful before any new data arrives](01-HOME.md) | Done | Local checks passed; browser checks deferred at user direction. |
 | [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. |
-| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | Implemented | 03A–03C complete; Windows junction privacy test deferred at user direction. |
+| [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | Implemented | 03A–03C complete; the previously deferred Windows junction privacy test passed in the 2026-12-13 full MCP suite. |
 | [04 · Turn verified work into a scoped handoff](04-READY.md) | Implemented | 04A and 04B complete; browser checks deferred. |
 | [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Implemented | 06A and 06B complete; browser navigation pending. |
@@ -157,3 +157,7 @@ Added embedded assets/pop.css and assets/pop.svg, shared decoration and course-e
 ## Unit 11 local checks in progress - 2026-12-13
 
 The ordered targeted suite go test -count=1 ./internal/workflow ./cmd/cse ./internal/mcpserver ./internal/hubcoord ./internal/localui passed, including the previously deferred junction test. All seven localui synthetic interaction scripts passed. go vet ./... passed once; rerun after the full suite and final edits. Browser workflow, print preview, accessibility and human acceptance remain pending.
+
+## Units 10–11 synthetic follow-up - 2026-12-13
+
+The full go test -count=1 ./... and go vet ./... passed; all seven localui interaction scripts passed. A disposable httptest hub with three synthetic courses was exercised through Chrome at an emulated 360px viewport. Choosing course 2 and changing mode preserved a modified request; choosing Pop on Preferences saved and reloading Home retained Pop and mode. The only observed POSTs were to /_cse/appearance. Keyboard Tab reached a visible focus outline in both skins; emulated print and forced colors hid Pop art and course edges. The temporary server and test source were removed. Synthetic fixtures do not prove Canvas Live or human acceptance. Still open: the complete 11 walkthrough (including workload and closed-review browser scenarios, print preview, zoom and teacher acceptance), full 10 visual comparisons and real phone-width screenshots. Do not retire the packet yet.
