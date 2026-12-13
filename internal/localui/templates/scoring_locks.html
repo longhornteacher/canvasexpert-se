@@ -13,9 +13,11 @@
 {{if .Courses}}
 <form method="get" action="/scoring-locks" class="row">
 <label>Course <select name="course" required><option value="">Choose a course</option>{{range .Courses}}<option value="{{.ID}}" {{if eq .ID $.CourseID}}selected{{end}}>{{.Nickname}}</option>{{end}}</select></label>
-<label>Canvas assignment ID <input name="assignment" inputmode="numeric" pattern="[0-9]+" value="{{.AssignmentID}}" required></label>
-<button type="submit" class="secondary">Show assignment</button>
+<button type="submit" class="secondary">Choose course</button>
 </form>
+{{if .PickerMessage}}<p class="error">{{.PickerMessage}}</p>{{end}}
+{{if .Options}}<form method="get" action="/scoring-locks" class="row"><input type="hidden" name="course" value="{{.CourseID}}"><label>Assignment <select name="assignment" required><option value="">Choose an assignment</option>{{range .Options}}<option value="{{.ID}}">{{.Name}} · ID {{.ID}}{{if .Due}} · due {{.Due}}{{else}} · no due date{{end}}</option>{{end}}</select></label><button type="submit" class="secondary">Show assignment</button></form>{{end}}
+{{if .CourseID}}<details><summary>Enter a Canvas assignment ID</summary><form method="get" action="/scoring-locks" class="row"><input type="hidden" name="course" value="{{.CourseID}}"><label>Canvas assignment ID <input name="assignment" inputmode="numeric" pattern="[0-9]+" value="{{.AssignmentID}}" required></label><button type="submit" class="secondary">Show assignment</button></form></details>{{end}}
 {{else}}<p>Choose courses on the <a href="/courses">Courses page</a> to add scoring locks.</p>{{end}}
 {{if .Assignment.ID}}
 <h2>{{.Assignment.Name}}</h2>

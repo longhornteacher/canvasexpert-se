@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"canvasexpertse/internal/domain"
@@ -87,5 +88,57 @@ func TestScoringLocksPageRecordsBlankGradeAndReopens(t *testing.T) {
 	locks, err = workspace.ReadScoringLocks(h.root)
 	if err != nil || locks.HasAssignment(server.URL, 7, 81) {
 		t.Fatalf("reopen did not remove lock: %+v %v", locks, err)
+	}
+}
+
+func TestProtectedGradesAssignmentPickerAndOfflineFallback(t *testing.T) {
+	var offline atomic.Bool
+	var calls atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodGet {
+			t.Errorf("unexpected Canvas write %s", r.Method)
+		}
+		if r.URL.Path != "/api/v1/courses/7/assignments" {
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if offline.Load() {
+			http.Error(w, "offline", 403)
+			return
+		}
+		fmt.Fprint(w, `[{"id":9,"course_id":7,"name":"Same","due_at":"2026-12-14T16:00:00Z"},{"id":3,"course_id":7,"name":"Same"},{"id":4,"course_id":7,"name":""}]`)
+	}))
+	defer server.Close()
+	previous := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = previous })
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	h.loadCredentialFn = func() (platform.Credential, error) {
+		return platform.Credential{Origin: server.URL, Token: "fixture"}, nil
+	}
+	config := domain.CourseConfig{Schema: 1, Instance: server.URL, Courses: []domain.Course{{ID: 7, Nickname: "Test", Current: true}}}
+	if err := workspace.WriteDocument(filepath.Join(h.root, "context", "courses.md"), config, ""); err != nil {
+		t.Fatal(err)
+	}
+	page := hubGet(h, "/scoring-locks?course=7")
+	body := page.Body.String()
+	if page.Code != 200 || !strings.Contains(body, `value="3"`) || !strings.Contains(body, `value="9"`) || !strings.Contains(body, "2026-12-14") || !strings.Contains(body, "Canvas assignment ID") {
+		t.Fatalf("picker: %d %s", page.Code, body)
+	}
+	if strings.Index(body, `value="3"`) > strings.Index(body, `value="9"`) || !strings.Contains(body, "Untitled assignment") || !strings.Contains(body, "no due date") {
+		t.Fatal("picker order or missing title/due date")
+	}
+	before := calls.Load()
+	bad := hubGet(h, "/scoring-locks?course=999")
+	if calls.Load() != before || !strings.Contains(bad.Body.String(), "choose one of your saved courses") {
+		t.Fatal("invalid course read from Canvas")
+	}
+	offline.Store(true)
+	page = hubGet(h, "/scoring-locks?course=7")
+	if !strings.Contains(page.Body.String(), "Canvas assignment ID") || !strings.Contains(page.Body.String(), "Recorded locks") {
+		t.Fatal("offline fallback missing")
 	}
 }

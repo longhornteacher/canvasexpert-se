@@ -7,6 +7,7 @@
 <main class="wide">
 {{nav "Students" "Absences" .Appearance}}
 <h1>Absences</h1>
+{{if .CourseID}}<p><a href="/students?course={{.CourseID}}">Back to this course's students</a></p>{{end}}
 <p>Tick who was out. A day a student was absent is not counted as late time for that student, and work due that day is due on their next day back. This stays on your computer: nothing is read from attendance and nothing is sent to Canvas until you ask to fix late marks.</p>
 {{if .Message}}<p class="error">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok">{{.Notice}}</p>{{end}}
 {{if .CalendarProblem}}<p class="error">{{.CalendarProblem}}</p>{{else}}<p>{{.Calendar}}</p>{{end}}

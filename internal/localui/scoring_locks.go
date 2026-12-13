@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"canvasexpertse/internal/canvas"
 	"canvasexpertse/internal/domain"
@@ -27,6 +28,10 @@ type scoringLockRow struct {
 	Course, Assignment, Student string
 	CanvasGrade                 string
 }
+type scoringLockOption struct {
+	ID        int64
+	Name, Due string
+}
 
 type scoringLocksPageData struct {
 	Appearance              appearanceData
@@ -38,33 +43,51 @@ type scoringLocksPageData struct {
 	Origin                  string
 	Students                []scoringLockStudent
 	Rows                    []scoringLockRow
+	Options                 []scoringLockOption
+	PickerMessage           string
 }
 
 func init() {
 	register(page{
 		Path: scoringLocksPath, Methods: []string{http.MethodGet, http.MethodPost},
 		Template: "scoring_locks", Scripts: []string{"appearance.js"},
-		Nav: []navSlot{{Primary: "Students", Label: "Protected grades", Order: 23}}, Handle: (*Hub).scoringLocksPage,
+		Nav: []navSlot{{Primary: "Students", Label: "Protected grades", Order: 23}}, Unlocked: true, Handle: (*Hub).scoringLocksPage,
 	})
 }
 
 func (h *Hub) scoringLocksPage(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
 	if h.needWorkspace(w) {
+		h.mu.Unlock()
 		return
 	}
 	if r.Method == http.MethodPost {
 		h.saveScoringLock(w, r)
+		h.mu.Unlock()
 		return
 	}
 	message, notice := h.takeFlash()
+	h.mu.Unlock()
 	data := scoringLocksPageData{Appearance: appearanceFor(h.root, h.secret), Secret: h.secret, Message: message, Notice: notice}
 	config, err := h.scoringLockConfig()
 	if err != nil {
 		data.Message = err.Error()
 	}
 	data.Courses = config.Courses
-	data.CourseID, _ = strconv.ParseInt(r.URL.Query().Get("course"), 10, 64)
+	rawCourse := r.URL.Query().Get("course")
+	data.CourseID, _ = strconv.ParseInt(rawCourse, 10, 64)
 	data.AssignmentID = r.URL.Query().Get("assignment")
+	if rawCourse != "" {
+		course, ok := scoringLockCourse(config.Courses, data.CourseID)
+		if !ok || data.CourseID <= 0 {
+			data.Message = "choose one of your saved courses"
+		} else if data.AssignmentID == "" {
+			data.Options, err = h.scoringLockOptions(r.Context(), config.Instance, course)
+			if err != nil {
+				data.PickerMessage = "Could not load assignments from Canvas. Enter an assignment ID below."
+			}
+		}
+	}
 	locks, err := workspace.ReadScoringLocks(h.root)
 	if err != nil {
 		data.Message = err.Error()
@@ -109,6 +132,46 @@ func (h *Hub) scoringLocksPage(w http.ResponseWriter, r *http.Request) {
 		data.Rows = append(data.Rows, row)
 	}
 	h.render(w, http.StatusOK, tmpl("scoring_locks"), data)
+}
+
+func (h *Hub) scoringLockOptions(ctx context.Context, instance string, course domain.Course) ([]scoringLockOption, error) {
+	client, err := h.canvasClient()
+	if err != nil {
+		return nil, err
+	}
+	configured, err := canvas.New(instance, "validate-origin-only")
+	if err != nil || configured.Origin() != client.Origin() {
+		return nil, fmt.Errorf("Canvas origin mismatch")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
+	assignments, err := workflow.Assignments(ctx, client, course.ID)
+	if err != nil {
+		return nil, err
+	}
+	options := make([]scoringLockOption, 0, len(assignments))
+	for _, a := range assignments {
+		if a.ID <= 0 || (a.CourseID != 0 && a.CourseID != course.ID) {
+			continue
+		}
+		name := strings.TrimSpace(a.Name)
+		if name == "" {
+			name = "Untitled assignment"
+		}
+		due := ""
+		if a.DueAt != nil {
+			due = *a.DueAt
+		}
+		options = append(options, scoringLockOption{a.ID, name, due})
+	}
+	sort.SliceStable(options, func(i, j int) bool {
+		a, b := strings.ToLower(options[i].Name), strings.ToLower(options[j].Name)
+		if a == b {
+			return options[i].ID < options[j].ID
+		}
+		return a < b
+	})
+	return options, nil
 }
 
 func (h *Hub) scoringLockConfig() (domain.CourseConfig, error) {

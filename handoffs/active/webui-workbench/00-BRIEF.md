@@ -61,7 +61,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. Next: 06A. |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | In progress | 06A and 06B complete; browser navigation pending. Next: 07. |
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Done | Local navigation, scope and toolbox tests passed; browser checks deferred. Next: 08A. |
-| [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | In progress | 08A complete; 08B next. |
+| [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | In progress | 08A and 08B complete; browser checks deferred. Next: 09A. |
 | [09 · Make appearance interchangeable](09-SKINS.md) | Open | After 08 |
 | [10 · Add the optional psychedelic skin](10-POP.md) | Open | After 09 |
 | [11 · Walk the complete teacher workflow and close the handoff](11-ACCEPTANCE.md) | Open | After 10 |
@@ -131,3 +131,7 @@ Updated page registry navigation, Settings, Help, course policy help and Home li
 ## Unit 08A completion - 2026-12-13
 
 Updated Students form and scripts, added paired-row filtering and contact dirty warning, and retained original field names and save handlers. New contact edits are not written to sessionStorage; older drafts can still be restored. Synthetic checks cover filtering, invalid hidden controls and unsaved-contact navigation; local Go fixtures cover preserved fields, invalid drafts and contact removal. go test -count=1 ./internal/localui and node interaction checks passed. Browser interaction checks remain deferred. Next: 08B.
+
+## Unit 08B completion - 2026-12-13
+
+Updated Students and Absences links, scoring_locks.go and template, picker tests and capability records. Assignment discovery is read-only and scoped to the selected course; the ID fallback and recorded locks remain available offline. Focused protection tests and go test -count=1 ./internal/localui passed. Browser and live Canvas checks remain deferred. Next: 09A.
