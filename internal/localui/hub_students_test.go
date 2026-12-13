@@ -163,9 +163,8 @@ func TestStudentsCourseTabsAndScopedSaves(t *testing.T) {
 	if !strings.Contains(page, "Cal Real") || !strings.Contains(page, "Blue") || !strings.Contains(page, "&lt;unsafe&gt;") || strings.Contains(page, "Ana Real") {
 		t.Fatal("course selection or tag scope is incorrect")
 	}
-	_, reference, found := strings.Cut(page, `<section class="student-reference"`)
-	reference, _, _ = strings.Cut(reference, `</section>`)
-	if !found || !strings.Contains(reference, "ELA7") || !strings.Contains(reference, "Cal Real") || strings.Contains(reference, "Ana Real") || strings.Contains(reference, "&lt;unsafe&gt;") || strings.Contains(reference, "<input") {
+	reference := hubGet(h, "/students/roster?course=22").Body.String()
+	if !strings.Contains(reference, "ELA7") || !strings.Contains(reference, "Cal Real") || strings.Contains(reference, "Ana Real") || strings.Contains(reference, "&lt;unsafe&gt;") {
 		t.Fatal("print reference must contain only the selected course's saved name/alias table")
 	}
 	store, _ := workspace.OpenStudents(root)
@@ -343,12 +342,37 @@ func TestStudentNameKeyPrintsSavedRosters(t *testing.T) {
 	hubGet(h, "/students?course=22")
 	store, _ := workspace.OpenStudents(root)
 	alias := map[string]string{}
+	contacts, err := workspace.OpenContacts(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, v := range store.Rows {
 		alias[v.Name] = v.Alias
+		contacts.Students[workspace.ContactKey(v)] = workspace.StudentContacts{StudentEmail: "student@example.invalid", Parents: []workspace.ParentContact{{Phone: "5555551212", Email: "parent-name@example.invalid"}}}
+	}
+	if err := contacts.Save(); err != nil {
+		t.Fatal(err)
 	}
 	one := hubGet(h, "/students/roster?course=11").Body.String()
 	if !strings.Contains(one, "Ana Real") || !strings.Contains(one, alias["Ana Real"]) || strings.Contains(one, "Cal Real") || !strings.Contains(one, `src="/_cse/print.js"`) {
 		t.Fatal("course name key is missing its student or shows another course")
+	}
+	if !strings.Contains(one, `data-roster-search`) || !strings.Contains(one, "Save student changes before printing") || !strings.Contains(one, "Print roster") {
+		t.Fatal("private lookup or print controls missing")
+	}
+	checklist := hubGet(h, "/students/roster?course=11&view=checklist").Body.String()
+	if !strings.Contains(checklist, "Ana Real") || strings.Contains(checklist, alias["Ana Real"]) || strings.Contains(checklist, "Made-up name</th>") {
+		t.Fatal("checklist must contain names but not aliases")
+	}
+	for _, body := range []string{one, checklist} {
+		for _, private := range []string{"student@example.invalid", "parent-name@example.invalid", "5555551212"} {
+			if strings.Contains(body, private) {
+				t.Fatalf("contact data leaked: %s", private)
+			}
+		}
+	}
+	if home := hubGet(h, "/").Body.String(); strings.Contains(home, "Ana Real") || strings.Contains(home, alias["Ana Real"]) {
+		t.Fatal("Home preloaded private roster")
 	}
 	all := hubGet(h, "/students/roster?course=all&sort=alias").Body.String()
 	if !strings.Contains(all, "<h2>CS8</h2>") || !strings.Contains(all, "<h2>ELA7</h2>") || !strings.Contains(all, "Cal Real") || !strings.Contains(all, `aria-current="page">Sort by made-up name`) {

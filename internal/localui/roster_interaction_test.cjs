@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+class Elem{constructor(text=''){this.textContent=text;this.value='';this.handlers={};this.classes=new Set();this.classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)}}addEventListener(k,f){this.handlers[k]=f}fire(k){this.handlers[k]()}focus(){this.focused=true}}
+const search=new Elem(),clear=new Elem(),count=new Elem(),first=new Elem('Ana Real Pika Annie'),second=new Elem('Bo Real Evee Bobby'),button=new Elem();let printed=false;
+const document={querySelector:s=>({'[data-roster-search]':search,'[data-roster-clear]':clear,'[data-roster-count]':count})[s],querySelectorAll:s=>({'[data-print]':[button],'[data-roster-row]':[first,second]})[s]};
+vm.runInNewContext(fs.readFileSync('internal/localui/assets/print.js','utf8'),{document,window:{print:()=>{printed=true}}});
+search.value=' aNNie ';search.fire('input');assert.equal(first.classes.has('roster-filtered'),false);assert.equal(second.classes.has('roster-filtered'),true);assert.match(count.textContent,/1 matching student/);button.fire('click');assert.equal(printed,true);
+search.value='missing';search.fire('input');assert.equal(count.textContent,'No matching students.');clear.fire('click');assert.equal(search.value,'');assert.equal(second.classes.has('roster-filtered'),false);assert.equal(search.focused,true);
+const template=fs.readFileSync('internal/localui/templates/students_roster.html','utf8');assert.match(template,/@media screen\{\.roster-filtered\{display:none\}\}/);console.log('Roster search and print checks passed');

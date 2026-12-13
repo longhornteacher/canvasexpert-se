@@ -58,7 +58,7 @@ Record one line per unit under its ledger row or below the table: unit, changed 
 | [02 · Make delegation visible and teachable](02-PROMPTS.md) | Done | Local UI and synthetic interaction checks passed; browser clipboard check deferred at user direction. Next: 03A. |
 | [03 · One read-only workload definition for WebUI, CLI and MCP](03-WORKLOAD.md) | In progress | 03A–03C complete; Windows junction privacy test deferred at user direction. Next: 04A. |
 | [04 · Turn verified work into a scoped handoff](04-READY.md) | In progress | 04A and 04B complete; browser checks deferred. Next: 05. |
-| [05 · One private student reference and print path](05-REFERENCE.md) | Open | After 04 |
+| [05 · One private student reference and print path](05-REFERENCE.md) | Done | Local privacy, scope and search checks passed; browser print preview deferred. Next: 06A. |
 | [06 · Resume only work the teacher can really reopen](06-RESUME.md) | Open | After 05 |
 | [07 · Organize the tools around teacher tasks](07-NAVIGATION.md) | Open | After 06 |
 | [08 · Simplify Students without losing the teacher’s controls](08-DIRECTORY.md) | Open | After 07 |
@@ -111,3 +111,7 @@ Added internal/localui/workload.go and workload_test.go; extended Hub state. GET
 ## Unit 04B completion - 2026-12-13
 
 Changed Home, canvas-health.js, home.js, new workload.js, Home fixtures and synthetic interaction checks, plus both capability records. Scoped grading counts, refresh/staleness and task selection use the shared snapshot without a scope-change request; editing is preserved during refresh. go test -count=1 ./internal/localui, node syntax checks, home_interaction_test.cjs and workload_interaction_test.cjs passed. Browser and live Canvas checks remain deferred; race detector unavailable as recorded in 04A. Next: 05.
+
+## Unit 05 completion - 2026-12-13
+
+Updated Home, Students, students_roster.go and its template, print.js, relevant tests, seed instructions and both capability records; retired student-reference.js. Local fixtures cover scoped saved rosters, contacts excluded, name-key/checklist separation and no Home roster data. Synthetic search/print checks and go test -count=1 ./internal/localui passed. Browser print preview and physical printing remain pending. Next: 06A.

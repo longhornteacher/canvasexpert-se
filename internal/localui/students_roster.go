@@ -15,14 +15,22 @@ import (
 // The name key is a printable sheet of real names beside made-up names, for
 // the teacher matching agent output to Canvas. It reads the saved rosters only.
 type rosterSection struct {
-	Course string
-	Rows   []workspace.Student
+	Course, UpdatedAt string
+	Rows              []workspace.Student
+}
+
+type rosterOption struct {
+	ID, Name string
+	Selected bool
 }
 
 type rosterKeyData struct {
-	Title, Printed, ByName, ByAliasHref, Back string
-	ByAlias                                   bool
-	Sections                                  []rosterSection
+	Title, Printed, ByName, ByAliasHref, Back   string
+	ByAlias                                     bool
+	Checklist                                   bool
+	Course, Sort, Scope, KeyHref, ChecklistHref string
+	Options                                     []rosterOption
+	Sections                                    []rosterSection
 }
 
 func init() {
@@ -39,9 +47,19 @@ func (h *Hub) studentsRoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := r.URL.Query().Get("course")
+	view := r.URL.Query().Get("view")
+	if view != "" && view != "checklist" {
+		http.Error(w, "Unknown view", http.StatusBadRequest)
+		return
+	}
 	var courses []rosterSection
 	var ids []int64
+	var options []rosterOption
 	for _, c := range config.Courses {
+		if c.Current && !(raw == "all" && r.URL.Query().Get("scope") == "active" && c.Owner != "") {
+			id := strconv.FormatInt(c.ID, 10)
+			options = append(options, rosterOption{id, c.Nickname, raw == id})
+		}
 		if c.Current && !(raw == "all" && r.URL.Query().Get("scope") == "active" && c.Owner != "") && (raw == "all" || raw == strconv.FormatInt(c.ID, 10)) {
 			courses = append(courses, rosterSection{Course: c.Nickname})
 			ids = append(ids, c.ID)
@@ -69,7 +87,9 @@ func (h *Hub) studentsRoster(w http.ResponseWriter, r *http.Request) {
 		return strings.ToLower(v.Name)
 	}
 	for i, id := range ids {
-		members := rosterFor(rosters, config.Instance, id).Members
+		roster := rosterFor(rosters, config.Instance, id)
+		courses[i].UpdatedAt = roster.UpdatedAt
+		members := roster.Members
 		for _, v := range store.Rows {
 			if _, ok := members[v.Ref]; ok && v.Instance == config.Instance {
 				courses[i].Rows = append(courses[i].Rows, v)
@@ -78,7 +98,7 @@ func (h *Hub) studentsRoster(w http.ResponseWriter, r *http.Request) {
 		rows := courses[i].Rows
 		sort.SliceStable(rows, func(a, b int) bool { return key(rows[a]) < key(rows[b]) })
 	}
-	data := rosterKeyData{Printed: time.Now().Format("January 2, 2006"), ByAlias: byAlias, Sections: courses, Back: "/students"}
+	data := rosterKeyData{Printed: time.Now().Format("January 2, 2006"), ByAlias: byAlias, Sections: courses, Back: "/students", Checklist: view == "checklist", Course: raw, Sort: r.URL.Query().Get("sort"), Scope: r.URL.Query().Get("scope"), Options: options}
 	if len(courses) == 1 {
 		data.Title = courses[0].Course
 		data.Back = fmt.Sprintf("/students?course=%d", ids[0])
@@ -89,9 +109,19 @@ func (h *Hub) studentsRoster(w http.ResponseWriter, r *http.Request) {
 	if raw == "all" && r.URL.Query().Get("scope") == "active" {
 		q.Set("scope", "active")
 	}
+	if view == "checklist" {
+		q.Set("view", view)
+	}
 	data.ByName = "/students/roster?" + q.Encode()
 	q.Set("sort", "alias")
 	data.ByAliasHref = "/students/roster?" + q.Encode()
+	q.Del("view")
+	if !byAlias {
+		q.Del("sort")
+	}
+	data.KeyHref = "/students/roster?" + q.Encode()
+	q.Set("view", "checklist")
+	data.ChecklistHref = "/students/roster?" + q.Encode()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = tmpl("students_roster").Execute(w, data)
 }

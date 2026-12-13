@@ -11,21 +11,16 @@ import (
 )
 
 func TestStudentReferenceExcludesPrivateDetails(t *testing.T) {
-	data := studentsData{Hub: true, CourseID: 11, CourseName: "CS8", NotesOn: true, ContactsOn: true, Rows: []studentRow{{
-		Student:  workspace.Student{Name: "Ana <Example>", Alias: "Pika & Chu", FirstName: "Private nickname", Ref: "private-ref", QuizTime: "731", ReducedChoices: true},
-		Note:     "Private teacher note",
-		Contacts: workspace.StudentContacts{StudentEmail: "private@example.invalid"},
-	}}}
+	data := rosterKeyData{Title: "CS8", Sections: []rosterSection{{Course: "CS8", Rows: []workspace.Student{{Name: "Ana <Example>", Alias: "Pika & Chu", FirstName: "Preferred", Ref: "private-ref", QuizTime: "731", ReducedChoices: true}}}}}
 	var output bytes.Buffer
-	if err := tmpl("students").Execute(&output, data); err != nil {
+	if err := tmpl("students_roster").Execute(&output, data); err != nil {
 		t.Fatal(err)
 	}
-	_, reference, found := strings.Cut(output.String(), `<section class="student-reference"`)
-	reference, _, _ = strings.Cut(reference, `</section>`)
-	if !found || !strings.Contains(reference, `<td>Ana &lt;Example&gt;</td><td>Pika &amp; Chu</td>`) {
+	reference := output.String()
+	if !strings.Contains(reference, `<td>Ana &lt;Example&gt;</td><td>Pika &amp; Chu</td>`) || !strings.Contains(reference, "Preferred") {
 		t.Fatal("print reference missing escaped student/alias pair")
 	}
-	for _, private := range []string{"Private nickname", "private-ref", "Private teacher note", "private@example.invalid", "731", "Fewer choices", "<input", "<textarea"} {
+	for _, private := range []string{"private-ref", "Private teacher note", "private@example.invalid", "731", "Fewer choices", "<textarea"} {
 		if strings.Contains(reference, private) {
 			t.Fatalf("print reference includes %q", private)
 		}
