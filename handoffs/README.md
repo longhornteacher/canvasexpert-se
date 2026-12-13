@@ -4,7 +4,9 @@ Open implementation lives in `active/`; completed or superseded instructions liv
 
 ## Active
 
-- None. The [WebUI workbench](retired/webui-workbench/00-BRIEF.md) is retired after local synthetic acceptance; its human and installed-environment evidence remains open in that record.
+- [Paper corrections and scores changed in Canvas](active/HANDOFF_Paper_Corrections_2026-12-13.md): WebUI corrections box, a tray of scores changed in Canvas, half back for dailies, and removing the correction window. Not started; all decisions settled.
+
+The [WebUI workbench](retired/webui-workbench/00-BRIEF.md) is retired after local synthetic acceptance; its human and installed-environment evidence remains open in that record.
 
 Engine tool surface 3.0, released as **2.20.0**, is [retired](retired/tool-surface-3.0/00-BRIEF.md): implementation, live checks and the [cold read](retired/tool-surface-3.0/17-COLD-READ.md) are done, and its open items stay in that record. Remaining live checks wait until school is back in session. The developer handles merge and release. [Planning history](retired/tool-surface-3.0-planning/SPEC_Engine_Tool_Surface_Minimalism_2026-12-11.md) is retired.
 
