@@ -18,12 +18,17 @@ async function run() {
   input.details = {open:false};
   const row = new Element({index:'0', prompt:'<Task> {course} / {course}'});
   row.querySelector = selector => ({'[data-prompt-text]':input,'[data-reset-prompt]':reset,'[data-copy-prompt]':copy,'[data-copy-status]':status})[selector];
-  const document = {querySelectorAll: selector => ({'[data-command]':[row],'[data-course-id]':[all,a,b],'[data-scope-link]':[]})[selector],querySelector: selector => ({'[data-scope-label]':label,'[data-scope-hint]':hint})[selector]};
+  const dynamicInput = new Element(), dynamicReset = new Element(), dynamicCopy = new Element(), dynamicStatus = new Element();
+  const dynamic = new Element({index:'workload', workloadTask:'', prompt:'Score {course}'});
+  dynamic.querySelector = selector => ({'[data-prompt-text]':dynamicInput,'[data-reset-prompt]':dynamicReset,'[data-copy-prompt]':dynamicCopy,'[data-copy-status]':dynamicStatus})[selector];
+  const document = {querySelectorAll: selector => ({'[data-command]':[row,dynamic],'[data-course-id]':[all,a,b],'[data-scope-link]':[]})[selector],querySelector: selector => ({'[data-scope-label]':label,'[data-scope-hint]':hint})[selector]};
   let copied = '', reject = false;
   const navigator = {clipboard:{writeText: value => {copied=value; return reject ? Promise.reject(Error('denied')) : Promise.resolve();}}};
   vm.runInNewContext(fs.readFileSync('internal/localui/assets/home.js','utf8'), {document,navigator});
   assert.equal(input.value,'<Task> one of my courses / one of my courses');
+  assert.equal(dynamicInput.value,'Score all my active courses');
   a.fire('click'); assert.equal(input.value,'<Task> Money $1 / Money $1');
+  assert.equal(dynamicInput.value,'Score Money $1');
   input.value='Edited A'; input.fire('input'); b.fire('click'); assert.equal(input.value,'<Task> Other / Other');
   input.value='Edited B'; input.fire('input'); a.fire('click'); assert.equal(input.value,'Edited A');
   copy.fire('click'); await Promise.resolve(); assert.equal(copied,'Edited A'); assert.equal(status.textContent,'Copied.');

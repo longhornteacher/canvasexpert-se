@@ -151,3 +151,28 @@ func TestHomeCommandRowsHaveEditablePreviews(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeIncludesWorkloadStatusAndStockScoringIdentity(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	body := hubGet(h, "/").Body.String()
+	for _, want := range []string{`data-workload-status`, `data-workload-refresh`, `data-workload-task`, `data-stock-scoring="true"`, `/_cse/workload.js`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+func TestHomeDoesNotTreatCustomizedScoringAsStock(t *testing.T) {
+	h := newTestHub()
+	h.root = makeWorkspace(t)
+	p := filepath.Join(h.root, "context", "commands.md")
+	content := "---\nschema: 1\ncommands:\n  - name: Scoring session\n    about: Custom description\n    prompt: 'Start a scoring session for {course}.'\n---\n"
+	if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	body := hubGet(h, "/").Body.String()
+	if !strings.Contains(body, `data-stock-scoring="false"`) || strings.Contains(body, `data-stock-scoring="true"`) {
+		t.Fatal("custom scoring command treated as stock")
+	}
+}

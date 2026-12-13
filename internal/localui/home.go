@@ -38,6 +38,7 @@ type homeData struct {
 type homeCommandRow struct {
 	Index                       int
 	Name, About, Prompt, Filled string
+	StockScoring                bool
 }
 
 type homeCourse struct {
@@ -45,11 +46,12 @@ type homeCourse struct {
 	Nickname    string
 	CanvasURL   string
 	PromptScope string
+	ActiveScope bool
 }
 
 func init() {
 	register(
-		page{Path: "/", Template: "home", Scripts: []string{"canvas-health.js", "home.js", "appearance.js"}, Connect: true,
+		page{Path: "/", Template: "home", Scripts: []string{"canvas-health.js", "home.js", "workload.js", "appearance.js"}, Connect: true,
 			Nav:    []navSlot{{Primary: "Home", Order: 10}},
 			Handle: func(h *Hub, w http.ResponseWriter, r *http.Request) { h.home(w, 200, "", "") }},
 	)
@@ -77,8 +79,19 @@ func (h *Hub) home(w http.ResponseWriter, status int, message, notice string) {
 	if data.PickedCourseID != 0 {
 		scope = data.CourseRows[0].PromptScope
 	}
+	var seed commandsDoc
+	if b, err := seedBytes(commandsFile); err == nil {
+		_, _ = workspace.ParseDocument(b, &seed)
+	}
 	for i, c := range data.Commands {
-		data.CommandRows = append(data.CommandRows, homeCommandRow{i, c.Name, c.About, c.Prompt, fillPrompt(c.Prompt, scope)})
+		stock := false
+		for _, starter := range seed.Commands {
+			if starter.Name == "Scoring session" && c == starter {
+				stock = true
+				break
+			}
+		}
+		data.CommandRows = append(data.CommandRows, homeCommandRow{i, c.Name, c.About, c.Prompt, fillPrompt(c.Prompt, scope), stock})
 	}
 	h.render(w, status, tmpl("home"), data)
 }
@@ -129,7 +142,7 @@ func (h *Hub) pageData() homeData {
 					if nickname == "" {
 						nickname = fmt.Sprintf("Course %d", c.ID)
 					}
-					row := homeCourse{ID: c.ID, Nickname: nickname, PromptScope: fmt.Sprintf("%s (course ID %d)", nickname, c.ID)}
+					row := homeCourse{ID: c.ID, Nickname: nickname, PromptScope: fmt.Sprintf("%s (course ID %d)", nickname, c.ID), ActiveScope: c.Owner == ""}
 					if data.CanvasOrigin != "" && strings.EqualFold(strings.TrimRight(config.Instance, "/"), data.CanvasOrigin) && c.ID > 0 {
 						row.CanvasURL = fmt.Sprintf("%s/courses/%d", data.CanvasOrigin, c.ID)
 					}
