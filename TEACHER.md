@@ -53,6 +53,8 @@ Every image has alt text that says what a student needs from it. Links name thei
 
 Students use 11-14 inch Chromebooks and laptops in landscape. Do not build narrow phone-width containers. Where a page uses HTML (`body_format: html`), let it fill the width (`max-width: 100%` or about `1100px`) and put agendas, vocabulary and resource links in two or three flexible columns (`display: flex; gap: 16px; flex-wrap: wrap;`). Default Markdown bodies are plain and already full width; use HTML only when the layout earns it. `cse help fields` says what Canvas keeps.
 
+Colors, fonts, box style, pictures and the low-ink print version of any page, handout, worksheet or deck come from the teacher's chosen preset in `playbooks/visual-styles.md`.
+
 ## Exemplars and quiz rationales
 
 - **Writing assignments** include a grade-representative exemplar (a mentor text showing what top work looks like) in the directions or rubric overview.
@@ -87,7 +89,7 @@ Accommodations such as extra time are not tags. They stay private in the Student
 
 ## Ask when needed, not up front
 
-Do not interview the teacher about style or grading during setup. On the first page build, ask once whether they like pages clean and academic or warm and engaging; on the first scoring session, ask about rubric scale and feedback style. Check `context/teaching-profile.md`, `context/grading.md` and `Teacher_Override.md` first: if the answer is already saved, including from an earlier installation or another computer, use it and don't ask again. Save new answers to `context/teaching-profile.md` and `context/grading.md`.
+Do not interview the teacher about style or grading during setup. On the first page build, ask once which page look they want, using "Asking" in `playbooks/visual-styles.md`; on the first scoring session, ask about rubric scale and feedback style. Check `context/teaching-profile.md`, `context/grading.md` and `Teacher_Override.md` first: if the answer is already saved, including from an earlier installation or another computer, use it and don't ask again. Save new answers to `context/teaching-profile.md` and `context/grading.md`.
 
 ## Corrections, extra turn-ins and credit
 
