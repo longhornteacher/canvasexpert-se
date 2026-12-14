@@ -19,9 +19,37 @@ func hubNavFor(primary, secondary string, appearance ...appearanceData) string {
 		}
 		return fmt.Sprintf(`<a href="%s">%s</a>`, href, label)
 	}
+	entries := navEntries()
+	// A primary with no page of its own (such as Cool tools) is a dropdown of
+	// its sub-pages. It opens on hover or keyboard focus without a script, and
+	// its label links to the first item so a tap always lands somewhere.
+	hasTab := map[string]bool{}
+	for _, e := range entries {
+		if e.label == "" {
+			hasTab[e.primary] = true
+		}
+	}
+	menuDone := map[string]bool{}
 	var tabs, secondaryNav string
-	for _, e := range navEntries() {
+	for _, e := range entries {
 		switch {
+		case !hasTab[e.primary]:
+			if menuDone[e.primary] {
+				continue
+			}
+			menuDone[e.primary] = true
+			var items string
+			for _, m := range entries {
+				if m.primary == e.primary {
+					items += link(m.label, m.href, primary == m.primary && secondary == m.label)
+				}
+			}
+			cls := "hub-menu-label"
+			if primary == e.primary {
+				cls += `" aria-current="page`
+			}
+			tabs += `<div class="hub-menu"><a class="` + cls + `" href="` + e.href + `" aria-haspopup="true">` + e.primary +
+				` <span class="hub-menu-caret" aria-hidden="true">▾</span></a><div class="hub-menu-list" role="group" aria-label="` + e.primary + `">` + items + `</div></div>`
 		case e.label == "":
 			label := e.primary
 			if label == "Settings" {

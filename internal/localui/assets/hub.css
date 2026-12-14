@@ -173,3 +173,56 @@ h1,h2,h3,.hub-brand{font-family:var(--wb-heading)}.course-edge,.workbench-decora
 @media(max-width:859px){.workbench-bento{grid-template-columns:1fr}.workbench-bento>.bento-ta{grid-row:auto}.quick-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:759px){.workbench-courses{grid-template-columns:1fr}.status-pill-bar{border-radius:1rem}}
 @media print, (forced-colors:active){.workbench-decoration,.course-edge{display:none!important}}
+
+/* Cool tools dropdown in the main nav: opens on hover or keyboard focus, no script. */
+.hub-menu { position: relative; display: inline-block; }
+.hub-menu-caret { font-size: .75em; }
+.hub-menu-list { display: none; position: absolute; top: 100%; left: 0; z-index: 20; min-width: 11rem; padding: .35rem; margin-top: .2rem; background: var(--wb-surface, var(--surface)); border: 1px solid var(--wb-border, var(--line)); border-radius: .6rem; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.hub-menu-list::before { content: ""; position: absolute; left: 0; right: 0; top: -.45rem; height: .45rem; }
+.hub-menu:hover .hub-menu-list, .hub-menu:focus-within .hub-menu-list { display: grid; gap: .15rem; }
+.hub-nav .hub-menu-list a { display: block; white-space: nowrap; }
+
+/* Name picker */
+.picker { display: grid; gap: 1rem; }
+.picker-stage { display: grid; justify-items: center; gap: .5rem; padding: 1.5rem 1rem 1.25rem; text-align: center; background: var(--surface-soft); border: 1px solid var(--wb-border, var(--line)); border-radius: var(--wb-radius, .9rem); }
+.picker-stage:fullscreen { align-content: center; min-height: 100vh; border-radius: 0; background: var(--wb-bg, var(--page)); }
+.picker-kicker { margin: 0; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .85rem; color: var(--wb-muted, var(--muted)); }
+.picker-name { margin: .2rem 0; font-family: var(--wb-heading, inherit); font-weight: 900; font-size: clamp(2.6rem, 9vw, 6.5rem); line-height: 1.05; overflow-wrap: anywhere; color: var(--wb-text, var(--ink)); }
+.picker-stage:fullscreen .picker-name { font-size: clamp(4rem, 15vw, 13rem); }
+.picker-name.spinning { opacity: .75; }
+.picker-name.landed { animation: picker-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes picker-pop { 0% { transform: scale(.7) rotate(-4deg); } 100% { transform: scale(1) rotate(0); } }
+.picker-left { margin: 0; min-height: 1.4em; color: var(--wb-muted, var(--muted)); }
+.picker-actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.picker-actions button { margin: 0; }
+.picker-go { font-size: 1.2rem; padding: .7rem 1.6rem; }
+.picker-option { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.picker-names-head { display: flex; gap: .4rem 1rem; align-items: baseline; flex-wrap: wrap; }
+.picker-names-head h2 { margin: 0; }
+.picker-names-head button { margin: 0 0 0 auto; }
+.picker-hint { color: var(--wb-muted, var(--muted)); font-size: .9rem; }
+.picker-chips { list-style: none; display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; padding: 0; }
+.picker-chip { margin: 0; padding: .35rem .8rem; border-radius: 999px; font: inherit; font-weight: 650; cursor: pointer; color: var(--wb-text, var(--ink)); background: var(--wb-surface, var(--surface)); border: 1px solid var(--wb-border, var(--line)); }
+.picker-chip.picked { opacity: .55; }
+.picker-chip.picked::after { content: " ✓"; }
+.picker-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; border-style: dashed; }
+.picker-own textarea { display: block; width: 100%; box-sizing: border-box; margin: .4rem 0 .6rem; }
+
+/* Team builder */
+.teams-controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.teams-controls label { display: flex; gap: .45rem; align-items: center; font-weight: 700; margin: 0; }
+.teams-controls select, .teams-controls input { margin: 0; width: auto; font: inherit; font-weight: 700; }
+.teams-controls input { width: 4.5rem; text-align: center; font-size: 1.15rem; }
+.teams-controls button { margin: 0; }
+.teams-stage { display: grid; gap: .6rem; padding: 1rem; background: var(--surface-soft); border: 1px solid var(--wb-border, var(--line)); border-radius: var(--wb-radius, .9rem); }
+.teams-stage .picker-kicker { text-align: center; }
+.teams-stage:fullscreen { align-content: start; min-height: 100vh; padding: 2rem; border-radius: 0; background: var(--wb-bg, var(--page)); overflow: auto; }
+.teams-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .8rem; }
+.teams-stage:fullscreen .teams-board { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.2rem; }
+.teams-empty { grid-column: 1 / -1; margin: 1.5rem 0; text-align: center; font-family: var(--wb-heading, inherit); font-weight: 900; font-size: clamp(1.6rem, 5vw, 3rem); }
+.team-card { padding: .8rem 1rem; background: var(--wb-surface, var(--surface)); border: 1px solid var(--wb-border, var(--line)); border-radius: var(--wb-radius, .8rem); }
+.team-card h3 { margin: 0 0 .35rem; font-family: var(--wb-heading, inherit); font-size: 1.3rem; }
+.team-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-weight: 650; font-size: 1.08rem; }
+.teams-stage:fullscreen .team-card h3 { font-size: 2rem; }
+.teams-stage:fullscreen .team-card ul { font-size: 1.6rem; }
+.team-card.landed { animation: picker-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }

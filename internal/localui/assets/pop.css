@@ -318,7 +318,7 @@
   color: #111111;
 }
 /* Pop-styled buttons, links, inputs, and collapsible setup boxes across workbench pages */
-:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill),
+:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill):not(.picker-chip):not(.picker-go),
 :root[data-skin="pop"] .workbench a.go {
   background: #ffd600;
   color: #111111;
@@ -587,3 +587,115 @@
     background: #ffffff;
   }
 }
+
+/* Cool tools dropdown and name picker */
+:root[data-skin="pop"] .hub-menu-label[aria-current="page"] {
+  background: #fff9eb;
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .hub-menu-list {
+  background: #fff9eb;
+  border: 3px solid #111111;
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 #111111;
+  padding: .45rem;
+}
+:root[data-skin="pop"] .hub-menu-list a:nth-child(3n+1):hover { background: #ff5fb7; }
+:root[data-skin="pop"] .hub-menu-list a:nth-child(3n+2):hover { background: #c8ff2e; }
+:root[data-skin="pop"] .hub-menu-list a:nth-child(3n+3):hover { background: #4ce0ff; }
+:root[data-skin="pop"] .picker-stage {
+  background: #ff5fb7;
+  border: 3.5px solid #111111;
+  border-radius: 24px;
+  box-shadow: 5px 5px 0 #111111;
+}
+:root[data-skin="pop"] .picker-stage:fullscreen {
+  background: #ffd600 url('/_cse/pop-bg.jpg') center center / cover no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+:root[data-skin="pop"] .picker-stage:fullscreen .picker-name {
+  background: #fff9eb;
+  border: 4px solid #111111;
+  border-radius: 28px;
+  box-shadow: 8px 8px 0 #111111;
+  padding: .1em .45em;
+}
+:root[data-skin="pop"] .picker-kicker,
+:root[data-skin="pop"] .picker-name,
+:root[data-skin="pop"] .picker-left {
+  color: #111111;
+}
+:root[data-skin="pop"] .picker-kicker,
+:root[data-skin="pop"] .picker-left {
+  font-weight: 800;
+}
+:root[data-skin="pop"] .workbench .picker-go {
+  background: #c8ff2e;
+  color: #111111;
+  border: 3px solid #111111;
+  border-radius: 999px;
+  font-size: 1.3rem;
+  font-weight: 900;
+  box-shadow: 4px 4px 0 #111111;
+}
+:root[data-skin="pop"] .workbench .picker-go:disabled {
+  background: #fff9eb;
+  opacity: .6;
+}
+:root[data-skin="pop"] .picker-hint,
+:root[data-skin="pop"] .picker-option {
+  color: #2c2c2c;
+}
+:root[data-skin="pop"] .workbench .picker-go:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 #111111;
+}
+:root[data-skin="pop"] .picker-chip {
+  background: #fffdf7;
+  color: #111111;
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .picker-chips li:nth-child(3n+1) .picker-chip.picked { background: #ff5fb7; opacity: 1; }
+:root[data-skin="pop"] .picker-chips li:nth-child(3n+2) .picker-chip.picked { background: #c8ff2e; opacity: 1; }
+:root[data-skin="pop"] .picker-chips li:nth-child(3n+3) .picker-chip.picked { background: #4ce0ff; opacity: 1; }
+:root[data-skin="pop"] .picker-chip[aria-pressed="false"] {
+  background: transparent;
+  box-shadow: none;
+  border-style: dashed;
+}
+:root[data-skin="pop"] .teams-controls label,
+:root[data-skin="pop"] .teams-empty { color: #111111; }
+:root[data-skin="pop"] .teams-controls select,
+:root[data-skin="pop"] .teams-controls input {
+  background: #fffdf7;
+  color: #111111;
+  border: 2.5px solid #111111;
+  border-radius: 999px;
+  padding: .35rem .7rem;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .teams-stage {
+  background: #ffd600;
+  border: 3.5px solid #111111;
+  border-radius: 24px;
+  box-shadow: 5px 5px 0 #111111;
+}
+:root[data-skin="pop"] .teams-stage:fullscreen {
+  background: #ffd600 url('/_cse/pop-bg.jpg') center center / cover no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+:root[data-skin="pop"] .team-card {
+  color: #111111;
+  border: 3px solid #111111;
+  border-radius: 20px;
+  box-shadow: 4px 4px 0 #111111;
+}
+:root[data-skin="pop"] .team-card h3 { color: #111111; }
+:root[data-skin="pop"] .team-card:nth-child(3n+1) { background: #ff5fb7; }
+:root[data-skin="pop"] .team-card:nth-child(3n+2) { background: #c8ff2e; }
+:root[data-skin="pop"] .team-card:nth-child(3n+3) { background: #4ce0ff; }

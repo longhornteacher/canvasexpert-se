@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Name picker</title>
+<style>{{pageCSS}}</style>
+{{hubDecoration .Appearance}}<main class="wide workbench">
+{{nav "Cool tools" "Name picker" .Appearance}}
+{{if .Message}}<p class="error">{{.Message}}</p>{{end}}
+{{if .Tabs}}<nav class="course-tabs" aria-label="Active courses">{{range .Tabs}}<a href="{{$.Path}}?course={{.ID}}" {{if .Selected}}aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}
+<section class="card picker" data-picker data-picker-key="{{.CourseID}}">
+<div class="picker-stage" data-picker-stage>
+<p class="picker-kicker">{{if .CourseName}}{{.CourseName}}{{else}}Name picker{{end}}</p>
+<p class="picker-name" data-picker-name aria-live="polite">{{if .Names}}Ready?{{else}}Add some names{{end}}</p>
+<p class="picker-left" data-picker-left></p>
+<div class="picker-actions">
+<button type="button" class="picker-go" data-picker-go>Pick a name</button>
+<button type="button" class="secondary" data-picker-full>Full screen</button>
+</div>
+</div>
+<label class="picker-option"><input type="checkbox" data-picker-norepeat checked> Everyone gets a turn before anyone repeats</label>
+<div class="picker-names-head"><h2>Who's in</h2><span class="picker-hint">Tap a name to leave them out.{{if .AbsentCount}} Students marked absent today start out.{{end}}</span><button type="button" class="small secondary" data-picker-reset>Start over</button></div>
+<ul class="picker-chips" data-picker-chips>{{range .Names}}<li><button type="button" class="picker-chip" data-picker-chip aria-pressed="{{if .Absent}}false{{else}}true{{end}}">{{.Name}}</button></li>{{end}}</ul>
+{{if and .HasCourses (not .Names)}}<p>No students loaded for this course yet. Open <a href="/students?course={{.CourseID}}">Students</a> to bring in the class list, or type names below.</p>{{end}}
+<details class="setup-box picker-own"{{if not .Names}} open{{end}}><summary>Use my own list</summary>
+<label for="picker-own-list">One name per line. These stay on this page and aren't saved.</label>
+<textarea id="picker-own-list" rows="6" data-picker-own></textarea>
+<button type="button" class="secondary" data-picker-use-own>Use this list</button>
+</details>
+</section>
+</main>
+{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}
+<script src="/_cse/name-picker.js" defer></script>
+</html>

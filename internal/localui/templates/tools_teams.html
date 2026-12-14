@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team builder</title>
+<style>{{pageCSS}}</style>
+{{hubDecoration .Appearance}}<main class="wide workbench">
+{{nav "Cool tools" "Team builder" .Appearance}}
+{{if .Message}}<p class="error">{{.Message}}</p>{{end}}
+{{if .Tabs}}<nav class="course-tabs" aria-label="Active courses">{{range .Tabs}}<a href="{{$.Path}}?course={{.ID}}" {{if .Selected}}aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}
+<section class="card picker teams" data-teams data-teams-key="{{.CourseID}}">
+<div class="teams-controls">
+<label>Make <select data-teams-mode><option value="size">teams of</option><option value="count">this many teams:</option></select></label>
+<input type="number" min="1" max="40" value="4" inputmode="numeric" aria-label="Number" data-teams-number>
+<button type="button" class="picker-go" data-teams-go>Shuffle teams</button>
+<button type="button" class="secondary" data-teams-copy>Copy</button>
+<button type="button" class="secondary" data-teams-full>Full screen</button>
+</div>
+<p class="picker-hint" data-teams-note aria-live="polite"></p>
+<div class="teams-stage" data-teams-stage>
+<p class="picker-kicker">{{if .CourseName}}{{.CourseName}}{{else}}Team builder{{end}}</p>
+<div class="teams-board" data-teams-board><p class="teams-empty">{{if .Names}}Choose a size and shuffle.{{else}}Add some names{{end}}</p></div>
+</div>
+<div class="picker-names-head"><h2>Who's in</h2><span class="picker-hint">Tap a name to leave them out.{{if .AbsentCount}} Students marked absent today start out.{{end}}</span></div>
+<ul class="picker-chips" data-picker-chips>{{range .Names}}<li><button type="button" class="picker-chip" data-picker-chip aria-pressed="{{if .Absent}}false{{else}}true{{end}}">{{.Name}}</button></li>{{end}}</ul>
+{{if and .HasCourses (not .Names)}}<p>No students loaded for this course yet. Open <a href="/students?course={{.CourseID}}">Students</a> to bring in the class list, or type names below.</p>{{end}}
+<details class="setup-box picker-own"{{if not .Names}} open{{end}}><summary>Use my own list</summary>
+<label for="teams-own-list">One name per line. These stay on this page and aren't saved.</label>
+<textarea id="teams-own-list" rows="6" data-picker-own></textarea>
+<button type="button" class="secondary" data-picker-use-own>Use this list</button>
+</details>
+</section>
+</main>
+{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}
+<script src="/_cse/team-builder.js" defer></script>
+</html>
