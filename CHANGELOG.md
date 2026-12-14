@@ -2,6 +2,16 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## 2.21.4 (2026-12-13)
+
+### Changed
+
+- **Streamlined WebUI in Psychedelic Pop style**: Students, Courses, and Settings now share Home's floating-card Pop-psychedelic layout (fixing Students CSP `img-src 'self'` so the Pop background renders).
+- **Home**: moved Quick tools alongside the course cards, removed the Toolbox page/tab and Hand off / empty Resume work boxes (open reviews appear only when active), and added a **Needs support** intervention card prioritizing students with current-term failing assignments (`< 70%`), missing work, or Monitored status from local CE:SE data.
+- **Students**: removed Absences and Protected grades sub-tabs, added bold colorful course tabs matching Home's course colors, added at-a-glance clickable toggle badges (accommodations, notes, parent contact) and one-click filter pills, and placed Save students at both top and bottom.
+- **Courses**: moved active courses to the top with a 5-column layout (`Use`, `Course`, `Honest Effort Floor`, `Not Turned In`, `Days Until Lock`), tucked unselected courses into a collapsible 2-column picker, and added Save buttons at the top and in the unsaved-edits banner.
+- **Settings**: merged Connections and Preferences with consistent Home naming (`Canvas` → `Sync` → `Hide names` → `Feedback voice` → read-only `School calendar` → `System` → `Appearance`), replaced the separate Hub `/setup` page with a collapsible Canvas token box, and removed Advanced/Files and the Close CanvasExpert button. Local tests only.
+
 ## 2.21.3 (2026-12-13)
 
 ### Changed
