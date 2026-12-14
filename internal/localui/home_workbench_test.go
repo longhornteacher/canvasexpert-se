@@ -16,9 +16,14 @@ func TestHomeWorkbenchNoCourses(t *testing.T) {
 	h := newTestHub()
 	h.root = makeWorkspace(t)
 	body := hubGet(h, "/").Body.String()
-	for _, want := range []string{"Hand off to your TA", "Quick tools", "All active courses", "Choose courses", "Copy prompt"} {
+	for _, want := range []string{"Needs support", "Quick tools", "All active courses", "Choose courses", "Pokémon ↔ Real Name"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
+		}
+	}
+	for _, removed := range []string{"Copy prompt", "No open reviews right now"} {
+		if strings.Contains(body, removed) {
+			t.Errorf("removed Home UI remains: %q", removed)
 		}
 	}
 }
@@ -101,19 +106,56 @@ func TestHomeWorkbenchCourseCountsAndDefault(t *testing.T) {
 	}
 }
 
-func TestHomeAggregateDoesNotFanOutGeneralCommands(t *testing.T) {
+func TestHomeNeedsSupportCardPrioritizesFailingMissingAndMonitored(t *testing.T) {
 	h, root := studentsHub(t)
 	config, _, err := h.readConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	config.Courses = []domain.Course{{ID: 11, Nickname: "First", Current: true}, {ID: 22, Nickname: "Second", Current: true}}
+	config.Courses = []domain.Course{{ID: 11, Nickname: "CS8", Current: true}}
 	if err := workspace.WriteDocument(filepath.Join(root, "context", "courses.md"), config, ""); err != nil {
 		t.Fatal(err)
 	}
-	page := hubGet(h, "/").Body.String()
-	if !strings.Contains(page, `data-prompt-scope="one of my courses"`) || !strings.Contains(page, "TA will ask which course") {
-		t.Fatal("general commands must ask for a course instead of targeting every course")
+	store, err := workspace.OpenStudents(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sFail, _ := store.Upsert(config.Instance, 101, "Ada Failing", "Ada", "", "")
+	sMon, _ := store.Upsert(config.Instance, 102, "Ben Monitored", "Ben", "", "")
+	sOk, _ := store.Upsert(config.Instance, 103, "Cara DoingFine", "Cara", "", "")
+	store.Rows[1].Monitored = true
+	if err := store.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.SaveRosters(root, []workspace.CourseRoster{{Instance: config.Instance, CourseID: 11, Members: map[string][]string{sFail.Ref: nil, sMon.Ref: nil, sOk.Ref: nil}}}); err != nil {
+		t.Fatal(err)
+	}
+	calendar := "---\nschema: 1\ntimezone: America/Chicago\nstart_date: \"2026-08-19\"\nend_date: \"2027-05-27\"\ngrading_periods:\n  - name: Term 1\n    start_date: \"2026-08-19\"\n    end_date: \"2026-10-08\"\n  - name: Term 2\n    start_date: \"2026-10-13\"\n    end_date: \"2026-12-18\"\n---\n"
+	if err := os.WriteFile(filepath.Join(root, "context", "school-calendar.md"), []byte(calendar), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runDir := filepath.Join(root, "courses", "CS8", "parent-updates", "20261212-run1")
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	report := fmt.Sprintf(`{"schema":3,"kind":"parent_report","run_id":"20261212-run1","courses":["CS8"],"as_of":"2026-12-12T15:00:00Z","students":[{"student_ref":%q,"alias":%q,"courses":[{"course":"CS8","course_score":"62","work_due":[{"assignment_id":1,"title":"Lab 1","due_at":"2026-11-10T23:59:00Z","percent":"55","submission":"not_turned_in"},{"assignment_id":2,"title":"Lab 2","due_at":"2026-12-01T23:59:00Z","percent":"60","submission":"not_turned_in"},{"assignment_id":3,"title":"Old Term 1 Lab","due_at":"2026-09-15T23:59:00Z","percent":"40","submission":"not_turned_in"}]}]},{"student_ref":%q,"alias":%q,"courses":[{"course":"CS8","course_score":"95","work_due":[{"assignment_id":1,"title":"Lab 1","due_at":"2026-11-10T23:59:00Z","percent":"95","submission":"turned_in"}]}]}]}`, sFail.Ref, sFail.Alias, sOk.Ref, sOk.Alias)
+	if err := os.WriteFile(filepath.Join(runDir, "report.json"), []byte(report), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body := hubGet(h, "/").Body.String()
+	failIdx := strings.Index(body, "Ada Failing")
+	monIdx := strings.Index(body, "Ben Monitored")
+	if failIdx < 0 || monIdx < 0 || failIdx > monIdx {
+		idx := strings.Index(body, "Needs support")
+		t.Fatalf("expected failing student before monitored student: fail=%d mon=%d snippet=%q", failIdx, monIdx, body[max(0, idx):min(len(body), idx+600)])
+	}
+	if strings.Contains(body, "Cara DoingFine") {
+		t.Fatal("student with 95% and no missing work should not be flagged in Needs support")
+	}
+	for _, want := range []string{"2 failing", "2 missing", "Monitored", "Term 2 · from saved reports (2026-12-12)"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("Needs support card missing %q", want)
+		}
 	}
 }
 
@@ -136,43 +178,13 @@ func TestHomeHidesCanvasLinkForMismatchedCredential(t *testing.T) {
 	}
 }
 
-func TestHomeCommandRowsHaveEditablePreviews(t *testing.T) {
-	h := newTestHub()
-	h.root = makeWorkspace(t)
-	p := filepath.Join(h.root, "context", "commands.md")
-	content := "---\nschema: 1\ncommands:\n  - name: First\n    prompt: 'Make <cards> for {course} and {course}.'\n  - name: Second\n    prompt: 'No course'\n  - name: Third\n    prompt: 'Third'\n  - name: Fourth\n    prompt: 'Fourth'\n---\n"
-	if err := os.WriteFile(p, []byte(content), 0644); err != nil {
-		t.Fatal(err)
-	}
-	body := hubGet(h, "/").Body.String()
-	for _, want := range []string{"All tasks", "View prompt", "<textarea", "Reset", "Paste this into your connected AI chat. You can change it first.", "Make &lt;cards&gt; for one of my courses and one of my courses."} {
-		if !strings.Contains(body, want) {
-			t.Errorf("missing %q", want)
-		}
-	}
-}
-
-func TestHomeIncludesWorkloadStatusAndStockScoringIdentity(t *testing.T) {
+func TestHomeIncludesWorkloadStatus(t *testing.T) {
 	h := newTestHub()
 	h.root = makeWorkspace(t)
 	body := hubGet(h, "/").Body.String()
-	for _, want := range []string{`data-workload-status`, `data-workload-refresh`, `data-workload-task`, `data-stock-scoring="true"`, `/_cse/workload.js`} {
+	for _, want := range []string{`data-workload-status`, `data-workload-refresh`, `/_cse/workload.js`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s", want)
 		}
-	}
-}
-
-func TestHomeDoesNotTreatCustomizedScoringAsStock(t *testing.T) {
-	h := newTestHub()
-	h.root = makeWorkspace(t)
-	p := filepath.Join(h.root, "context", "commands.md")
-	content := "---\nschema: 1\ncommands:\n  - name: Scoring session\n    about: Custom description\n    prompt: 'Start a scoring session for {course}.'\n---\n"
-	if err := os.WriteFile(p, []byte(content), 0644); err != nil {
-		t.Fatal(err)
-	}
-	body := hubGet(h, "/").Body.String()
-	if !strings.Contains(body, `data-stock-scoring="false"`) || strings.Contains(body, `data-stock-scoring="true"`) {
-		t.Fatal("custom scoring command treated as stock")
 	}
 }

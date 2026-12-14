@@ -66,7 +66,7 @@ func TestCoursePickerSavesOnlyActiveCourses(t *testing.T) {
 	if strings.Count(body, `Same Title <span class="course-state"`) != 2 {
 		t.Fatal("same-title courses with distinct IDs must both remain visible")
 	}
-	if !strings.Contains(body, `aria-label="Short name for Same Title (33)"`) || !strings.Contains(body, `aria-label="Use Same Title (44)"`) {
+	if !strings.Contains(body, `aria-label="Course name for Same Title (33)"`) || !strings.Contains(body, `aria-label="Use Same Title (44)"`) {
 		t.Fatal("course controls need labels that distinguish same-title courses")
 	}
 	form := url.Values{"request_secret": {"nonce"}, "id": {"11", "22"}, "nick_11": {"CS8"}, "active_11": {"on"}, "nick_22": {"OLD"}}
@@ -307,9 +307,8 @@ func TestSettingsShowInstallationAndSavePreferences(t *testing.T) {
 	if strings.Contains(home, `name="path"`) || strings.Contains(home, "SE = ") || strings.Contains(home, "Command central") || !strings.Contains(home, "CanvasExpert: Special Edition") {
 		t.Fatal("home still contains old branding or workspace controls")
 	}
-	page := hubGet(h, "/settings?section=preferences").Body.String()
-	connections := hubGet(h, "/settings?section=connections").Body.String()
-	if strings.Contains(page, `name="path"`) || !strings.Contains(page, `name="aliases" checked`) || !strings.Contains(connections, `href="/setup"`) {
+	page := hubGet(h, "/settings").Body.String()
+	if strings.Contains(page, `name="path"`) || !strings.Contains(page, `name="aliases" checked`) || !strings.Contains(page, `action="/setup"`) {
 		t.Fatal("settings missing basic controls")
 	}
 	if w := hubPost(h, "/settings", url.Values{"request_secret": {"nonce"}}, h.origin); w.Code != 303 {

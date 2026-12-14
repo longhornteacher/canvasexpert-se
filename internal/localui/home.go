@@ -33,6 +33,8 @@ type homeData struct {
 	Commands                                          []homeCommand
 	CommandRows                                       []homeCommandRow
 	CommandsNote, PickedCourse, FirstPrompt           string
+	InterventionRows                                  []interventionRow
+	InterventionSource                                string
 }
 
 type homeCommandRow struct {
@@ -93,6 +95,7 @@ func (h *Hub) home(w http.ResponseWriter, status int, message, notice string) {
 		}
 		data.CommandRows = append(data.CommandRows, homeCommandRow{i, c.Name, c.About, c.Prompt, fillPrompt(c.Prompt, scope), stock})
 	}
+	data.InterventionRows, data.InterventionSource = homeInterventions(h.root, data.CourseRows)
 	h.render(w, status, tmpl("home"), data)
 }
 

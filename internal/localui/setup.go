@@ -46,6 +46,7 @@ type setupHandler struct {
 	onValidationResult func(bool)
 	onSaved            func()
 	onSaveFailed       func()
+	redirectSettings   func(http.ResponseWriter, *http.Request, string, string, string)
 }
 
 func init() {
@@ -171,6 +172,10 @@ func (h *setupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
+		if h.hub {
+			http.Redirect(w, r, "/settings?setup=1#canvas-setup", http.StatusSeeOther)
+			return
+		}
 		h.page(w, 200, "")
 		return
 	}
@@ -201,10 +206,22 @@ func (h *setupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.persistent && h.hub && h.onValidation != nil {
 		h.onValidation(false)
 	}
+	returnToSettings := h.hub && r.PostForm.Get("return") == "settings" && h.redirectSettings != nil
+	failSettings := func(status int, message, origin string) {
+		if returnToSettings {
+			query := url.Values{"setup": {"1"}}
+			if strings.TrimSpace(origin) != "" {
+				query.Set("setup_origin", origin)
+			}
+			h.redirectSettings(w, r, "/settings?"+query.Encode()+"#canvas-setup", "", message)
+			return
+		}
+		h.page(w, status, message)
+	}
 	credential := platform.Credential{Origin: normalizeCanvasOrigin(r.PostForm.Get("origin")), Token: r.PostForm.Get("token")}
 	client, err := canvas.New(credential.Origin, credential.Token)
 	if err != nil {
-		h.page(w, 400, "Type your Canvas address (it starts with https://) and paste your access token.")
+		failSettings(400, "Type your Canvas address (it starts with https://) and paste your access token.", r.PostForm.Get("origin"))
 		return
 	}
 	credential.Origin = client.Origin()
@@ -226,7 +243,7 @@ func (h *setupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				message = "Canvas sent back an error: " + ce.Error() + ". Your token is probably fine. Check the Canvas address and choose Connect again. Nothing was changed."
 			}
 		}
-		h.page(w, 400, message)
+		failSettings(400, message, credential.Origin)
 		return
 	}
 	if h.persistent && h.hub && h.onValidation != nil {
@@ -239,7 +256,7 @@ func (h *setupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if h.persistent && h.hub && h.onSaveFailed != nil {
 			h.onSaveFailed()
 		}
-		h.page(w, 500, "Windows could not save the credential. Try again or check local credential access.")
+		failSettings(500, "Windows could not save the credential. Try again or check local credential access.", credential.Origin)
 		return
 	}
 	if h.persistent && h.hub && h.onSaved != nil {
@@ -251,6 +268,10 @@ func (h *setupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if extra := h.after(credential); extra != "" {
 				notice += " " + extra
 			}
+		}
+		if returnToSettings {
+			h.redirectSettings(w, r, "/settings#connections", notice, "")
+			return
 		}
 		h.pageNotice(w, 200, "", notice, credential.Origin)
 		return

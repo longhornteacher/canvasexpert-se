@@ -284,8 +284,8 @@
   font-weight: 800;
 }
 
-/* Bento cards: floating cream & sunny yellow with bold ink borders */
-:root[data-skin="pop"] .workbench-bento > .card {
+/* Floating cards across Home, Students, Courses, and Settings */
+:root[data-skin="pop"] .workbench .card:not(.course-card):not(.bento-resume) {
   background: #fff9eb;
   border: 3.5px solid #111111;
   border-radius: 24px;
@@ -293,6 +293,105 @@
 }
 :root[data-skin="pop"] .workbench-bento > .bento-resume {
   background: #ffd600;
+  border: 3.5px solid #111111;
+  border-radius: 24px;
+  box-shadow: 5px 5px 0 #111111;
+}
+/* Vivid colorful course tabs on Students page matching Home course card colors */
+:root[data-skin="pop"] nav.course-tabs a {
+  border: 3px solid #111111;
+  color: #111111;
+  box-shadow: 3px 3px 0 #111111;
+  font-weight: 850;
+  font-size: .98rem;
+}
+:root[data-skin="pop"] nav.course-tabs a:nth-child(3n+1) { background: #ff5fb7; }
+:root[data-skin="pop"] nav.course-tabs a:nth-child(3n+2) { background: #c8ff2e; }
+:root[data-skin="pop"] nav.course-tabs a:nth-child(3n+3) { background: #4ce0ff; }
+:root[data-skin="pop"] nav.course-tabs a:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #111111;
+}
+:root[data-skin="pop"] nav.course-tabs a[aria-current="page"] {
+  transform: translate(-2px, -2px);
+  box-shadow: inset 0 0 0 3px #fff9eb, 5px 5px 0 #111111;
+  color: #111111;
+}
+/* Pop-styled buttons, links, inputs, and collapsible setup boxes across workbench pages */
+:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill),
+:root[data-skin="pop"] .workbench a.go {
+  background: #ffd600;
+  color: #111111;
+  border: 2.5px solid #111111;
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .workbench a.go {
+  padding: .48rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+:root[data-skin="pop"] .workbench .filter-pill {
+  background: #fffdf7;
+  color: #111111;
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+  font-weight: 800;
+}
+:root[data-skin="pop"] .workbench .filter-pill[aria-pressed="true"] {
+  background: #ffd600;
+  color: #111111;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #111111;
+}
+:root[data-skin="pop"] .badge-alert { background: #ff5fb7; color: #111111; border: 2px solid #111111; font-weight: 850; }
+:root[data-skin="pop"] .badge-accom { background: #4ce0ff; color: #111111; border: 2px solid #111111; font-weight: 800; }
+:root[data-skin="pop"] .badge-note { background: #ffd600; color: #111111; border: 2px solid #111111; font-weight: 800; }
+:root[data-skin="pop"] .badge-contact { background: #c8ff2e; color: #111111; border: 2px solid #111111; font-weight: 800; }
+:root[data-skin="pop"] .badge-missing { background: #fffdf7; color: #444; border: 1.5px dashed #111111; }
+:root[data-skin="pop"] .intervention-row {
+  background: #fffdf7;
+  border: 2.5px solid #111111;
+  border-radius: 16px;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .calendar-periods li {
+  background: #fffdf7;
+  border: 2.5px solid #111111;
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .calendar-periods li.current-period {
+  background: #c8ff2e;
+  color: #111111;
+}
+:root[data-skin="pop"] .wb-queue-inline {
+  background: #fff9eb;
+  border: 2.5px solid #111111;
+  border-radius: 999px;
+  padding: .25rem .75rem;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .workbench .appearance button {
+  background: #fff9eb;
+  color: #111111;
+  border: 2.5px solid #111111;
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 #111111;
+}
+:root[data-skin="pop"] .workbench button.secondary {
+  background: #fffdf7;
+}
+:root[data-skin="pop"] .workbench button.danger {
+  background: #ff5fb7;
+  color: #111111;
+}
+:root[data-skin="pop"] .workbench details.setup-box {
+  background: #ffefbe;
+  border: 2.5px solid #111111;
+  border-radius: 16px;
 }
 :root[data-skin="pop"] h1,
 :root[data-skin="pop"] h2,
@@ -396,14 +495,15 @@
 :root[data-skin="pop"][data-appearance="dark"] main:not(.workbench),
 :root[data-skin="pop"][data-appearance="dark"] .status-pill-bar,
 :root[data-skin="pop"][data-appearance="dark"] .wb-courses-bar,
-:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .card:not(.bento-resume) {
+:root[data-skin="pop"][data-appearance="dark"] .workbench .card:not(.course-card):not(.bento-resume) {
   background: #14131c;
   color: #fff9eb;
   border-color: #ffd600;
   box-shadow: 5px 5px 0 #ff5fb7;
 }
-:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .card:not(.bento-resume) h2,
-:root[data-skin="pop"][data-appearance="dark"] .workbench-bento > .card:not(.bento-resume) h3,
+:root[data-skin="pop"][data-appearance="dark"] .workbench .card:not(.course-card):not(.bento-resume) h1,
+:root[data-skin="pop"][data-appearance="dark"] .workbench .card:not(.course-card):not(.bento-resume) h2,
+:root[data-skin="pop"][data-appearance="dark"] .workbench .card:not(.course-card):not(.bento-resume) h3,
 :root[data-skin="pop"][data-appearance="dark"] main:not(.workbench) h1,
 :root[data-skin="pop"][data-appearance="dark"] main:not(.workbench) h2,
 :root[data-skin="pop"][data-appearance="dark"] main:not(.workbench) h3,
@@ -412,6 +512,15 @@
 :root[data-skin="pop"][data-appearance="dark"] .status-pill-bar .status-sep,
 :root[data-skin="pop"][data-appearance="dark"] .wb-queue-inline .queue-status {
   color: #fff9eb;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench details.setup-box {
+  background: #1f1d2b;
+  border-color: #4ce0ff;
+}
+:root[data-skin="pop"][data-appearance="dark"] .workbench button.secondary {
+  background: #221f30;
+  color: #fff9eb;
+  border-color: #4ce0ff;
 }
 :root[data-skin="pop"][data-appearance="dark"] .status-pill-bar .status-gear:hover {
   background: #ffd600;

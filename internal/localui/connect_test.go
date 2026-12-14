@@ -123,7 +123,7 @@ func TestFailedCanvasTestClearsTestedStatus(t *testing.T) {
 func TestConnectionPageExplainsDestinationVerificationAndMissingInstall(t *testing.T) {
 	h := newTestHub()
 	w := hubGet(h, "/connect")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "itself works on this PC") || !strings.Contains(w.Body.String(), "webui.cmd") || !strings.Contains(w.Body.String(), `href="/settings?section=connections"`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "itself works on this PC") || !strings.Contains(w.Body.String(), "webui.cmd") || !strings.Contains(w.Body.String(), `href="/settings"`) {
 		t.Fatal("missing honest destination or UserInstall guidance")
 	}
 }

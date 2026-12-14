@@ -287,6 +287,11 @@ func RunHubWithOptions(ctx context.Context, root, version string, output io.Writ
 	}
 	hub.setup = &setupHandler{origin: origin, secret: secret, root: root, ctx: ctx, validate: validateCredential, save: platform.SaveCredential, persistent: true, hub: true, done: make(chan struct{})}
 	hub.setup.knownOrigin = hub.knownOrigin
+	hub.setup.redirectSettings = func(w http.ResponseWriter, r *http.Request, target, notice, message string) {
+		hub.mu.Lock()
+		hub.redirect(w, r, target, notice, message)
+		hub.mu.Unlock()
+	}
 	wireSetupCallbacks(hub, version, output)
 	hub.root = root
 	if root != "" {

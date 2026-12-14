@@ -4,14 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanvasExpert-SE settings</title>
 <style>{{pageCSS}}</style>
-{{hubDecoration .Appearance}}<main class="wide" data-draft-key="{{.Secret}}" data-draft-key-prefix="settings:" data-draft-fields="aliases sync_root voice feedback_guidance" data-draft-groups="prefs:aliases grading:voice,feedback_guidance sync:sync_root" data-clear-draft="{{.SettingsDraftClear}}">
+{{hubDecoration .Appearance}}<main class="wide workbench" data-draft-key="{{.Secret}}" data-draft-key-prefix="settings:" data-draft-fields="aliases sync_root voice feedback_guidance" data-draft-groups="prefs:aliases grading:voice,feedback_guidance sync:sync_root" data-clear-draft="{{.SettingsDraftClear}}">
 {{.SettingsNav}}
+<section class="card page-head-card">
 <h1>Settings</h1>
-<details {{if or (eq .SettingsSection "files") (eq .SettingsSection "system")}}open{{end}}><summary>Advanced</summary><p><a href="/settings?section=files"{{if eq .SettingsSection "files"}} aria-current="page"{{end}}>Files</a> · <a href="/settings?section=system"{{if eq .SettingsSection "system"}} aria-current="page"{{end}}>System</a> · <a href="/how">Help</a></p></details>
 {{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}{{if .Notice}}<p class="ok" role="status">{{.Notice}}</p>{{end}}
-{{if eq .SettingsSection "connections"}}
-<section id="connections" class="settings-section home-status" data-canvas-health data-state="{{.CanvasHealth}}">
-<h2><span class="status-mark" data-health-mark aria-hidden="true"></span>Canvas connection</h2>
+</section>
+<section id="connections" class="card settings-section home-status" data-canvas-health data-state="{{.CanvasHealth}}">
+<h2><span class="status-mark" data-health-mark aria-hidden="true"></span>Canvas</h2>
 <p><a href="/connect">Connect Claude or ChatGPT</a></p>
 <p class="health-state" data-health-state aria-live="polite">{{.CanvasHealthLabel}}</p>
 <p class="health-note" data-health-note aria-live="polite">{{.CanvasHealthNote}}</p>
@@ -19,76 +19,87 @@
 <p data-health-account-row {{if not .CanvasUser}}hidden{{end}}>Signed in as <b data-health-account>{{.CanvasUser}}</b></p>
 <div class="inline">
 <form method="post" action="/canvas/test"><input type="hidden" name="request_secret" value="{{.Secret}}"><button type="submit" data-canvas-test class="small" {{if .CanvasChecking}}disabled{{end}}>Test</button></form>
-<a class="go" href="/setup">Replace token</a>
 </div>
-<details class="forget"><summary>Remove the saved token from this PC</summary>
-<p>CanvasExpert stops working with Canvas on this PC until you connect again. Your courses, drafts and notes stay as they are.</p>
+{{end}}
+<details class="setup-box" id="canvas-setup"{{if or (not .Connected) .SetupOpen}} open{{end}}>
+<summary>{{if .Connected}}Replace Canvas token{{else}}Connect Canvas{{end}}</summary>
+<ol class="steps">
+<li>In Canvas, open <b>Account → Settings → Approved Integrations → + New Access Token</b>.</li>
+<li>Name it <code>CanvasExpert</code>, set an expiry date, and choose <b>Generate Token</b>.</li>
+<li>Copy the token and paste it below. Treat it like a password.</li>
+</ol>
+<form method="post" action="/setup" autocomplete="off">
+<input type="hidden" name="request_secret" value="{{.Secret}}">
+<input type="hidden" name="return" value="settings">
+<label for="origin">Canvas address</label><input id="origin" name="origin" type="text" inputmode="url" value="{{.SetupOrigin}}" placeholder="https://your-school.instructure.com" required autocomplete="off">
+<label for="token">Access token</label><input id="token" name="token" type="password" required autocomplete="off" spellcheck="false">
+<button type="submit">Connect</button>
+</form>
+</details>
+{{if .Connected}}
+<details class="forget"><summary>Remove saved token</summary>
+<p>Disconnects Canvas on this PC. Your courses, drafts, and notes stay intact.</p>
 <form method="post" action="/canvas/forget"><input type="hidden" name="request_secret" value="{{.Secret}}"><label class="check"><input type="checkbox" name="confirm" required> Yes, remove it.</label><button type="submit" class="small danger">Remove token</button></form>
 </details>
-{{else}}<a class="go" href="/setup">Connect Canvas</a>{{end}}
+{{end}}
 </section>
 {{if .Root}}
-<section class="settings-section" id="rules">
-<h2>Use CanvasExpert on more than one PC</h2>
-<p>Your settings, course choices and student notes are saved on this PC. To use them on another PC too:</p>
-<ol class="steps">
-<li>Choose <b>Browse</b> and pick a folder inside OneDrive or Google Drive, such as <code>OneDrive\CanvasExpert</code>.</li>
-<li>Choose <b>Use this folder</b>.</li>
-<li>On the other PC, open this page and choose the same folder.</li>
-</ol>
-<p>Work you're in the middle of scoring or planning stays on the PC where you started it.</p>
+<section class="card settings-section" id="rules">
+<h2>Sync</h2>
+<p>Share settings, courses, and student notes across PCs using OneDrive or Google Drive.</p>
 <p><span class="pill {{if eq .SyncHealth "Available"}}on{{else if eq .SyncHealth "Unavailable"}}off{{end}}">{{.SyncHealth}}</span> {{.SyncHealthNote}}</p>
 {{if .RulesError}}<p class="error" role="alert">{{.RulesError}}</p>{{end}}
-{{if .FoundSyncNote}}<p class="error" role="alert">{{.FoundSyncNote}} The folder is filled in below; choose <b>Use this folder</b>.</p>{{end}}
-<details><summary>What happens when I choose a folder?</summary>
-<p>If the folder is empty, CanvasExpert copies your settings from this PC into it. If it already has CanvasExpert settings from your other PC, those are used, and this PC's copies are kept as a backup.</p>
-<p><b>Keep on this PC</b> copies the settings back to this PC and stops using the shared folder.</p>
-</details>
-<form method="post" action="/rules-location?section=connections">
+{{if .FoundSyncNote}}<p class="error" role="alert">{{.FoundSyncNote}} Choose <b>Use this folder</b> below.</p>{{end}}
+<form method="post" action="/rules-location">
 <input type="hidden" name="request_secret" value="{{.Secret}}">
 <label for="sync_root">OneDrive or Google Drive folder</label>
 <div class="inline"><input id="sync_root" name="sync_root" value="{{.SyncRoot}}" maxlength="4000" autocomplete="off"><button type="submit" formaction="/rules/browse" formmethod="post" class="secondary">Browse</button></div>
-<div class="inline"><button type="submit" name="action" value="save">Use this folder</button><button type="submit" name="action" value="local" class="secondary">Keep on this PC</button><button type="submit" formaction="/rules/test" formmethod="post" class="secondary">Check the folder</button></div>
+<div class="inline"><button type="submit" name="action" value="save">Use this folder</button><button type="submit" name="action" value="local" class="secondary">Keep on this PC</button><button type="submit" formaction="/rules/test" formmethod="post" class="secondary">Check folder</button></div>
 </form>
+<details><summary>How sync works</summary>
+<p>An empty folder receives a copy of this PC's settings. A folder that already has settings from another PC is used instead (with this PC's copy backed up). Active scoring sessions stay local. <b>Keep on this PC</b> copies settings back locally.</p>
+</details>
 </section>
-{{end}}{{end}}
-{{if eq .SettingsSection "preferences"}}
-<section class="settings-section"><h2>Appearance</h2>{{.Appearance.Control}}<label for="skin">Skin</label><select id="skin" data-skin-select data-request-secret="{{.Secret}}"><option value="studio">Studio</option><option value="pop"{{if eq .Appearance.Skin "pop"}} selected{{end}}>Psychedelic Pop</option></select><span role="status" aria-live="polite" data-skin-status></span></section>
-<section id="preferences" class="settings-section">
-<h2>Hide student names</h2>
-<p>When this is on, Claude or ChatGPT sees a made-up name for each student in the work it scores. You can see or change each made-up name on the <a href="/students">Students</a> page.</p>
-<form method="post" action="/settings?section=preferences"><input type="hidden" name="request_secret" value="{{.Secret}}"><label class="check"><input type="checkbox" name="aliases" {{if .Aliases}}checked{{end}}> Hide student names</label><button type="submit">Save</button></form>
+{{end}}
+<section id="preferences" class="card settings-section">
+<h2>Hide names</h2>
+<p>Your TA sees a Pokémon alias instead of real student names. Edit aliases on <a href="/students">Students</a>.</p>
+<form method="post" action="/settings"><input type="hidden" name="request_secret" value="{{.Secret}}"><label class="check"><input type="checkbox" name="aliases" {{if .Aliases}}checked{{end}}> Hide names</label><button type="submit">Save</button></form>
 </section>
 {{if .Root}}
-<section class="settings-section voice">
+<section class="card settings-section voice">
 <h2>Feedback voice</h2>
-<p>Claude or ChatGPT reads this every time it scores work or writes feedback. Write it the way you'd explain it to a student teacher.</p>
-<form method="post" action="/grading"><input type="hidden" name="request_secret" value="{{.Secret}}"><input type="hidden" name="section" value="preferences">
+<p>Your TA reads this when scoring work and writing feedback.</p>
+<form method="post" action="/grading"><input type="hidden" name="request_secret" value="{{.Secret}}">
 <label for="voice">How feedback should sound</label>
 <textarea id="voice" name="voice" rows="4" maxlength="8000" placeholder="Warm and encouraging, short sentences a 7th grader can read. Start with one glow, then one grow. Use their first name.">{{.Voice}}</textarea>
 <label for="feedback_guidance">Grading habits and rubric preferences</label>
 <textarea id="feedback_guidance" name="feedback_guidance" rows="5" maxlength="8000" placeholder="Don't take off points for spelling in CS8. Accept late work without comment. Quote one line from their work when praising it.">{{.FeedbackGuidance}}</textarea>
 <button type="submit">Save feedback voice</button></form>
 </section>
-{{end}}{{end}}
-{{if eq .SettingsSection "files"}}
-<section id="files" class="settings-section">
-<h2>Instruction files</h2>
-<p>These files tell Claude or ChatGPT how to do each job. You don't need to open them. If a file says <b>different</b> and you want the newest version, choose <b>Get the new version</b> under it. Your old copy is saved in the <code>playbook-old</code> folder.</p>
-<ul class="playbook">{{range .Playbook}}
-<li><code>{{.Path}}</code> {{if eq .State "same"}}<span class="pill same">up to date</span>{{else if eq .State "missing"}}<span class="pill off">missing</span>{{else if eq .State "unavailable"}}<span class="pill off">can't open</span>{{else}}<span class="pill differs">different</span> <small>changed by you, or older than this version</small>{{end}}{{if .Replaceable}}<details class="forget"><summary>Get the new version</summary><form method="post" action="/playbook/replace?section=files"><input type="hidden" name="request_secret" value="{{$.Secret}}"><input type="hidden" name="file" value="{{.Path}}"><label class="check"><input type="checkbox" name="confirm" required> Replace my copy. Save my old one in playbook-old.</label><button type="submit" class="small danger">Replace file</button></form></details>{{end}}</li>
-{{end}}</ul>
+<section id="calendar" class="card settings-section">
+<h2>School calendar</h2>
+{{if .Calendar}}
+<p>{{if .Calendar.CurrentPeriod}}<span class="pill on">{{.Calendar.CurrentPeriod}}</span> {{end}}{{if .Calendar.SchoolYear}}<span>{{.Calendar.SchoolYear}}</span>{{end}}{{if .Calendar.Timezone}} <span class="course-state">({{.Calendar.Timezone}})</span>{{end}}</p>
+{{if .Calendar.Periods}}
+<ul class="calendar-periods">{{range .Calendar.Periods}}<li{{if .Current}} class="current-period"{{end}}><b>{{.Name}}</b> <span>{{.Dates}}</span></li>{{end}}</ul>
+{{end}}
+{{if gt .Calendar.NonSchoolCount 0}}
+<details><summary>Holidays &amp; non-school breaks ({{.Calendar.NonSchoolCount}})</summary><p class="calendar-holidays">{{range $i, $d := .Calendar.NonSchoolItems}}{{if $i}} · {{end}}{{$d}}{{end}}</p></details>
+{{end}}
+{{else}}
+<p><span class="pill off">Not set up yet</span></p>
+{{end}}
+<p class="bento-help">To update this, give your TA your district or school calendar, grading periods, and bell schedule.</p>
 </section>
 {{end}}
-{{if eq .SettingsSection "system"}}
-<section id="system" class="settings-section">
-<h2>Version</h2>
+<section id="system" class="card settings-section">
+<h2>System</h2>
 <p><span class="pill on">{{.Version}}</span> <code>{{.Program}}</code></p>
-<details><summary>CanvasExpert folder</summary>{{if .Root}}<p><code>{{.Root}}</code></p><p>Your drafts and scoring work are saved here.</p>{{else}}<p><span class="pill off">Not found</span> Launch with <code>cse --workspace &quot;PATH&quot; ui</code> from a UserInstall.</p>{{end}}</details>
-<p>To update, type <b>Update CanvasExpert</b> in Claude or ChatGPT.</p>
-<form method="post" action="/quit"><input type="hidden" name="request_secret" value="{{.Secret}}"><button type="submit" class="secondary">Close CanvasExpert</button></form>
+<details><summary>CanvasExpert folder</summary>{{if .Root}}<p><code>{{.Root}}</code></p>{{else}}<p><span class="pill off">Not found</span> Launch with <code>cse --workspace &quot;PATH&quot; ui</code> from a UserInstall.</p>{{end}}</details>
+<p>To update, ask your TA: <b>Update CanvasExpert</b>.</p>
 </section>
-{{end}}
+<section id="appearance" class="card settings-section"><h2>Appearance</h2>{{.Appearance.Control}}<label for="skin">Skin</label><select id="skin" data-skin-select data-request-secret="{{.Secret}}"><option value="studio">Studio</option><option value="pop"{{if eq .Appearance.Skin "pop"}} selected{{end}}>Psychedelic Pop</option></select><span role="status" aria-live="polite" data-skin-status></span></section>
 <script src="/_cse/canvas-health.js" defer></script>
 <script src="/_cse/drafts.js" defer></script>
 </main>

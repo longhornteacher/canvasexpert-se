@@ -10,31 +10,42 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	embedded "canvasexpertse"
 	"canvasexpertse/internal/platform"
 	"canvasexpertse/internal/workspace"
 )
 
+type settingsCalendarPeriod struct {
+	Name    string
+	Dates   string
+	Current bool
+}
+
+type settingsCalendar struct {
+	Timezone       string
+	SchoolYear     string
+	CurrentPeriod  string
+	Periods        []settingsCalendarPeriod
+	NonSchoolCount int
+	NonSchoolItems []string
+}
+
 // settingsData is homeData plus what only the Settings page needs.
 type settingsData struct {
 	homeData
-	SettingsSection    string
 	SettingsNav        template.HTML
 	SettingsDraftClear string
-	Playbook           []playbookRow
+	SetupOpen          bool
+	SetupOrigin        string
 	Voice              string
 	FeedbackGuidance   string
-}
-
-// settingsSections are the Settings tabs; each is a sub-tab of /settings. Agent
-// (/connect) sits between Files and System in the same nav group.
-var settingsSections = []struct{ Key, Label string }{
-	{"connections", "Connections"}, {"preferences", "Preferences"}, {"files", "Files"}, {"system", "System"},
+	Calendar           *settingsCalendar
 }
 
 func init() {
-	nav := []navSlot{{Primary: "Settings", Order: 50}, {Primary: "Settings", Label: "Connections", Order: 51, Href: "/settings?section=connections"}, {Primary: "Settings", Label: "Preferences", Order: 52, Href: "/settings?section=preferences"}}
+	nav := []navSlot{{Primary: "Settings", Order: 50}}
 	register(
 		page{Path: "/settings", Methods: []string{http.MethodGet, http.MethodPost}, Template: "settings",
 			Scripts: []string{"canvas-health.js", "drafts.js", "appearance.js"}, Connect: true, Nav: nav, Handle: (*Hub).settingsPageHandler},
@@ -53,17 +64,66 @@ func (h *Hub) settingsPageHandler(w http.ResponseWriter, r *http.Request) {
 	h.settingsRequest(w, r, 200, message, notice)
 }
 
-// settingsPage gathers the Settings page data for one section.
-func (h *Hub) settingsPage(section string) settingsData {
-	data := settingsData{homeData: h.pageData(), SettingsSection: validSettingsSection(section)}
-	data.SettingsNav = template.HTML(hubNavFor("Settings", settingsNavLabel(data.SettingsSection)))
+// settingsPage gathers the Settings page data.
+func (h *Hub) settingsPage(_ string) settingsData {
+	data := settingsData{homeData: h.pageData()}
+	data.SettingsNav = template.HTML(hubNavFor("Settings", ""))
+	if h.setup != nil {
+		data.SetupOrigin = h.setup.prefill()
+	} else {
+		data.SetupOrigin = h.knownOrigin()
+	}
 	if h.root != "" {
-		data.Playbook = playbookRows(h.root)
 		if g, _, err := readGrading(h.root); err == nil {
 			data.Voice, data.FeedbackGuidance = g.Voice, g.FeedbackGuidance
 		}
+		data.Calendar = loadSettingsCalendar(h.root)
 	}
 	return data
+}
+
+func loadSettingsCalendar(root string) *settingsCalendar {
+	cal, err := workspace.ReadSchoolCalendar(root)
+	if err != nil {
+		return nil
+	}
+	out := &settingsCalendar{
+		Timezone:   cal.Timezone,
+		SchoolYear: formatDateRange(cal.StartDate, cal.EndDate),
+	}
+	current, hasCurrent := mostRecentTermPeriod(cal, time.Now())
+	if hasCurrent {
+		out.CurrentPeriod = current.Name
+	}
+	for _, p := range cal.GradingPeriods {
+		out.Periods = append(out.Periods, settingsCalendarPeriod{
+			Name:    p.Name,
+			Dates:   formatDateRange(p.StartDate, p.EndDate),
+			Current: hasCurrent && p.Name == current.Name && p.StartDate == current.StartDate,
+		})
+	}
+	for _, d := range cal.NonSchoolDates {
+		out.NonSchoolItems = append(out.NonSchoolItems, formatShortDate(d))
+	}
+	for _, r := range cal.NonSchoolRanges {
+		out.NonSchoolItems = append(out.NonSchoolItems, formatDateRange(r.StartDate, r.EndDate))
+	}
+	out.NonSchoolCount = len(out.NonSchoolItems)
+	return out
+}
+
+func formatShortDate(raw string) string {
+	if t, err := time.Parse("2006-01-02", strings.TrimSpace(raw)); err == nil {
+		return t.Format("Jan 2, 2006")
+	}
+	return raw
+}
+
+func formatDateRange(start, end string) string {
+	if start == "" && end == "" {
+		return ""
+	}
+	return formatShortDate(start) + " – " + formatShortDate(end)
 }
 
 func (h *Hub) settingsSection(w http.ResponseWriter, status int, message, notice, section string) {
@@ -76,6 +136,12 @@ func (h *Hub) settingsRequest(w http.ResponseWriter, r *http.Request, status int
 	query := r.URL.Query()
 	data := h.settingsPage(query.Get("section"))
 	data.SettingsDraftClear = query.Get("clear")
+	if query.Get("setup") == "1" {
+		data.SetupOpen = true
+	}
+	if query.Has("setup_origin") {
+		data.SetupOrigin = query.Get("setup_origin")
+	}
 	if query.Has("sync_root") {
 		data.SyncRoot = query.Get("sync_root")
 	}
@@ -87,24 +153,6 @@ func (h *Hub) settingsRequest(w http.ResponseWriter, r *http.Request, status int
 	}
 	data.Message, data.Notice = message, notice
 	h.render(w, status, tmpl("settings"), data)
-}
-
-func validSettingsSection(section string) string {
-	for _, s := range settingsSections {
-		if s.Key == section {
-			return section
-		}
-	}
-	return settingsSections[0].Key
-}
-
-func settingsNavLabel(section string) string {
-	for _, s := range settingsSections {
-		if s.Key == section {
-			return s.Label
-		}
-	}
-	return settingsSections[0].Label
 }
 
 func (h *Hub) saveSettings(w http.ResponseWriter, r *http.Request) {
@@ -125,14 +173,14 @@ func (h *Hub) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostForm.Get("return") == "home" {
-		notice := "Aliases turned off."
+		notice := "Hide names turned off."
 		if config.Aliases {
-			notice = "Aliases turned on."
+			notice = "Hide names turned on."
 		}
 		h.redirect(w, r, "/", notice, "")
 		return
 	}
-	h.redirect(w, r, "/settings?section=preferences&clear=prefs", "Settings saved.", "")
+	h.redirect(w, r, "/settings?clear=prefs", "Settings saved.", "")
 }
 
 // saveRulesLocation explicitly binds this UserInstall to a teacher-selected UserSync
@@ -152,7 +200,7 @@ func (h *Hub) saveRulesLocation(w http.ResponseWriter, r *http.Request) {
 			h.redirect(w, r, settingsDraftURL("connections", r.PostForm.Get("sync_root")), "", "Couldn't switch back to this PC. Try again.")
 			return
 		}
-		h.redirect(w, r, "/settings?section=connections&clear=sync", "Your settings are now saved on this PC only.", "")
+		h.redirect(w, r, "/settings?clear=sync#rules", "Your settings are now saved on this PC only.", "")
 		return
 	}
 	syncRoot := strings.TrimSpace(r.PostForm.Get("sync_root"))
@@ -166,18 +214,18 @@ func (h *Hub) saveRulesLocation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if loc.Mode == "sync" {
-		notice := "Your settings are now saved in " + loc.RulesRoot + ". On your other PC, open Settings, Connections and choose the same folder."
+		notice := "Your settings are now saved in " + loc.RulesRoot + ". On your other PC, open Settings and choose the same folder."
 		if adoption := seedAdoptionNotice(h.root); adoption != "" {
 			notice += " " + adoption
 		}
-		h.redirect(w, r, "/settings?section=connections&clear=sync", notice, "")
+		h.redirect(w, r, "/settings?clear=sync#rules", notice, "")
 		return
 	}
-	h.redirect(w, r, "/settings?section=connections&clear=sync", "Your settings are now saved on this PC only.", "")
+	h.redirect(w, r, "/settings?clear=sync#rules", "Your settings are now saved on this PC only.", "")
 }
 
-func settingsDraftURL(section, candidate string) string {
-	query := url.Values{"section": {section}, "sync_root": {candidate}}
+func settingsDraftURL(_ string, candidate string) string {
+	query := url.Values{"sync_root": {candidate}}
 	return "/settings?" + query.Encode()
 }
 
@@ -187,7 +235,7 @@ func inspectRulesLocation(root string) (workspace.RulesLocation, string, string,
 		return loc, "Unavailable", "CanvasExpert can't find where your settings are saved. It won't use this PC's old copy instead. Choose Browse and pick your OneDrive or Google Drive folder again.", err
 	}
 	if loc.Mode != "sync" {
-		return loc, "This PC only", "Your settings are saved on this PC. To use them on another PC, choose a OneDrive or Google Drive folder in Settings, Connections.", nil
+		return loc, "This PC only", "Your settings are saved on this PC. To use them on another PC, choose a OneDrive or Google Drive folder in Settings.", nil
 	}
 	directory, err := os.Open(loc.RulesRoot)
 	if err == nil {
@@ -219,7 +267,7 @@ func (h *Hub) browseRules(w http.ResponseWriter, r *http.Request) {
 		ctx = context.Background()
 	}
 	selected, err := pick(ctx)
-	query := url.Values{"section": {"connections"}, "sync_root": {candidate}}
+	query := url.Values{"sync_root": {candidate}}
 	switch {
 	case err != nil:
 		query.Set("browse_error", "1")
@@ -247,7 +295,7 @@ func (h *Hub) testRulesLocation(w http.ResponseWriter, r *http.Request) {
 		message = ""
 	}
 	h.mu.Lock()
-	query := url.Values{"section": {"connections"}, "sync_root": {r.PostForm.Get("sync_root")}}
+	query := url.Values{"sync_root": {r.PostForm.Get("sync_root")}}
 	h.redirect(w, r, "/settings?"+query.Encode(), message, problem)
 	h.mu.Unlock()
 }

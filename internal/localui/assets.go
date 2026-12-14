@@ -67,7 +67,7 @@ type contactRow struct {
 // template in register; review.go parses its own.
 func pageTemplate(name string) *template.Template {
 	t := template.Must(template.New(name).Funcs(pageFuncs).Parse(assetText("templates/" + name + ".html")))
-	if name == "home" || name == "toolbox" {
+	if name == "home" {
 		t = template.Must(t.Parse(assetText("templates/task_row.html")))
 	}
 	return t

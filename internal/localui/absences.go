@@ -38,7 +38,6 @@ const absenceRangeLimit = 60
 func init() {
 	register(
 		page{Path: "/absences", Methods: []string{http.MethodGet, http.MethodPost}, Template: "absences", Scripts: []string{"appearance.js"},
-			Nav:    []navSlot{{Primary: "Students", Label: "Absences", Order: 22}},
 			Handle: (*Hub).absencesPage},
 		page{Path: "/absences/remove", Methods: []string{http.MethodPost}, Handle: (*Hub).absenceRemove},
 	)

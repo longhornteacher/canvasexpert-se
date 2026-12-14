@@ -71,51 +71,52 @@ func TestSetupPageDoesNotNeedTheHubLock(t *testing.T) {
 	}()
 	select {
 	case code := <-done:
-		if code != http.StatusOK {
-			t.Fatalf("setup page status %d", code)
+		if code != http.StatusSeeOther {
+			t.Fatalf("setup page status %d, want %d", code, http.StatusSeeOther)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("/setup waited for the hub lock")
 	}
 }
 
-func TestWorkbenchNavigationAndToolbox(t *testing.T) {
+func TestWorkbenchNavigationAndRemovedTabs(t *testing.T) {
 	h := newTestHub()
 	h.root = makeWorkspace(t)
 	nav := hubNavFor("Home", "")
-	for _, want := range []string{`href="/students"`, `href="/courses"`, `href="/toolbox"`, `href="/settings"`, `href="/how"`} {
+	for _, want := range []string{`href="/students"`, `href="/courses"`, `href="/settings"`, `href="/how"`} {
 		if !strings.Contains(nav, want) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	if strings.Contains(nav, ">Classroom</a>") || strings.Contains(nav, ">Guide</a>") {
-		t.Fatal("old primary navigation remains")
+	for _, removed := range []string{`href="/toolbox"`, ">Toolbox</a>", ">Classroom</a>", ">Guide</a>"} {
+		if strings.Contains(nav, removed) {
+			t.Fatalf("removed navigation item remains: %s", removed)
+		}
 	}
-	page := hubGet(h, "/toolbox")
-	if page.Code != 200 || !strings.Contains(page.Body.String(), "All tasks") || !strings.Contains(page.Body.String(), "View prompt") {
-		t.Fatalf("toolbox: %d %s", page.Code, page.Body.String())
+	if w := hubGet(h, "/toolbox"); w.Code != http.StatusNotFound {
+		t.Fatalf("/toolbox = %d, want 404", w.Code)
 	}
-	if w := hubGet(h, "/toolbox?course=999"); w.Code != 400 || !strings.Contains(w.Body.String(), "Choose a course") {
-		t.Fatalf("invalid scope: %d", w.Code)
+	studentsNav := hubNavFor("Students", "")
+	if strings.Contains(studentsNav, `class="hub-subnav"`) || strings.Contains(studentsNav, "Absences") || strings.Contains(studentsNav, "Protected grades") {
+		t.Fatalf("Students sub-tabs should be removed: %s", studentsNav)
 	}
 }
 
-func TestToolboxCourseScopeIsValidatedAndRetained(t *testing.T) {
+func TestCoursesActiveFirstAndUnselectedCollapsible(t *testing.T) {
 	h, root := studentsHub(t)
 	cfg, _, err := h.readConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Courses = []domain.Course{{ID: 11, Nickname: "Course A", Current: true}, {ID: 22, Nickname: "Old", Current: false}}
+	cfg.Courses = []domain.Course{{ID: 22, Nickname: "Old Course", Current: false}, {ID: 11, Nickname: "Active Course", Current: true}}
 	if err := workspace.WriteDocument(filepath.Join(root, "context", "courses.md"), cfg, ""); err != nil {
 		t.Fatal(err)
 	}
-	w := hubGet(h, "/toolbox?course=11")
-	body := w.Body.String()
-	if w.Code != 200 || !strings.Contains(body, "Course A (course ID 11)") || !strings.Contains(body, `href="/students?course=11"`) {
-		t.Fatalf("scope not retained: %d", w.Code)
-	}
-	if bad := hubGet(h, "/toolbox?course=22"); bad.Code != 400 {
-		t.Fatalf("inactive scope accepted: %d", bad.Code)
+	body := hubGet(h, "/courses").Body.String()
+	activeIdx := strings.Index(body, "Active Course")
+	otherDetailsIdx := strings.Index(body, `<details class="card courses-other">`)
+	oldIdx := strings.Index(body, "Old Course")
+	if activeIdx < 0 || otherDetailsIdx < 0 || oldIdx < 0 || !(activeIdx < otherDetailsIdx && otherDetailsIdx < oldIdx) {
+		t.Fatalf("expected active course before collapsible other courses section: active=%d details=%d old=%d", activeIdx, otherDetailsIdx, oldIdx)
 	}
 }

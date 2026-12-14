@@ -54,7 +54,15 @@ const showNotice=()=>{
  const p=document.createElement("p");
  p.className="draft-restored";
  p.setAttribute("role","status");
- p.textContent="Unsaved edits from this tab are shown. Saving replaces the saved values. ";
+ p.textContent="Unsaved edits from this tab are shown. ";
+ if(root.tagName==="FORM"){
+  const s=document.createElement("button");
+  s.type="button";
+  s.className="small";
+  s.textContent="Save now";
+  s.addEventListener("click",()=>{if(root.requestSubmit)root.requestSubmit();else root.submit()});
+  p.append(s," ");
+ }
  const b=document.createElement("button");
  b.type="button";
  b.className="small secondary";

@@ -54,6 +54,49 @@ func (s studentRow) QuizMinutes() string {
 	return ""
 }
 
+func (s studentRow) ExtraTimeBadge() string {
+	switch {
+	case s.ExtraTimeDays > 0:
+		return fmt.Sprintf("+%dd", s.ExtraTimeDays)
+	case s.ExtraTimePercent > 0:
+		return fmt.Sprintf("+%d%%", s.ExtraTimePercent)
+	case s.ExtraTime:
+		return "Extra time"
+	default:
+		return ""
+	}
+}
+
+func (s studentRow) QuizTimeBadge() string {
+	switch s.QuizTimeMode() {
+	case "50%":
+		return "1.5× quiz"
+	case "100%":
+		return "2× quiz"
+	case "minutes":
+		return "+" + s.QuizTime + "m quiz"
+	default:
+		return ""
+	}
+}
+
+func (s studentRow) HasAccommodations() bool {
+	return s.ExtraTime || s.ExtraTimeDays > 0 || s.ExtraTimePercent > 0 || s.QuizTime != "" || s.ReducedChoices
+}
+
+func (s studentRow) HasParentContact() bool {
+	for _, p := range s.Contacts.Parents {
+		if strings.TrimSpace(p.Email) != "" || strings.TrimSpace(p.Phone) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s studentRow) HasNote() bool {
+	return strings.TrimSpace(s.Note) != ""
+}
+
 type studentsData struct {
 	Appearance                        appearanceData
 	Secret, Message, Notice           string
@@ -152,7 +195,7 @@ func (h *studentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	csp := "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+	csp := "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 	csp += "; script-src 'self'; connect-src 'self'"
 	w.Header().Set("Content-Security-Policy", csp)
 	if "http://"+r.Host != h.origin {
@@ -449,7 +492,7 @@ func Students(ctx context.Context, root string, output io.Writer) error {
 func init() {
 	register(
 		page{Path: "/students", Methods: []string{http.MethodGet, http.MethodPost}, Template: "students", Scripts: []string{"drafts.js", "contacts.js", "appearance.js", "quiz-settings.js", "student-directory.js"},
-			Nav:    []navSlot{{Primary: "Students", Order: 20}, {Primary: "Students", Label: "Directory", Order: 21}},
+			Nav:    []navSlot{{Primary: "Students", Order: 20}},
 			Handle: (*Hub).studentsPage},
 		page{Path: "/students/refresh", Methods: []string{http.MethodPost}, Handle: (*Hub).refreshStudents},
 	)

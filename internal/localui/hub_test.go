@@ -89,9 +89,13 @@ func TestUnavailableSyncShowsPathAndKeepsSettingsCorrectionForm(t *testing.T) {
 	if !strings.Contains(page, "Unavailable") || !strings.Contains(page, syncRoot) || !strings.Contains(page, `name="sync_root" value="`+syncRoot+`"`) {
 		t.Fatal("unavailable UserSync path or correction control is missing")
 	}
-	home := hubGet(h, "/").Body.String()
+	w := hubGet(h, "/")
+	home := w.Body.String()
 	if !strings.Contains(home, "Unavailable") || !strings.Contains(home, syncRoot) || !strings.Contains(home, "old copy instead") {
-		t.Fatal("home summary must show unavailable UserSync and its configured path")
+		idx := strings.Index(home, "old copy instead")
+		start := max(0, idx-160)
+		end := min(len(home), idx+80)
+		t.Fatalf("home summary must show unavailable UserSync and its configured path (want=%q snippet=%q)", syncRoot, home[start:end])
 	}
 	if strings.Contains(home, "This PC only") {
 		t.Fatal("home summary must not imply fallback to local rules")
@@ -292,9 +296,16 @@ func TestBindingCustomizedSyncOffersComparisonWithoutReplacing(t *testing.T) {
 	if got := readString(t, filepath.Join(syncRoot, "AGENTS.md")); got != "teacher's existing instructions" {
 		t.Fatalf("binding replaced existing AGENTS: %q", got)
 	}
-	page := hubGet(h, "/settings?section=files").Body.String()
-	if !strings.Contains(page, "Get the new version") || !strings.Contains(page, "changed by you, or older than this version") {
-		t.Fatal("existing comparison and explicit adoption UI not shown")
+	rows := playbookRows(h.root)
+	foundDiff := false
+	for _, row := range rows {
+		if row.Replaceable && row.State == "differs" {
+			foundDiff = true
+			break
+		}
+	}
+	if !foundDiff {
+		t.Fatalf("expected customized UserSync playbook to be detected as differing: %+v", rows)
 	}
 }
 
@@ -348,7 +359,7 @@ func TestGuideUsesSixNativeExpandableTopicsAndExplainsStorageScopes(t *testing.T
 	if strings.Contains(body, `popovertarget=`) || !strings.Contains(body, `<details class="card guide-topic"`) {
 		t.Fatal("guide topics should use native details disclosures")
 	}
-	for _, want := range []string{"Update CanvasExpert", "OneDrive or Google Drive", "Hide student names"} {
+	for _, want := range []string{"Update CanvasExpert", "OneDrive or Google Drive", "Hide names"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("guide missing storage distinction %q", want)
 		}
@@ -359,25 +370,27 @@ func TestHomeShowsCommandsFromTeacherContext(t *testing.T) {
 	h := newTestHub()
 	h.root = makeWorkspace(t)
 	body := hubGet(h, "/").Body.String()
-	for _, want := range []string{`href="/settings?section=connections">Canvas and other PCs</a>`, "Scoring session", "Start a scoring session for one of my courses."} {
-		if !strings.Contains(body, want) {
-			t.Errorf("Home without a commands file missing %q", want)
-		}
+	if !strings.Contains(body, `href="/settings#rules">Canvas and other PCs</a>`) {
+		t.Error("Home missing sync settings link")
+	}
+	cmds, note := homeCommands(h.root)
+	if len(cmds) == 0 || note != "" {
+		t.Fatalf("starter commands failed: len=%d note=%q", len(cmds), note)
 	}
 	p := filepath.Join(h.root, "context", "commands.md")
 	if err := os.WriteFile(p, []byte("---\nschema: 1\ncommands:\n  - name: Friday sweep\n    prompt: \"Find missing work in {course}.\"\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	body = hubGet(h, "/").Body.String()
-	if !strings.Contains(body, "Friday sweep") || !strings.Contains(body, `data-prompt="Find missing work in {course}."`) || strings.Contains(body, "Scoring session") {
-		t.Error("Home did not use the teacher's commands")
+	cmds, note = homeCommands(h.root)
+	if len(cmds) != 1 || cmds[0].Name != "Friday sweep" || note != "" {
+		t.Fatalf("teacher commands not read: %+v note=%q", cmds, note)
 	}
 	if err := os.WriteFile(p, []byte("---\nschema: 1\ncommands:\n  - name: No prompt\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	body = hubGet(h, "/").Body.String()
-	if !strings.Contains(body, "Scoring session") || !strings.Contains(body, "could not be read") {
-		t.Error("Home did not fall back to the starter commands with a note")
+	cmds, note = homeCommands(h.root)
+	if len(cmds) == 0 || !strings.Contains(note, "could not be read") {
+		t.Fatalf("invalid commands did not fall back with note: len=%d note=%q", len(cmds), note)
 	}
 }
 

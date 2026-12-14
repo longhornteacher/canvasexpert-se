@@ -31,6 +31,8 @@ type coursesData struct {
 	DraftKey                string
 	ClearDraft              bool
 	Rows                    []courseRow
+	ActiveRows              []courseRow
+	OtherRows               []courseRow
 }
 
 func init() {
@@ -85,7 +87,15 @@ func (h *Hub) coursesPage(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, courseRow{ID: c.ID, Name: c.Nickname, Nick: c.Nickname, Active: c.Current, FormerTeammate: c.Owner != "", Floor: floorText(c.EffortFloor), Minimum: floorText(c.MinimumGrade), Cutoff: cutoffText(c.LateWork)})
 		}
 	}
-	h.render(w, 200, tmpl("courses"), coursesData{Appearance: appearanceFor(h.root, h.secret), Secret: h.secret, Message: message, Notice: notice, DraftKey: "courses:" + h.secret, ClearDraft: r.URL.Query().Get("saved") == "1", Rows: rows})
+	var activeRows, otherRows []courseRow
+	for _, row := range rows {
+		if row.Active {
+			activeRows = append(activeRows, row)
+		} else {
+			otherRows = append(otherRows, row)
+		}
+	}
+	h.render(w, 200, tmpl("courses"), coursesData{Appearance: appearanceFor(h.root, h.secret), Secret: h.secret, Message: message, Notice: notice, DraftKey: "courses:" + h.secret, ClearDraft: r.URL.Query().Get("saved") == "1", Rows: rows, ActiveRows: activeRows, OtherRows: otherRows})
 }
 
 func (h *Hub) saveCourses(w http.ResponseWriter, r *http.Request) {
