@@ -17,8 +17,26 @@
   // Only class lists are remembered; a typed list is gone on reload.
   let key = box.dataset.teamsKey && box.dataset.teamsKey !== '0' ? 'cse-teams:' + box.dataset.teamsKey : '';
   let teams = [];
+  // Tap-outs last for the day, so students left out for an assembly stay out after a reload.
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const outKey = () => key ? 'cse-teams-in:' + key + ':' + today() : '';
 
   function chips() { return [...chipsEl.querySelectorAll('[data-picker-chip]')]; }
+  function loadIn() {
+    const k = outKey();
+    if (!k) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(k) || '{}');
+      for (const c of chips()) if (typeof saved[c.textContent] === 'boolean') c.setAttribute('aria-pressed', String(saved[c.textContent]));
+    } catch (_) { /* start from the roster's absences */ }
+  }
+  function saveIn() {
+    const k = outKey();
+    if (!k) return;
+    const state = {};
+    for (const c of chips()) state[c.textContent] = c.getAttribute('aria-pressed') === 'true';
+    try { localStorage.setItem(k, JSON.stringify(state)); } catch (_) { /* private window */ }
+  }
   function inNames() { return chips().filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.textContent); }
   function wanted() {
     const n = parseInt(number.value, 10);
@@ -83,6 +101,7 @@
     const c = e.target.closest('[data-picker-chip]');
     if (!c) return;
     c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    saveIn();
     plan();
   });
   mode.addEventListener('change', plan);
@@ -134,5 +153,6 @@
       if (Array.isArray(saved) && saved.every(Array.isArray)) { teams = saved; render(false); }
     } catch (_) { /* start fresh */ }
   }
+  loadIn();
   plan();
 })();

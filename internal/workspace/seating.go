@@ -125,6 +125,17 @@ func (s *SeatingStore) Room(id string) (SeatingRoom, bool) {
 	return SeatingRoom{}, false
 }
 
+// VersionFor identifies what one class's page depends on: its own chart and
+// the shared rooms. Other classes' charts do not change it, so saving one class
+// never blocks another class open in a second tab.
+func (s *SeatingStore) VersionFor(key string) string {
+	b, _ := json.Marshal(struct {
+		Chart SeatingClass
+		Rooms []SeatingRoom
+	}{s.Classes[key], s.Rooms})
+	return studentsVersion(b)
+}
+
 // UsedBy returns the class keys whose chart uses the room.
 func (s *SeatingStore) UsedBy(roomID string) []string {
 	var out []string

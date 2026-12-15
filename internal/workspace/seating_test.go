@@ -92,3 +92,18 @@ func TestSeatingValidationRejectsBadCharts(t *testing.T) {
 		}
 	}
 }
+
+func TestSeatingVersionIgnoresOtherClasses(t *testing.T) {
+	s := &SeatingStore{Schema: 1, Classes: map[string]SeatingClass{}}
+	s.PutRoom(SeatingRoom{ID: "r1", Name: "Room 214"})
+	s.Classes["a/1"] = SeatingClass{Room: "r1", Seats: map[string]string{}}
+	before := s.VersionFor("a/2")
+	s.Classes["a/1"] = SeatingClass{Room: "r1", Seats: map[string]string{"t1:0": "x"}}
+	if s.VersionFor("a/2") != before {
+		t.Fatal("another class's save changed this class's version")
+	}
+	s.PutRoom(SeatingRoom{ID: "r1", Name: "Renamed"})
+	if s.VersionFor("a/2") == before {
+		t.Fatal("a room change did not change the version")
+	}
+}

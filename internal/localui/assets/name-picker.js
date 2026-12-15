@@ -16,12 +16,28 @@
   let key = 'cse-picker:' + (box.dataset.pickerKey || '0');
   let picked = new Set();
   let spinning = false;
+  let usingOwn = false;
+  // Picks and tap-outs last for the day, so yesterday's round and exclusions do not carry over.
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const dayKey = () => key + ':' + today();
+  const outKey = () => 'cse-picker-in:' + key + ':' + today();
 
   function load() {
-    try { picked = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (_) { picked = new Set(); }
+    try { picked = new Set(JSON.parse(localStorage.getItem(dayKey()) || '[]')); } catch (_) { picked = new Set(); }
+    try {
+      const saved = JSON.parse(localStorage.getItem(outKey()) || '{}');
+      for (const c of chips()) if (typeof saved[c.textContent] === 'boolean') c.setAttribute('aria-pressed', String(saved[c.textContent]));
+    } catch (_) { /* start from the roster's absences */ }
   }
   function save() {
-    try { localStorage.setItem(key, JSON.stringify([...picked])); } catch (_) { /* private window: keep it in memory */ }
+    try { localStorage.setItem(dayKey(), JSON.stringify([...picked])); } catch (_) { /* private window: keep it in memory */ }
+  }
+  // Remembers every name's in/out state for today, so tapped-out students stay out after a reload.
+  function saveIn() {
+    if (usingOwn) return;
+    const state = {};
+    for (const c of chips()) state[c.textContent] = c.getAttribute('aria-pressed') === 'true';
+    try { localStorage.setItem(outKey(), JSON.stringify(state)); } catch (_) { /* private window */ }
   }
   function chips() { return [...chipsEl.querySelectorAll('[data-picker-chip]')]; }
   function inNames() { return chips().filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.textContent); }
@@ -92,6 +108,7 @@
     const c = e.target.closest('[data-picker-chip]');
     if (!c) return;
     c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    saveIn();
     refresh();
   });
   go.addEventListener('click', pick);
@@ -100,6 +117,7 @@
     picked.clear();
     save();
     for (const c of chips()) c.setAttribute('aria-pressed', 'true');
+    saveIn();
     nameEl.textContent = 'Ready?';
     refresh();
   });
@@ -108,6 +126,7 @@
     const list = own.value.split('\n').map(s => s.trim()).filter(s => s && !seen.has(s) && seen.add(s));
     if (list.length === 0) return;
     key = 'cse-picker:own';
+    usingOwn = true;
     picked.clear();
     save();
     setNames(list);

@@ -64,6 +64,8 @@
     }
     return bad;
   }
+  // Rules that cannot be checked yet because a student in them has no seat.
+  function waitingRules() { const seated = new Set(Object.values(chart.seats)); return chart.rules.filter(r => !seated.has(r.a) || (r.type !== 'front' && !seated.has(r.b))).length; }
   function pruneSeats() {
     const ids = new Set(allSeats().map(s => s.id));
     for (const k in chart.seats) if (!ids.has(k) || !byKey.has(chart.seats[k])) delete chart.seats[k];
@@ -160,7 +162,8 @@
     drawRules(bad);
     const seatCount = allSeats().length, seated = Object.keys(chart.seats).length;
     const status = $('[data-status]');
-    status.textContent = bad.length ? bad.length + (bad.length === 1 ? ' rule not met' : ' rules not met') : 'All rules met';
+    const waiting = waitingRules();
+    status.textContent = bad.length ? bad.length + (bad.length === 1 ? ' rule not met' : ' rules not met') : waiting ? waiting + (waiting === 1 ? ' rule waits' : ' rules wait') + ' for seats' : 'All rules met';
     status.classList.toggle('bad', bad.length > 0);
     const absent = students.filter(s => s.absent).length;
     $('[data-foot]').textContent = mode === 'arrange'

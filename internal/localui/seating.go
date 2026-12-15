@@ -59,11 +59,11 @@ func (h *Hub) seatingPage(w http.ResponseWriter, r *http.Request) {
 			h.home(w, 400, "Could not read the saved seating charts: "+err.Error(), "")
 			return
 		}
-		state := seatingState{Version: store.Version, Rooms: store.Rooms, Others: map[string]int{}}
+		key := workspace.SeatingClassKey(data.Instance, data.CourseID)
+		state := seatingState{Version: store.VersionFor(key), Rooms: store.Rooms, Others: map[string]int{}}
 		if state.Rooms == nil {
 			state.Rooms = []workspace.SeatingRoom{}
 		}
-		key := workspace.SeatingClassKey(data.Instance, data.CourseID)
 		for _, room := range store.Rooms {
 			for _, k := range store.UsedBy(room.ID) {
 				if k != key {
@@ -137,16 +137,17 @@ func (h *Hub) seatingSavePost(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusInternalServerError, "Could not read the saved seating charts: "+err.Error())
 		return
 	}
-	if in.Version != store.Version {
-		fail(http.StatusConflict, "Seating charts changed somewhere else after this page opened, so nothing was saved. Reload the page and make your change again.")
+	key := workspace.SeatingClassKey(data.Instance, data.CourseID)
+	if in.Version != store.VersionFor(key) {
+		fail(http.StatusConflict, "Not saved: this class or the room it uses changed in another window. Your chart is still on this page; copy anything you need before you reload.")
 		return
 	}
 	store.PutRoom(in.Room)
-	store.Classes[workspace.SeatingClassKey(data.Instance, data.CourseID)] = in.Chart
+	store.Classes[key] = in.Chart
 	if err := store.Save(); err != nil {
 		fail(http.StatusInternalServerError, "Could not save the seating chart; check file access.")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"version": store.Version})
+	_ = json.NewEncoder(w).Encode(map[string]string{"version": store.VersionFor(key)})
 }

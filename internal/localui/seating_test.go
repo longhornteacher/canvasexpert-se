@@ -30,7 +30,7 @@ func TestSeatingChartPageAndSave(t *testing.T) {
 	if err := json.Unmarshal([]byte(html.UnescapeString(m[1])), &state); err != nil {
 		t.Fatal(err)
 	}
-	if len(state.Students) != 2 || state.Chart != nil || state.Version != "" {
+	if len(state.Students) != 2 || state.Chart != nil || state.Version == "" {
 		t.Fatalf("state = %+v", state)
 	}
 
@@ -47,7 +47,7 @@ func TestSeatingChartPageAndSave(t *testing.T) {
 	if res := save("", map[string]string{"t1:0": "https://school.example/999"}, h.origin); res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("student from another class = %d", res.StatusCode)
 	}
-	res := save("", map[string]string{"t1:0": ana, "t1:1": bo}, h.origin)
+	res := save(state.Version, map[string]string{"t1:0": ana, "t1:1": bo}, h.origin)
 	var out map[string]string
 	_ = json.NewDecoder(res.Body).Decode(&out)
 	if res.StatusCode != http.StatusOK || out["version"] == "" {
@@ -61,7 +61,7 @@ func TestSeatingChartPageAndSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	chart := store.Classes[workspace.SeatingClassKey("https://school.example", 11)]
-	if chart.Seats["t1:0"] != ana || len(chart.Rules) != 1 || store.Version != out["version"] {
+	if chart.Seats["t1:0"] != ana || len(chart.Rules) != 1 || store.VersionFor(workspace.SeatingClassKey("https://school.example", 11)) != out["version"] {
 		t.Fatalf("saved chart = %+v", chart)
 	}
 	if body := hubGet(h, "/tools/seating?course=11").Body.String(); !strings.Contains(body, "Room 214") {
