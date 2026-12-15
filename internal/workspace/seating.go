@@ -23,7 +23,7 @@ const (
 
 // SeatingSeats is how many students each kind of furniture seats. Desk and
 // door are landmarks with no seats.
-var SeatingSeats = map[string]int{"quad": 4, "pair": 2, "single": 1, "six": 6, "row4": 4, "desk": 0, "door": 0}
+var SeatingSeats = map[string]int{"quad": 4, "tri": 3, "pair": 2, "single": 1, "six": 6, "row4": 4, "desk": 0, "door": 0}
 
 var (
 	seatingID      = regexp.MustCompile(`^[a-z0-9]{1,16}$`)

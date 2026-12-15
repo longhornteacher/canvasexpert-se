@@ -40,7 +40,7 @@ type seatingSave struct {
 
 func init() {
 	register(
-		page{Path: "/tools/seating", Template: "tools_seating", Scripts: []string{"appearance.js", "seating.js"},
+		page{Path: "/tools/seating", Template: "tools_seating", Scripts: []string{"appearance.js", "seating-layouts.js", "seating.js"},
 			Nav:    []navSlot{{Primary: "Cool tools", Label: "Seating chart", Order: 42}},
 			Handle: (*Hub).seatingPage},
 		page{Path: "/tools/seating/save", Methods: []string{http.MethodPost}, Handle: (*Hub).seatingSavePost},

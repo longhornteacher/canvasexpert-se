@@ -22,14 +22,14 @@
 <section class="card seating-only-arrange">
 <h2>Add furniture</h2>
 <div class="seating-add" data-add>
-<button type="button" data-t="quad">Table of 4</button><button type="button" data-t="pair">Pair</button><button type="button" data-t="single">Single desk</button>
+<button type="button" data-t="quad">Table of 4</button><button type="button" data-t="tri">Table of 3</button><button type="button" data-t="pair">Pair</button><button type="button" data-t="single">Single desk</button>
 <button type="button" data-t="six">Table of 6</button><button type="button" data-t="row4">Long table</button><button type="button" data-t="desk">My desk</button>
 <button type="button" data-t="door">Door</button>
 </div>
 <p class="picker-hint">Drag anything to move it, or select it and use the arrow keys. A selected table can turn ⟳ or be removed ✕.</p>
-<h2>Start from</h2>
-<div class="seating-seg" data-presets><button type="button" data-p="groups">Groups</button><button type="button" data-p="pairs">Pairs</button><button type="button" data-p="rows">Rows</button><button type="button" data-p="u">U-shape</button></div>
-<p class="picker-hint">Replaces this room's furniture with a starting layout you can move around.</p>
+<h2>Start from a layout</h2>
+<p class="picker-hint">Sized for this class. Picking one replaces this room's furniture; you can move everything after.</p>
+<div class="seating-presets" data-presets></div>
 </section>
 <section class="card seating-only-seats">
 <h2>Seating rules</h2>
@@ -73,5 +73,6 @@
 {{end}}
 </main>
 {{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}
+<script src="/_cse/seating-layouts.js" defer></script>
 <script src="/_cse/seating.js" defer></script>
 </html>

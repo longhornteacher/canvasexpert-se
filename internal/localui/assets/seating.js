@@ -2,9 +2,9 @@
   'use strict';
   const app = document.querySelector('[data-seating]');
   if (!app) return;
-  const W = 1000, H = 640, SW = 92, SH = 42, G = 6, P = 9, SNAP = 10;
-  const SEATS = {quad: [2, 2], pair: [2, 1], single: [1, 1], six: [3, 2], row4: [4, 1]};
-  const LANDMARK = {desk: [150, 70], door: [20, 90]};
+  const L = window.SeatingLayouts;
+  const {W, H, SW, SH, G, P, SEATS, dims, seatsOf} = L;
+  const SNAP = 10;
   const LABEL = {desk: 'My desk', door: 'Door'};
   const $ = s => app.querySelector(s);
   const room = $('[data-room]');
@@ -24,22 +24,6 @@
     return 't' + (n + 1);
   }
   function current() { return rooms.find(r => r.id === chart.room); }
-  function dims(it) {
-    if (SEATS[it.type]) {
-      const [c, r] = SEATS[it.type]; const cols = it.rot ? r : c, rows = it.rot ? c : r;
-      return {cols, rows, w: P * 2 + cols * SW + (cols - 1) * G, h: P * 2 + rows * SH + (rows - 1) * G};
-    }
-    const [w, h] = LANDMARK[it.type];
-    return it.rot ? {w: h, h: w} : {w, h};
-  }
-  function seatsOf(it) {
-    if (!SEATS[it.type]) return [];
-    const d = dims(it), out = [];
-    for (let r = 0; r < d.rows; r++) for (let c = 0; c < d.cols; c++) {
-      out.push({id: it.id + ':' + (r * d.cols + c), x: it.x + P + c * (SW + G), y: it.y + P + r * (SH + G), c, r, it});
-    }
-    return out;
-  }
   const allSeats = () => current().items.flatMap(seatsOf);
   function clamp(it) {
     const d = dims(it);
@@ -48,43 +32,21 @@
   }
 
   // Starting layouts sized for this class.
-  function grid(type, count, cols, top, rot) {
-    const items = [];
-    const d = dims({type, rot});
-    const rows = Math.ceil(count / cols);
-    const gy = Math.max(16, (H - top - 100 - rows * d.h) / (rows + 1));
-    for (let i = 0; i < count; i++) {
-      const row = Math.floor(i / cols), inRow = Math.min(cols, count - row * cols), col = i % cols;
-      const gx = (W - inRow * d.w) / (inRow + 1);
-      items.push({type, rot: !!rot, x: gx + col * (d.w + gx), y: top + gy + row * (d.h + gy)});
-    }
-    return items;
-  }
+  // New tables get new names, so seats other classes had on the old furniture
+  // are let go rather than landing on a different table.
   function preset(name) {
-    const n = Math.max(students.length, 1);
-    let items;
-    if (name === 'pairs') items = grid('pair', Math.ceil(n / 2), 5, 60);
-    else if (name === 'rows') items = grid('pair', Math.ceil(n / 2), 4, 60);
-    else if (name === 'u') {
-      items = [];
-      const arm = Math.min(5, Math.ceil(Math.ceil(n / 2) / 3));
-      for (let i = 0; i < arm; i++) { items.push({type: 'pair', rot: true, x: 40, y: 70 + i * 104}, {type: 'pair', rot: true, x: 870, y: 70 + i * 104}); }
-      const bottom = Math.max(0, Math.ceil(n / 2) - arm * 2);
-      grid('pair', bottom, Math.max(bottom, 1), 0).forEach(it => { it.y = 70 + arm * 104 - 10; if (it.y > H - 60) it.y = H - 60; items.push(it); });
-    } else items = grid('quad', Math.ceil(n / 4), 4, 60);
-    items.push({type: 'desk', x: 800, y: 560}, {type: 'door', x: 0, y: 520});
-    const r = {id: chart && chart.room ? chart.room : rid(), name: '', items: []};
-    for (const it of items) { it.id = nextItemID(r); clamp(it); r.items.push(it); }
-    return r.items;
+    const r = {items: current() ? [...current().items] : []}, start = r.items.length;
+    for (const it of L.make(name, students.length)) { it.id = nextItemID(r); r.items.push(it); }
+    return r.items.slice(start);
   }
 
   if (!chart) {
     const r = rooms[0] || {id: rid(), name: 'My room', items: []};
     if (!rooms[0]) rooms.push(r);
     chart = {room: r.id, seats: {}, locked: [], rules: []};
-    if (!r.items.length) r.items = preset('groups');
+    if (!r.items.length) r.items = preset('quad');
   }
-  if (!current()) { const r = {id: chart.room, name: 'My room', items: []}; rooms.push(r); r.items = preset('groups'); }
+  if (!current()) { const r = {id: chart.room, name: 'My room', items: []}; rooms.push(r); r.items = preset('quad'); }
 
   // Rules work from where seats are in the room, not from labels.
   function centers() { const m = {}; for (const s of allSeats()) m[s.id] = {x: s.x + SW / 2, y: s.y + SH / 2, t: s.it.id}; return m; }
@@ -253,7 +215,7 @@
     if (dirty && !confirm('Switch rooms? Changes you have not saved will be lost.')) { drawRoomBar(); return; }
     if (roomSelect.value === '+') {
       const r = {id: rid(), name: 'Room ' + (rooms.length + 1), items: []};
-      rooms.push(r); chart.room = r.id; r.items = preset('groups');
+      rooms.push(r); chart.room = r.id; r.items = preset('quad');
     } else chart.room = roomSelect.value;
     chart.seats = {};
     sel = null; picked = null;
@@ -425,12 +387,37 @@
     r.items.push(it); sel = it.id;
     changed(); draw();
   });
-  $('[data-presets]').addEventListener('click', e => {
+  // Starting layouts as small pictures, drawn for this class's size.
+  const presetBox = $('[data-presets]');
+  for (const l of L.list) {
+    const items = L.make(l.id, students.length), seats = items.reduce((n, it) => n + seatsOf({...it, id: 'p'}).length, 0);
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.p = l.id;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('aria-hidden', 'true');
+    const add = (x, y, w, h, cls) => { const e = document.createElementNS(svg.namespaceURI, 'rect'); e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('width', w); e.setAttribute('height', h); e.setAttribute('rx', 8); e.setAttribute('class', cls); svg.append(e); };
+    add(300, 0, 400, 22, 'pv-board');
+    for (const it of items) {
+      const d = dims(it);
+      if (!SEATS[it.type]) { add(it.x, it.y, d.w, d.h, 'pv-mark'); continue; }
+      add(it.x, it.y, d.w, d.h, 'pv-table');
+      for (const st of seatsOf({...it, id: 'p'})) add(st.x, st.y, SW, SH, 'pv-seat');
+    }
+    const name = document.createElement('strong'); name.textContent = l.name;
+    const fit = document.createElement('small');
+    fit.textContent = seats + ' seats';
+    if (seats < students.length) { fit.textContent = 'Only ' + seats + ' seats'; fit.className = 'short'; }
+    b.setAttribute('aria-label', l.name + ', ' + fit.textContent);
+    b.append(svg, name, fit);
+    presetBox.append(b);
+  }
+  presetBox.addEventListener('click', e => {
     const b = e.target.closest('[data-p]');
     if (!b) return;
-    if (!confirm('Replace the furniture in ' + (current().name || 'this room') + ' with a starting layout?')) return;
+    const n = others[current().id] || 0;
+    if (!confirm('Replace the furniture in ' + (current().name || 'this room') + ' with this layout and seat the class again?' + (n ? ' The ' + n + (n === 1 ? ' other class' : ' other classes') + ' using this room will need new seats too.' : ''))) return;
     current().items = preset(b.dataset.p);
-    sel = null; pruneSeats(); changed(); draw();
+    chart.seats = {}; sel = null; shuffle();
   });
   app.querySelector('.seating-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; sel = null; picked = null; draw(); } });
   for (const b of app.querySelectorAll('[data-v]')) b.addEventListener('click', () => { view = b.dataset.v; draw(); });

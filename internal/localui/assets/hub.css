@@ -301,3 +301,12 @@ h1,h2,h3,.hub-brand{font-family:var(--wb-heading)}.course-edge,.workbench-decora
   .seating-seat.conflict, .seating-seat.picked { background: #fff !important; outline: 0 !important; }
   .seating-table, .seating-seat, .seating-mark { box-shadow: none !important; }
 }
+.seating-presets { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; margin-top: .5rem; }
+.seating-presets button { margin: 0; padding: .35rem .35rem .3rem; display: flex; flex-direction: column; align-items: stretch; gap: .15rem; text-align: center; font-size: .82rem; line-height: 1.15; }
+.seating-presets svg { width: 100%; height: auto; display: block; border-radius: 4px; background: var(--surface-soft, #f4f4f0); }
+.seating-presets small { font-weight: 400; opacity: .8; }
+.seating-presets small.short { color: var(--wb-danger, #b42318); opacity: 1; font-weight: 600; }
+.seating-presets .pv-board { fill: currentColor; opacity: .55; }
+.seating-presets .pv-table { fill: var(--wb-course-1, #cfe3d6); stroke: currentColor; stroke-width: 4; stroke-opacity: .35; }
+.seating-presets .pv-seat { fill: var(--wb-surface, #fff); stroke: currentColor; stroke-width: 3; stroke-opacity: .3; }
+.seating-presets .pv-mark { fill: none; stroke: currentColor; stroke-width: 5; stroke-dasharray: 14 10; opacity: .5; }

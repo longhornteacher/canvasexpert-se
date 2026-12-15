@@ -60,7 +60,7 @@ func TestSeatingChartsFollowTeacherAuthorityAndStayConsistent(t *testing.T) {
 }
 
 func TestSeatingValidationRejectsBadCharts(t *testing.T) {
-	room := SeatingRoom{ID: "r1", Name: "Room", Items: []SeatingItem{{ID: "t1", Type: "pair", X: 0, Y: 0}}}
+	room := SeatingRoom{ID: "r1", Name: "Room", Items: []SeatingItem{{ID: "t1", Type: "pair", X: 0, Y: 0}, {ID: "t2", Type: "tri", X: 300, Y: 0}}}
 	students := map[string]bool{"a/1": true, "a/2": true}
 	for name, bad := range map[string]SeatingRoom{
 		"no name":     {ID: "r1", Items: room.Items},
@@ -73,8 +73,12 @@ func TestSeatingValidationRejectsBadCharts(t *testing.T) {
 			t.Errorf("room %s accepted", name)
 		}
 	}
+	if err := ValidateClass(SeatingClass{Room: "r1", Seats: map[string]string{"t2:2": "a/1"}}, room, students); err != nil {
+		t.Fatalf("seat at a table of 3 refused: %v", err)
+	}
 	for name, bad := range map[string]SeatingClass{
 		"seat past table": {Room: "r1", Seats: map[string]string{"t1:2": "a/1"}},
+		"past table of 3": {Room: "r1", Seats: map[string]string{"t2:3": "a/1"}},
 		"unknown table":   {Room: "r1", Seats: map[string]string{"t9:0": "a/1"}},
 		"stranger":        {Room: "r1", Seats: map[string]string{"t1:0": "x/9"}},
 		"two seats":       {Room: "r1", Seats: map[string]string{"t1:0": "a/1", "t1:1": "a/1"}},

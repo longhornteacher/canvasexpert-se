@@ -318,7 +318,7 @@
   color: #111111;
 }
 /* Pop-styled buttons, links, inputs, and collapsible setup boxes across workbench pages */
-:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill):not(.picker-chip):not(.picker-go):not(.seating-lock):not(.seating-rule-del):not(.seating-chip):not(.seating-mode button):not(.seating-ctl button),
+:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill):not(.picker-chip):not(.picker-go):not(.seating-lock):not(.seating-rule-del):not(.seating-chip):not(.seating-mode button):not(.seating-ctl button):not(.seating-presets button),
 :root[data-skin="pop"] .workbench a.go {
   background: #ffd600;
   color: #111111;
@@ -749,3 +749,11 @@
   :root[data-skin="pop"] .seating-seat.conflict { background: #fff !important; }
 }
 :root[data-skin="pop"] .seating-ctl button { background: #fff9eb; color: #111111; border: .25cqw solid #111111; box-shadow: .2cqw .2cqw 0 #111111; }
+:root[data-skin="pop"] .workbench .seating-presets button { background: #fffdf7; color: #111111; border: 3px solid #111111; border-radius: 14px; box-shadow: 3px 3px 0 #111111; font-family: inherit; font-weight: 800; }
+:root[data-skin="pop"] .workbench .seating-presets button:hover { background: #c8ff2e; }
+:root[data-skin="pop"] .seating-presets svg { background: #ffd600; border: 2px solid #111111; }
+:root[data-skin="pop"] .seating-presets .pv-board { fill: #111111; opacity: 1; }
+:root[data-skin="pop"] .seating-presets .pv-table { fill: #ff5fb7; stroke: #111111; stroke-opacity: 1; stroke-width: 6; }
+:root[data-skin="pop"] .seating-presets .pv-seat { fill: #fff9eb; }
+:root[data-skin="pop"] .seating-presets small { color: #111111; }
+:root[data-skin="pop"] .seating-presets small.short { color: #c0003c; }
