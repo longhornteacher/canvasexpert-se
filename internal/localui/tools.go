@@ -15,6 +15,8 @@ import (
 type pickerName struct {
 	Name   string
 	Absent bool
+	// Key is the student's cross-PC identity (Canvas origin and user ID).
+	Key string
 }
 
 // classToolData is what every Cool tools page gets: course tabs and the
@@ -29,49 +31,61 @@ type classToolData struct {
 	HasCourses  bool
 	Names       []pickerName
 	AbsentCount int
+	Instance    string
 }
 
 func init() {
 	register(
 		page{Path: "/tools/names", Template: "tools_names", Scripts: []string{"appearance.js", "name-picker.js"},
-			Nav:    []navSlot{{Primary: "Cool tools", Label: "Name picker", Order: 40}},
-			Handle: func(h *Hub, w http.ResponseWriter, r *http.Request) { h.classToolPage(w, r, "/tools/names", "tools_names") }},
+			Nav: []navSlot{{Primary: "Cool tools", Label: "Name picker", Order: 40}},
+			Handle: func(h *Hub, w http.ResponseWriter, r *http.Request) {
+				h.classToolPage(w, r, "/tools/names", "tools_names")
+			}},
 		page{Path: "/tools/teams", Template: "tools_teams", Scripts: []string{"appearance.js", "team-builder.js"},
-			Nav:    []navSlot{{Primary: "Cool tools", Label: "Team builder", Order: 41}},
-			Handle: func(h *Hub, w http.ResponseWriter, r *http.Request) { h.classToolPage(w, r, "/tools/teams", "tools_teams") }},
+			Nav: []navSlot{{Primary: "Cool tools", Label: "Team builder", Order: 41}},
+			Handle: func(h *Hub, w http.ResponseWriter, r *http.Request) {
+				h.classToolPage(w, r, "/tools/teams", "tools_teams")
+			}},
 	)
 }
 
 // classToolPage serves a Cool tools page for the chosen active course.
 func (h *Hub) classToolPage(w http.ResponseWriter, r *http.Request, path, name string) {
+	if data, ok := h.loadClassTool(w, r, path); ok {
+		h.render(w, 200, tmpl(name), data)
+	}
+}
+
+// loadClassTool reads the chosen course's names for a Cool tools page. It
+// writes the error response itself and reports false when there is none.
+func (h *Hub) loadClassTool(w http.ResponseWriter, r *http.Request, path string) (classToolData, bool) {
 	if h.needWorkspace(w) {
-		return
+		return classToolData{}, false
 	}
 	config, _, err := h.readConfig()
 	if err != nil {
 		h.home(w, 400, "Could not read context/courses.md.", "")
-		return
+		return classToolData{}, false
 	}
 	raw := r.URL.Query().Get("course")
 	course, selected := selectedCourse(config, raw)
 	if !selected && raw != "" {
 		http.Error(w, "Active course not found", http.StatusNotFound)
-		return
+		return classToolData{}, false
 	}
-	data := classToolData{Appearance: appearanceFor(h.root, h.secret), Path: path, CourseID: course.ID, CourseName: course.Nickname, HasCourses: selected}
+	data := classToolData{Appearance: appearanceFor(h.root, h.secret), Path: path, Instance: config.Instance, CourseID: course.ID, CourseName: course.Nickname, HasCourses: selected}
 	for _, active := range config.Courses {
 		if active.Current {
 			data.Tabs = append(data.Tabs, courseTab{ID: active.ID, Name: active.Nickname, Selected: active.ID == course.ID})
 		}
 	}
 	if !selected {
-		h.render(w, 200, tmpl(name), data)
-		return
+		return data, true
 	}
 	rosters, err := workspace.ReadRosters(h.root)
 	if err != nil {
 		h.home(w, 400, "Could not read the saved course rosters.", "")
-		return
+		return classToolData{}, false
 	}
 	// Same refresh rule as Students: once per course each hub session.
 	if !h.loaded[course.ID] {
@@ -81,13 +95,13 @@ func (h *Hub) classToolPage(w http.ResponseWriter, r *http.Request, path, name s
 		}
 		h.loaded[course.ID] = true
 		if err != nil {
-			data.Message = err.Error() + " Using the last saved class list, if there is one."
+			data.Message = strings.TrimRight(err.Error(), ".") + ". Using the last saved class list, if there is one."
 		}
 	}
 	students, err := workspace.OpenStudents(h.root)
 	if err != nil {
 		h.home(w, 400, "Could not read the student table.", "")
-		return
+		return classToolData{}, false
 	}
 	members := rosterFor(rosters, config.Instance, course.ID).Members
 	var roster []workspace.Student
@@ -100,7 +114,7 @@ func (h *Hub) classToolPage(w http.ResponseWriter, r *http.Request, path, name s
 	absences, _ := workspace.OpenAbsences(h.root)
 	names := pickerNames(roster)
 	for i, v := range roster {
-		row := pickerName{Name: names[i]}
+		row := pickerName{Name: names[i], Key: workspace.ContactKey(v)}
 		if absences != nil {
 			for _, d := range absences.Dates(v.Instance, v.Ref) {
 				if d == today {
@@ -112,7 +126,7 @@ func (h *Hub) classToolPage(w http.ResponseWriter, r *http.Request, path, name s
 		data.Names = append(data.Names, row)
 	}
 	sort.SliceStable(data.Names, func(i, j int) bool { return strings.ToLower(data.Names[i].Name) < strings.ToLower(data.Names[j].Name) })
-	h.render(w, 200, tmpl(name), data)
+	return data, true
 }
 
 // pickerNames returns the name each student goes by, adding a last initial

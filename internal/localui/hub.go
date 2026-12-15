@@ -154,7 +154,7 @@ func (h *Hub) checkPost(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	limit := int64(16 << 10)
-	if r.URL.Path == "/students" || r.URL.Path == "/grading" {
+	if r.URL.Path == "/students" || r.URL.Path == "/grading" || r.URL.Path == "/tools/seating/save" {
 		limit = 256 << 10
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)

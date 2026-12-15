@@ -318,7 +318,7 @@
   color: #111111;
 }
 /* Pop-styled buttons, links, inputs, and collapsible setup boxes across workbench pages */
-:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill):not(.picker-chip):not(.picker-go),
+:root[data-skin="pop"] .workbench button:not(.course-pick-btn):not(.aliases-switch):not(.scope-all-btn):not(.btn-copy):not(.btn-refresh-reviews):not(.filter-pill):not(.pill):not(.picker-chip):not(.picker-go):not(.seating-lock):not(.seating-rule-del):not(.seating-chip):not(.seating-mode button):not(.seating-ctl button),
 :root[data-skin="pop"] .workbench a.go {
   background: #ffd600;
   color: #111111;
@@ -699,3 +699,53 @@
 :root[data-skin="pop"] .team-card:nth-child(3n+1) { background: #ff5fb7; }
 :root[data-skin="pop"] .team-card:nth-child(3n+2) { background: #c8ff2e; }
 :root[data-skin="pop"] .team-card:nth-child(3n+3) { background: #4ce0ff; }
+
+/* Seating chart */
+:root[data-skin="pop"] .seating-roombar label { color: #111111; font-weight: 800; }
+:root[data-skin="pop"] .seating-roombar select,
+:root[data-skin="pop"] .seating-roombar input,
+:root[data-skin="pop"] .seating-ruleform select,
+:root[data-skin="pop"] .seating-ruleform input { background: #fffdf7; color: #111111; border: 2.5px solid #111111; border-radius: 999px; padding: .3rem .7rem; }
+:root[data-skin="pop"] .seating-rail h2 { color: #111111; }
+:root[data-skin="pop"] .seating-mode { border: 3px solid #111111; box-shadow: 3px 3px 0 #111111; }
+:root[data-skin="pop"] .seating-mode button { background: #fffdf7; color: #111111; font-weight: 900; }
+:root[data-skin="pop"] .seating-mode button + button { border-left: 3px solid #111111; }
+:root[data-skin="pop"] .seating-mode button[aria-pressed="true"] { background: #ff5fb7; }
+:root[data-skin="pop"] .workbench .seating-add button:nth-child(3n+1) { background: #ff5fb7; }
+:root[data-skin="pop"] .workbench .seating-add button:nth-child(3n+2) { background: #c8ff2e; }
+:root[data-skin="pop"] .workbench .seating-add button:nth-child(3n+3) { background: #4ce0ff; }
+:root[data-skin="pop"] .workbench .seating-seg button[aria-pressed="true"] { background: #ffd600; }
+:root[data-skin="pop"] .workbench .seating-seg button[aria-pressed="false"] { background: #fffdf7; }
+:root[data-skin="pop"] .seating-status { background: #c8ff2e; color: #111111; border: 2.5px solid #111111; font-weight: 800; }
+:root[data-skin="pop"] .seating-status.bad { background: #ff5fb7; }
+:root[data-skin="pop"] .seating-saved, :root[data-skin="pop"] .seating .picker-hint { color: #2c2c2c; }
+:root[data-skin="pop"] .seating-room { background-color: #ffd600; border: 3.5px solid #111111; border-radius: 22px; box-shadow: 5px 5px 0 #111111; }
+:root[data-skin="pop"] .seating-room.arrange { background-image: radial-gradient(#11111122 1.2px, transparent 1.3px); }
+:root[data-skin="pop"] .seating-room:fullscreen { background: #ffd600 url('/_cse/pop-bg.jpg') center center / cover no-repeat; border: 0; box-shadow: none; }
+:root[data-skin="pop"] .seating-board { background: #111111; color: #ffd600; font-family: "Cooper Black", "Arial Rounded MT Bold", Georgia, serif; }
+:root[data-skin="pop"] .seating-table { border: .32cqw solid #111111; border-radius: 1.6cqw; box-shadow: .4cqw .4cqw 0 #111111; }
+:root[data-skin="pop"] .seating-table.c0 { background: #ff5fb7; }
+:root[data-skin="pop"] .seating-table.c1 { background: #c8ff2e; }
+:root[data-skin="pop"] .seating-table.c2 { background: #4ce0ff; }
+:root[data-skin="pop"] .seating-mark { background: #fff9eb; color: #111111; border: .3cqw solid #111111; font-weight: 800; }
+:root[data-skin="pop"] .seating-mark.desk { box-shadow: .4cqw .4cqw 0 #111111; }
+:root[data-skin="pop"] .seating-mark.door { background: transparent; border-style: dashed; }
+:root[data-skin="pop"] .seating-seat { background: #fffdf7; color: #111111; border: .25cqw solid #111111; font-weight: 800; }
+:root[data-skin="pop"] .seating-seat.empty { background: transparent; border-style: dashed; }
+:root[data-skin="pop"] .seating-seat.conflict { background: #ff3b5c; }
+:root[data-skin="pop"] .seating-seat.locked { box-shadow: inset 0 0 0 .35cqw #ffd600; }
+:root[data-skin="pop"] .seating-room.arrange .seating-seat { background: #fffdf7cc; }
+:root[data-skin="pop"] .seating-ghost { background: #ffd600; color: #111111; border: 2.5px solid #111111; box-shadow: 3px 3px 0 #111111; }
+:root[data-skin="pop"] .seating-chip { background: #fffdf7; color: #111111; border: 2.5px dashed #111111; font-weight: 800; }
+:root[data-skin="pop"] .seating-rule { background: #fffdf7; color: #111111; border: 2.5px solid #111111; border-radius: 14px; font-weight: 700; }
+:root[data-skin="pop"] .seating-rule.bad { background: #ffd1e8; }
+:root[data-skin="pop"] .seating-tag { border: 2px solid #111111; color: #111111; }
+:root[data-skin="pop"] .seating-tag.apart { background: #ff5fb7; }
+:root[data-skin="pop"] .seating-tag.front { background: #4ce0ff; }
+:root[data-skin="pop"] .seating-tag.together { background: #c8ff2e; }
+:root[data-skin="pop"] .seating-room:fullscreen .seating-seat.conflict { background: #fffdf7; }
+@media print {
+  :root[data-skin="pop"] .seating-room, :root[data-skin="pop"] .seating-table.c0, :root[data-skin="pop"] .seating-table.c1, :root[data-skin="pop"] .seating-table.c2 { background: #fff !important; box-shadow: none !important; }
+  :root[data-skin="pop"] .seating-seat.conflict { background: #fff !important; }
+}
+:root[data-skin="pop"] .seating-ctl button { background: #fff9eb; color: #111111; border: .25cqw solid #111111; box-shadow: .2cqw .2cqw 0 #111111; }

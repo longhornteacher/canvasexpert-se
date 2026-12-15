@@ -123,6 +123,7 @@ Anything meant to outlive a session is stored in its durable home and can be fou
 |---|---|
 | Student table, aliases and private settings | `.cse/students.csv` |
 | Parent and student contact details | `.cse/student-contacts.json` |
+| Seating charts: rooms, seats and private seating rules (WebUI only) | `.cse/seating.json` |
 | Course rosters | `.cse/rosters.json` |
 | Courses, student notes | `context/courses.md`, `context/students.md` |
 | Course notes, assignment expectations, reteach, grading rules, parent-update settings, school calendar | `context/…` |

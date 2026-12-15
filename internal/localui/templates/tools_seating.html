@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-appearance="{{.Appearance.Mode}}" data-skin="{{.Appearance.Skin}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seating chart</title>
+<style>{{pageCSS}}</style>
+{{hubDecoration .Appearance}}<main class="wide workbench seating-page">
+{{nav "Cool tools" "Seating chart" .Appearance}}
+{{if .Message}}<p class="error">{{.Message}}</p>{{end}}
+{{if .Tabs}}<nav class="course-tabs" aria-label="Active courses">{{range .Tabs}}<a href="{{$.Path}}?course={{.ID}}" {{if .Selected}}aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}
+{{if not .HasCourses}}<p class="card">No courses yet. <a href="/courses">Choose your courses</a> and you can seat their students here.</p>
+{{else if not .Names}}<p class="card">No students loaded for this course yet. Open <a href="/students?course={{.CourseID}}">Students</a> to bring in the class list.</p>
+{{else}}
+<div class="seating" data-seating data-chart="{{.State}}" data-secret="{{.Secret}}" data-course="{{.CourseID}}" data-mode="seats">
+<div class="seating-roombar card">
+<label>Room <select data-room-select aria-label="Room"></select></label>
+<label class="seating-roomname">Name <input data-room-name maxlength="40" aria-label="Room name"></label>
+<span class="picker-hint" data-room-shared></span>
+</div>
+<div class="seating-layout">
+<aside class="seating-rail">
+<section class="card seating-only-arrange">
+<h2>Add furniture</h2>
+<div class="seating-add" data-add>
+<button type="button" data-t="quad">Table of 4</button><button type="button" data-t="pair">Pair</button><button type="button" data-t="single">Single desk</button>
+<button type="button" data-t="six">Table of 6</button><button type="button" data-t="row4">Long table</button><button type="button" data-t="desk">My desk</button>
+<button type="button" data-t="door">Door</button>
+</div>
+<p class="picker-hint">Drag anything to move it, or select it and use the arrow keys. A selected table can turn ⟳ or be removed ✕.</p>
+<h2>Start from</h2>
+<div class="seating-seg" data-presets><button type="button" data-p="groups">Groups</button><button type="button" data-p="pairs">Pairs</button><button type="button" data-p="rows">Rows</button><button type="button" data-p="u">U-shape</button></div>
+<p class="picker-hint">Replaces this room's furniture with a starting layout you can move around.</p>
+</section>
+<section class="card seating-only-seats">
+<h2>Seating rules</h2>
+<ul class="seating-rules" data-rules></ul>
+<form class="seating-ruleform" data-ruleform>
+<select data-rule-type aria-label="Kind of rule"><option value="apart">Keep apart</option><option value="front">Near the front</option><option value="together">Keep together</option></select>
+<select data-rule-a aria-label="Student"></select>
+<select data-rule-b aria-label="Second student"></select>
+<input data-rule-why maxlength="80" placeholder="Reason (optional)" aria-label="Reason, optional">
+<button type="submit" class="secondary">Add rule</button>
+<p class="error seating-rule-error" data-rule-error hidden></p>
+</form>
+<p class="picker-hint">Only you see these. They're saved with your private student settings and never shown to students or to Claude or ChatGPT.</p>
+</section>
+<section class="card seating-only-seats">
+<h2>Not seated</h2>
+<div class="seating-tray" data-tray></div>
+<p class="picker-hint">Drag a name onto a seat, or tap a name and then a seat.</p>
+</section>
+</aside>
+<section class="card seating-main">
+<div class="seating-toolbar">
+<div class="seating-mode" role="group" aria-label="What you're doing"><button type="button" data-m="arrange" aria-pressed="false">Arrange room</button><button type="button" data-m="seats" aria-pressed="true">Seat students</button></div>
+<button type="button" class="picker-go seating-only-seats" data-shuffle>Shuffle seats</button>
+<span class="seating-status seating-only-seats" data-status></span>
+<span class="seating-sp"></span>
+<div class="seating-seg" role="group" aria-label="Point of view"><button type="button" data-v="desk" aria-pressed="false">From my desk</button><button type="button" data-v="board" aria-pressed="true">From the board</button></div>
+</div>
+<div class="seating-room" data-room aria-label="Room plan"></div>
+<div class="seating-toolbar seating-foot">
+<button type="button" data-save>Save</button>
+<span class="seating-saved" data-saved aria-live="polite"></span>
+<button type="button" class="secondary" data-print>Print</button>
+<button type="button" class="secondary" data-show>Show students</button>
+<span class="seating-sp"></span>
+<span class="picker-hint" data-foot></span>
+</div>
+</section>
+</div>
+</div>
+{{end}}
+</main>
+{{if .Appearance.Enabled}}<script src="/_cse/appearance.js" defer></script>{{end}}
+<script src="/_cse/seating.js" defer></script>
+</html>

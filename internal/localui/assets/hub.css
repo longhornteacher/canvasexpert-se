@@ -226,3 +226,78 @@ h1,h2,h3,.hub-brand{font-family:var(--wb-heading)}.course-edge,.workbench-decora
 .teams-stage:fullscreen .team-card h3 { font-size: 2rem; }
 .teams-stage:fullscreen .team-card ul { font-size: 1.6rem; }
 .team-card.landed { animation: picker-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+/* Seating chart */
+.seating { display: grid; gap: 1rem; }
+.seating-roombar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .7rem 1rem; }
+.seating-roombar label { display: flex; gap: .45rem; align-items: center; margin: 0; font-weight: 700; }
+.seating-roombar select, .seating-roombar input { margin: 0; width: auto; }
+.seating-layout { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.seating-rail { display: grid; gap: 1rem; }
+.seating-rail h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+.seating-rail h2 + .seating-seg, .seating-rail .picker-hint + h2 { margin-top: .9rem; }
+.seating[data-mode="seats"] .seating-only-arrange, .seating[data-mode="arrange"] .seating-only-seats { display: none; }
+.seating-add { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.seating-add button, .seating-seg button { margin: 0; font-size: .88rem; padding: .35rem .6rem; }
+.seating-seg { display: flex; flex-wrap: wrap; gap: .35rem; }
+.seating-seg button[aria-pressed="true"] { background: var(--nav); border-color: var(--nav-line); color: var(--nav-ink); }
+.seating-toolbar { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin-bottom: .8rem; }
+.seating-toolbar button { margin: 0; }
+.seating-foot { margin: .9rem 0 0; }
+.seating-sp { flex: 1; }
+.seating-mode { display: inline-flex; border: 1px solid var(--wb-border, var(--line)); border-radius: 999px; overflow: hidden; }
+.seating-mode button { margin: 0; border: 0; border-radius: 0; background: var(--wb-surface, var(--surface)); color: var(--wb-text, var(--ink)); font-weight: 700; padding: .45rem 1rem; }
+.seating-mode button + button { border-left: 1px solid var(--wb-border, var(--line)); }
+.seating-mode button[aria-pressed="true"] { background: var(--nav); color: var(--nav-ink); }
+.seating-status { font-weight: 700; padding: .25rem .75rem; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--wb-border, var(--line)); }
+.seating-status.bad { border-color: var(--mark-bad, #c0392b); }
+.seating-saved { font-weight: 600; color: var(--wb-muted, var(--muted)); }
+.seating-room { position: relative; width: 100%; aspect-ratio: 1000 / 640; container-type: inline-size; overflow: hidden; touch-action: none; user-select: none; background-color: var(--surface-soft); border: 1px solid var(--wb-border, var(--line)); border-radius: var(--wb-radius, .9rem); }
+.seating-room.arrange { background-image: radial-gradient(color-mix(in srgb, var(--wb-text, #111) 18%, transparent) 1.2px, transparent 1.3px); background-size: 2cqw 2cqw; }
+.seating-room:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; }
+.seating-board { position: absolute; left: 25%; width: 50%; height: 3.4%; display: flex; align-items: center; justify-content: center; border-radius: .6cqw; background: var(--wb-text, var(--ink)); color: var(--wb-surface, var(--surface)); font: 800 1.6cqw var(--wb-heading, inherit); }
+.seating-board.top { top: 1.2%; } .seating-board.bottom { bottom: 1.2%; }
+.seating-table, .seating-mark { position: absolute; border: .2cqw solid var(--wb-border, var(--line)); border-radius: 1.4cqw; background: var(--wb-surface, var(--surface)); }
+.seating-table.c0 { background: var(--wb-course-1); } .seating-table.c1 { background: var(--wb-course-2); } .seating-table.c2 { background: var(--wb-course-3); }
+.seating-mark { display: flex; align-items: center; justify-content: center; font: 700 1.5cqw system-ui, sans-serif; }
+.seating-mark.door { background: transparent; border-style: dashed; font-size: 1.1cqw; writing-mode: vertical-rl; }
+.seating-room.arrange .seating-table, .seating-room.arrange .seating-mark { cursor: grab; }
+.seating-room.arrange .sel { outline: .3cqw dashed var(--wb-text, var(--ink)); outline-offset: .5cqw; }
+.seating-room .overlap { outline: .35cqw solid var(--mark-bad, #c0392b); outline-offset: .2cqw; }
+.seating-seat { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 .4cqw; text-align: center; overflow: hidden; line-height: 1.05; font: 700 1.65cqw system-ui, sans-serif; color: var(--wb-text, var(--ink)); background: var(--wb-surface, var(--surface)); border: .18cqw solid var(--wb-border, var(--line)); border-radius: .9cqw; cursor: pointer; }
+.seating-seat.empty { background: transparent; border-style: dashed; }
+.seating-room.arrange .seating-seat { opacity: .8; border-style: dashed; pointer-events: none; }
+.seating-room.arrange .seating-lock { display: none; }
+.seating-seat.absent { opacity: .45; text-decoration: line-through; }
+.seating-seat.locked { box-shadow: inset 0 0 0 .3cqw var(--wb-accent, var(--accent)); }
+.seating-seat.conflict { background: color-mix(in srgb, var(--mark-bad, #c0392b) 35%, var(--wb-surface, #fff)); }
+.seating-seat.picked, .seating-chip.picked { outline: .3cqw solid var(--wb-focus, var(--focus)); outline-offset: .15cqw; }
+.seating-seat.target { outline: .3cqw dashed var(--wb-text, var(--ink)); outline-offset: .15cqw; }
+.seating-seat.landed { animation: picker-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.seating-lock { position: absolute; top: 0; right: .2cqw; margin: 0; padding: 0; border: 0; background: none; font-size: 1cqw; line-height: 1; opacity: .3; cursor: pointer; }
+.seating-seat.locked .seating-lock { opacity: 1; }
+.seating-ctl { position: absolute; top: -2.7cqw; right: -.4cqw; display: flex; gap: .4cqw; }
+.seating-ctl button { margin: 0; padding: 0; width: 2.5cqw; height: 2.5cqw; border-radius: 50%; font: 800 1.2cqw system-ui; line-height: 1; }
+.seating-ghost { position: fixed; z-index: 30; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg); padding: .3rem .8rem; font-weight: 800; border-radius: .7rem; background: var(--nav); color: var(--nav-ink); border: 2px solid var(--nav-line); }
+.seating-tray { display: flex; flex-wrap: wrap; gap: .35rem; min-height: 1.6rem; }
+.seating-chip { margin: 0; padding: .25rem .7rem; border-radius: 999px; font-weight: 700; border-style: dashed; }
+.seating-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.seating-rule { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .3rem .5rem; border: 1px solid var(--wb-border, var(--line)); border-radius: .7rem; font-size: .9rem; font-weight: 600; }
+.seating-rule.bad { border-color: var(--mark-bad, #c0392b); }
+.seating-tag { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: .05rem .4rem; border-radius: 999px; border: 1px solid var(--wb-border, var(--line)); }
+.seating-rule-del { margin: 0 0 0 auto; padding: 0 .3rem; border: 0; background: none; font-weight: 800; }
+.seating-ruleform { display: grid; gap: .4rem; margin-top: .6rem; }
+.seating-ruleform select, .seating-ruleform input, .seating-ruleform button { margin: 0; width: 100%; }
+.seating-rule-error { margin: 0; font-size: .85rem; }
+.seating-room:fullscreen .seating-lock, .seating-room:fullscreen .seating-ctl { display: none; }
+.seating-room:fullscreen .seating-seat.conflict, .seating-room:fullscreen .seating-seat.picked { background: var(--wb-surface, #fff); outline: 0; }
+@media (max-width: 52rem) { .seating-layout { grid-template-columns: 1fr; } }
+@media print {
+  .seating-page .hub-header, .seating-page .hub-subnav, .seating-page .course-tabs, .seating-page .seating-roombar, .seating-page .seating-rail, .seating-page .seating-toolbar, .seating-page .error { display: none !important; }
+  .seating-page, .seating-page .seating-main { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: #fff !important; }
+  .seating-layout { display: block; }
+  .seating-room { border: 1px solid #000; background: #fff !important; }
+  .seating-lock, .seating-ctl { display: none !important; }
+  .seating-seat.conflict, .seating-seat.picked { background: #fff !important; outline: 0 !important; }
+  .seating-table, .seating-seat, .seating-mark { box-shadow: none !important; }
+}
