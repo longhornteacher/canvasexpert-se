@@ -43,7 +43,7 @@ With this feature the teacher says "set up the tutor rooms" or "refresh the tuto
 
 **Playbook (all judgment):** seed `playbooks/tutor-rooms.md` covers choosing the current assignment, suggesting "Off-limits today", writing the filled settings, the review, the change summary, the browser steps, and retiring old rooms.
 
-**Browser:** only in the Claude desktop app's in-app browser, with the teacher already signed in to MagicSchool. In any other agent app, the playbook gives the teacher the filled text of each tool to paste by hand.
+**Browser:** only in the Claude desktop app's in-app browser, with the teacher already signed in to MagicSchool. In any other agent app, the agent writes the filled text of each tool for the teacher to paste by hand, shown with Copy buttons on the WebUI Tutor rooms tab.
 
 ## Files
 
@@ -109,6 +109,16 @@ student-facing directions, word for word
 
 **Drift.** If the text in MagicSchool differs from the last saved fingerprint, the teacher edited it there. Show the difference and ask which to keep. Never overwrite it silently.
 
+## WebUI
+
+The WebUI never drives MagicSchool; saving, building rooms and posting join links stay with the agent. It shows where the rooms stand, for the times the teacher has no agent open:
+
+- **Courses > Tutor rooms** (a sub-tab registered under "Courses"): read-only, from `rooms.json`. Per course: the room link, its tools, the current assignment, the active books, and when each tool was last saved. A tool is marked **out of date** when the course's `tutor_snapshot` fingerprint differs from the one it was built from, with a one-line reason ("Major 3 added").
+- **Home nudge:** when a tool is out of date, one line such as "Tutors out of date: PAP, Major 3 added", pointing to the agent ("ask CE-SE to refresh the tutors"). This is the weekly reminder in the refresh decision.
+- **Copy text:** for agent apps without the in-app browser, the agent writes each tool's filled Instructions and Knowledge to the course's tutor folder, and the Tutor rooms tab shows them with a Copy button per box. This replaces pasting long text out of chat.
+
+Not in the WebUI: the refresh approval (it stays in chat, where the agent that saves is), editing tutor masters (plain files in UserSync), and choosing the current assignment (a conversation with the agent in this version).
+
 ## Review
 
 Hermes's master text and each new tutor setup are student-facing, so they go through seed `playbooks/review.md` (fact-checker plus one combined reviewer) before the first build. A refresh that only changes facts gets the fact-checker alone: directions match Canvas word for word, and dates, links and points match.
@@ -121,7 +131,8 @@ Hermes's master text and each new tutor setup are student-facing, so they go thr
 4. Seed playbook `playbooks/tutor-rooms.md` and the `rooms.json` shape in the format reference.
 5. First build in the teacher's account: both rooms inactive; settle the open MagicSchool questions.
 6. Teacher preview, turn on, post join links, retire old rooms.
-7. Update `internal/localui/capabilities.go` and [engine-capabilities.md](engine-capabilities.md), keeping local tests separate from the live MagicSchool run.
+7. WebUI Tutor rooms tab, Home nudge and copy text, built against the `rooms.json` the live build produced.
+8. Update `internal/localui/capabilities.go` and [engine-capabilities.md](engine-capabilities.md), keeping local tests separate from the live MagicSchool run.
 
 ## Live check
 
