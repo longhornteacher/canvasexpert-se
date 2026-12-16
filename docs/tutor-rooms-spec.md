@@ -20,7 +20,7 @@ With this feature the teacher says "set up the tutor rooms" or "refresh the tuto
 | Student tutors | TEACHER SETTINGS filled from one current assignment the teacher picks per course. |
 | Tutor masters | Move from the teacher's OneDrive "Portable Tutors - Generic" folder into UserSync `tutors/`. |
 | Who builds | CE-SE does everything in the in-app browser: rooms, tools, settings, room status, and posting the join link in Canvas. The MagicSchool MCP connector is not approved for the district. |
-| Joining | The room's join link or code is posted in that Canvas course. No roster, name or email passes through the agent. |
+| Joining | The room's join link or code is posted in that Canvas course, as the teacher does today (student.magicschool.ai plus a room code). No roster, name or email passes through the agent. MagicSchool assignments (the Canvas LTI assignment picker) are not used; only rooms and their tools. |
 | Evidence indexes | Try a file upload through the browser; if it is unreliable, paste the index text into Callimachus's Knowledge box. |
 | Old rooms | Once the new rooms are live, CE-SE sets the old single-tutor rooms inactive, with the teacher's confirmation. Their history stays. |
 | Refresh | Offered after CE-SE's own Canvas writes for the course, and when the teacher asks or once a week if Canvas changed since the last push. |
@@ -140,4 +140,4 @@ Done when both rooms were built and previewed by the teacher, one refresh after 
 
 ## Outside this slice
 
-The MagicSchool MCP connector (not approved for the district); other tutor platforms (the masters stay platform-neutral, so paste-by-hand works anywhere); filling the student tutors per student or per accommodation; reading student chats or flags; Pinakes and Vygotsky as room tools (they are teacher-facing).
+The MagicSchool MCP connector (not approved for the district); MagicSchool assignments through the district's Edlink LTI 1.3 tool (installed, with a student-visible "MagicSchool" course tab in both ELA7 courses, checked 2026-12-16; the tab is left as it is); other tutor platforms (the masters stay platform-neutral, so paste-by-hand works anywhere); filling the student tutors per student or per accommodation; reading student chats or flags; Pinakes and Vygotsky as room tools (they are teacher-facing).
