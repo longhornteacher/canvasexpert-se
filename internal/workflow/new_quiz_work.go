@@ -239,10 +239,16 @@ func (s *Service) downloadNewQuizFiles(ctx context.Context, sessions *quizSessio
 	if participantSessionID != "" {
 		grading = read.Result
 	}
-	result := append([]domain.WrittenFile(nil), row.Files...)
+	return s.saveAndMergeNewQuizFiles(ctx, relDir, studentRef, attempt, row.Files, files), grading
+}
+
+func (s *Service) saveAndMergeNewQuizFiles(ctx context.Context, relDir, studentRef string, attempt int, existing []domain.WrittenFile, files []canvas.NewQuizFile) []domain.WrittenFile {
+	result := append([]domain.WrittenFile(nil), existing...)
 	used := make([]bool, len(result))
+	seenItem := map[string]bool{}
 	nameCounts := map[string]int{}
 	for _, f := range files {
+		seenItem[f.ItemID] = true
 		base := workspace.SafeFilename(path.Base(strings.ReplaceAll(f.Name, "\\", "/")))
 		nameCounts[base]++
 		item := s.saveNewQuizFile(ctx, relDir, studentRef, attempt, f, nameCounts[base])
@@ -255,9 +261,20 @@ func (s *Service) downloadNewQuizFiles(ctx context.Context, sessions *quizSessio
 		}
 		if !replaced {
 			result = append(result, item)
+			used = append(used, true)
 		}
 	}
-	return result, grading
+	if len(seenItem) > 0 {
+		kept := result[:0]
+		for i, f := range result {
+			if !used[i] && seenItem[f.ItemID] {
+				continue
+			}
+			kept = append(kept, f)
+		}
+		result = kept
+	}
+	return result
 }
 
 // saveNewQuizFile saves one answer file. A positive declared size is checked

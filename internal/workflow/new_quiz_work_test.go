@@ -258,3 +258,34 @@ func TestNewQuizResponsesPairAnAnswerUnderAnEditedQuestionsEarlierItem(t *testin
 		t.Fatalf("a current attempt must keep its own item: %#v", late)
 	}
 }
+
+func TestSaveAndMergeNewQuizFilesHandlesMultipleUploadsPerItem(t *testing.T) {
+	s, server := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/p1":
+			_, _ = w.Write([]byte("page1"))
+		case "/p2":
+			_, _ = w.Write([]byte("page2"))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	existing := []domain.WrittenFile{
+		{ItemID: "8971562", Name: "page1.jpg, page2.jpg", Status: "not-retrieved", Reason: "native file result unavailable"},
+		{ItemID: "9999999", Name: "missing.pdf", Status: "not-retrieved", Reason: "native file result unavailable"},
+	}
+	files := []canvas.NewQuizFile{
+		{ItemID: "8971562", Name: "page1.jpg", Size: 5, URL: server.URL + "/p1"},
+		{ItemID: "8971562", Name: "page2.jpg", Size: 5, URL: server.URL + "/p2"},
+	}
+	got := s.saveAndMergeNewQuizFiles(context.Background(), "courses/TEST/pulled", "s-abc", 1, existing, files)
+	if len(got) != 3 {
+		t.Fatalf("expected 2 downloaded files plus 1 untouched item placeholder, got %#v", got)
+	}
+	if got[0].ItemID != "9999999" || got[0].Status != "not-retrieved" {
+		t.Fatalf("untouched item placeholder was not preserved: %#v", got[0])
+	}
+	if got[1].Name != "page1.jpg" || got[1].Status != "downloaded" || got[2].Name != "page2.jpg" || got[2].Status != "downloaded" {
+		t.Fatalf("expected both multi-upload files downloaded without stale placeholder: %#v", got)
+	}
+}
