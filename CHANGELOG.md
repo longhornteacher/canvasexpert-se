@@ -2,6 +2,12 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## 2.21.5 (2026-12-18)
+
+### Fixed
+
+- **New Quiz multi-file upload downloads**: fixed an out-of-range slice panic (`used[i]`) in `downloadNewQuizFiles` when a student uploads multiple files to a single New Quiz File Upload item, and dropped stale Student Analysis placeholders once native files for that item are retrieved (while keeping placeholders for untouched items). Verified with a new unit test (`TestSaveAndMergeNewQuizFilesHandlesMultipleUploadsPerItem`) and live Canvas pulls on three multi-photo New Quizzes (`3746960`, `3746965`, `3746968`).
+
 ## 2.21.4 (2026-12-13)
 
 ### Changed
