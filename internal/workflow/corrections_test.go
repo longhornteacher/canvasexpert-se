@@ -23,6 +23,22 @@ func TestHalfBack(t *testing.T) {
 	}
 }
 
+func TestSuggestHoldsHalfBackToCap(t *testing.T) {
+	for _, c := range []struct {
+		cap                    int
+		possible, earned, want string
+		changed                bool
+	}{
+		{0, "100", "50", "75", true}, {70, "100", "50", "70", true}, {70, "100", "30", "65", true},
+		{70, "100", "69", "70", true}, {70, "100", "70", "70", false}, {70, "100", "80", "80", false}, {70, "15", "8", "10.5", true},
+	} {
+		got, changed := domain.CorrectionsPolicy{CapPercent: c.cap}.Suggest(domain.MustDecimal(c.possible), domain.MustDecimal(c.earned))
+		if got.String() != c.want || changed != c.changed {
+			t.Errorf("cap %d, %s/%s: got %s changed=%v", c.cap, c.earned, c.possible, got, changed)
+		}
+	}
+}
+
 func sub(t *testing.T, raw string) Submission {
 	t.Helper()
 	var s Submission

@@ -5,6 +5,7 @@ feedback_guidance: ""
 corrections:
   daily: half_back
   major: agent
+  cap_percent: 70
   comment: "Corrections completed {date}: {from} → {to}"
   teacher_call: "Score updated by teacher {date}: {from} → {to}"
 ---
@@ -38,11 +39,12 @@ retakes:
 
 `retakes` supplies eligibility, window and cap when the teacher later directs assigning a retake and applying its credit. A missing block does not stop private creation and is not a reason to ask for release terms during routine scoring. Ask for missing terms when the teacher asks to assign the retake or apply credit.
 
-Paper corrections. The `corrections` block above is what the Corrections page and the agent use. It is the teacher's to edit; the Engine only does the arithmetic.
+Paper corrections. The `corrections` block above is what the Corrections page and the agent use. It is the teacher's to edit. It only sets the starting suggestion: a score the teacher states or types is always the one used.
 
 - `daily: half_back`: half of the missed points come back, rounded up to a whole point. A 78 out of 100 misses 22, so 11 come back and the entered score becomes 89. A 77 misses 23, 11.5 rounds up to 12, so it also becomes 89. It works the same on any point scale (half of points possible minus earned). Canvas's late policy still takes its deduction from the entered score, so a late paper stays late.
+- `cap_percent: 70`: the suggested score stops at 70% of the points possible, so a 50 is suggested 70, not 75, and work already at 70% or more gets no points back by default. Leave the line out for no limit. The teacher can give any score above or below it, for one student or many, without changing this line.
 - `major: agent`: a Major's new score is settled with the agent in conversation, not by formula.
-- One round per assignment. A student who already has a corrections comment on an assignment is done.
+- One round per assignment by default. A student who already has a corrections comment shows as done; the teacher can still give another.
 - A score the teacher typed in Canvas by hand is kept. Only the comment is added.
 - "My call" changes no score. It adds only the `teacher_call` comment.
 - `comment` and `teacher_call` are what students see. Placeholders: `{date}`, `{from}`, `{to}` and `{earned}` (the score first earned). Reword them freely; keep them warm and plain.

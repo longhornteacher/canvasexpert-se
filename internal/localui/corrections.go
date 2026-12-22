@@ -36,7 +36,9 @@ type correctionAssignment struct {
 type correctionBoxRow struct {
 	workflow.CorrectionRow
 	Tickable, Ticked bool
-	Note, Comment    string
+	Note, Score      string
+	// Comment is the student note with {to} left for the score in the box.
+	Comment string
 }
 
 type correctionTrayRow struct {
@@ -65,6 +67,7 @@ type correctionsData struct {
 	Pending                   []correctionPending
 	PendingMessage            string
 	PointsPossible            string
+	CapPercent                int
 }
 
 func init() {
@@ -283,6 +286,7 @@ func (h *Hub) fillCorrectionBox(ctx context.Context, svc *workflow.Service, data
 		data.BoxMessage = friendlyCorrectionsError(err)
 		return
 	}
+	data.CapPercent = policy.CapPercent
 	pending := map[string]bool{}
 	for _, p := range data.Pending {
 		if p.AssignmentID == data.AssignmentID {
@@ -290,38 +294,41 @@ func (h *Hub) fillCorrectionBox(ctx context.Context, svc *workflow.Service, data
 		}
 	}
 	for _, row := range roster.Rows {
-		b := correctionBoxRow{CorrectionRow: row, Tickable: true, Ticked: tick != "" && tick == row.StudentRef}
+		b := correctionBoxRow{CorrectionRow: row, Tickable: true, Ticked: tick != "" && tick == row.StudentRef, Score: suggestedScore(row)}
 		switch {
 		case row.Done:
-			b.Tickable, b.Ticked, b.Note = false, false, "Done"
-		case row.AboveHalfBack && !data.IsMajor:
-			b.Tickable, b.Ticked, b.Note = false, false, fmt.Sprintf("Canvas already has %s, at or above half back", row.Entered)
-		case !row.CanCorrect && !row.AboveHalfBack:
-			b.Tickable, b.Ticked, b.Note = false, false, "Full marks"
+			b.Note = "Done"
 		case data.IsMajor && pending[row.StudentRef]:
 			b.Tickable, b.Ticked, b.Note = false, false, "Saved for your agent"
 		case row.HandEntered:
-			b.Note = fmt.Sprintf("You entered %s, half back says %s; %s is kept.", row.Entered, row.NewScore, row.Entered)
+			b.Note = fmt.Sprintf("You entered %s in Canvas", row.Entered)
+		case data.IsMajor:
+		case row.AboveHalfBack:
+			b.Note = "Canvas already has " + row.Entered
+		case !row.CanCorrect:
+			b.Note = "No points back suggested"
 		}
-		if b.Tickable {
-			b.Comment = renderCorrectionComment(policy.Comment, row)
-		}
+		b.Comment = renderCorrectionComment(policy.Comment, row, "{to}")
 		data.Rows = append(data.Rows, b)
 	}
 }
 
-// postedScore is the score a correction leaves in Canvas: the teacher's own
-// entered score when one was typed by hand, else the half-back score.
-func postedScore(row workflow.CorrectionRow) string {
-	if row.HandEntered {
+// suggestedScore fills the score box: the teacher's own entered score when one
+// was typed in Canvas, else what the policy suggests, else nothing. The teacher
+// can type over it, on any row.
+func suggestedScore(row workflow.CorrectionRow) string {
+	switch {
+	case row.HandEntered:
 		return row.Entered
+	case row.Done || !row.CanCorrect:
+		return ""
 	}
 	return row.NewScore
 }
 
-func renderCorrectionComment(template string, row workflow.CorrectionRow) string {
+func renderCorrectionComment(template string, row workflow.CorrectionRow, to string) string {
 	return workflow.RenderCorrectionTemplate(template, map[string]string{
-		"date": correctionDateLabel(), "from": row.Earned, "to": postedScore(row), "earned": row.Earned,
+		"date": correctionDateLabel(), "from": row.Earned, "to": to, "earned": row.Earned,
 	})
 }
 
@@ -398,14 +405,18 @@ func (h *Hub) postDailyCorrections(w http.ResponseWriter, r *http.Request, confi
 		case !ok:
 			held = append(held, "a student who is no longer on this assignment was skipped")
 			continue
-		case row.Done:
-			held = append(held, row.Alias+" (already done)")
+		}
+		score := suggestedScore(row)
+		if v, ok := r.PostForm["score_"+ref]; ok {
+			score = strings.TrimSpace(v[0])
+		}
+		if score == "" {
+			held = append(held, row.Alias+" (type a new score, then post)")
 			continue
-		case row.AboveHalfBack:
-			held = append(held, row.Alias+" (Canvas already has "+row.Entered+")")
-			continue
-		case !row.CanCorrect:
-			held = append(held, row.Alias+" (full marks)")
+		}
+		value, err := domain.ParseDecimal(score)
+		if err != nil || value.Rat().Sign() < 0 {
+			held = append(held, row.Alias+" (the new score must be a number)")
 			continue
 		}
 		attempt, entered := row.Attempt, row.Entered
@@ -415,10 +426,10 @@ func (h *Hub) postDailyCorrections(w http.ResponseWriter, r *http.Request, confi
 		if v, err := strconv.Atoi(r.PostForm.Get("attempt_" + ref)); err == nil {
 			attempt = v
 		}
-		sr := workflow.SubmissionRow{Student: ref, Comment: renderCorrectionComment(policy.Comment, row),
+		sr := workflow.SubmissionRow{Student: ref, Comment: renderCorrectionComment(policy.Comment, row, value.String()),
 			Expected: &workflow.SubmissionExpected{Attempt: &attempt, EnteredScore: entered}}
-		if !row.HandEntered {
-			sr.Grade = row.NewScore
+		if current, err := domain.ParseDecimal(row.Entered); err != nil || current.Rat().Cmp(value.Rat()) != 0 {
+			sr.Grade = value.String()
 		}
 		rows = append(rows, sr)
 	}

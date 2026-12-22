@@ -48,10 +48,13 @@ type GradingConfig struct {
 // TeacherCall are templates the teacher's context supplies, with {date},
 // {from}, {to} and {earned} filled in by the Engine. Daily "half_back" returns
 // half the missed points (see HalfBack); Major "agent" means the score is
-// settled in conversation, not by formula.
+// settled in conversation, not by formula. CapPercent limits the suggested
+// score to that percent of points possible; zero means no limit. All of it only
+// shapes a suggestion: the score the teacher states is the one posted.
 type CorrectionsPolicy struct {
 	Daily       string `yaml:"daily,omitempty" json:"daily,omitempty"`
 	Major       string `yaml:"major,omitempty" json:"major,omitempty"`
+	CapPercent  int    `yaml:"cap_percent,omitempty" json:"cap_percent,omitempty"`
 	Comment     string `yaml:"comment,omitempty" json:"comment,omitempty"`
 	TeacherCall string `yaml:"teacher_call,omitempty" json:"teacher_call,omitempty"`
 }
@@ -66,6 +69,9 @@ func (p *CorrectionsPolicy) Validate() error {
 	}
 	if p.Major != "" && p.Major != "agent" {
 		return fmt.Errorf("corrections.major must be agent")
+	}
+	if p.CapPercent < 0 || p.CapPercent > 100 {
+		return fmt.Errorf("corrections.cap_percent must be from 1 to 100; leave it out for no limit")
 	}
 	return nil
 }
@@ -90,6 +96,23 @@ func HalfBack(pointsPossible, earned Decimal) (score Decimal, changed bool) {
 		next = possible
 	}
 	return RoundRat(next, 6), true
+}
+
+// Suggest returns the half-back score held to CapPercent. changed is false (and
+// the score unchanged) when the policy would not raise earned.
+func (p CorrectionsPolicy) Suggest(pointsPossible, earned Decimal) (score Decimal, changed bool) {
+	score, changed = HalfBack(pointsPossible, earned)
+	if !changed || p.CapPercent == 0 {
+		return score, changed
+	}
+	limit := new(big.Rat).Mul(pointsPossible.Rat(), big.NewRat(int64(p.CapPercent), 100))
+	if score.Rat().Cmp(limit) <= 0 {
+		return score, true
+	}
+	if earned.Rat().Cmp(limit) >= 0 {
+		return earned, false
+	}
+	return RoundRat(limit, 6), true
 }
 
 // RetakePolicy is the teacher's Major retake policy. CapPercent is the most a

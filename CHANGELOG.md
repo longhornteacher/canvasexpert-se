@@ -12,6 +12,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 - **File upload questions**: `max_files` limits how many files a student may upload.
 
+- **Corrections limit**: `cap_percent` in the `corrections` settings holds the suggested score to a percent of the points possible (70 in the starter file). It is only a suggestion: every student's new score can be typed over on the Corrections page, including students already done or above the limit.
+
 ### Fixed
 
 - **File type limits on quiz uploads**: `accepted_formats` was sent in a place Canvas ignores, so students could upload any type. New quizzes now carry the limit; set it by hand in Canvas on quizzes made earlier.

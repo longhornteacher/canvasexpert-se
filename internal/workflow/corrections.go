@@ -39,11 +39,11 @@ type CorrectionRow struct {
 	Earned string `json:"earned"`
 	// Entered is the current entered score in Canvas.
 	Entered string `json:"entered"`
-	// NewScore is the computed half-back entered score (equals Earned when
-	// nothing can be returned).
+	// NewScore is the score the teacher's policy suggests: half back, held to
+	// any cap (equals Earned when the policy would not raise it).
 	NewScore string `json:"new_score"`
-	// CanCorrect is false when Earned is already at or above points possible,
-	// or when AboveHalfBack is true.
+	// CanCorrect is false when the policy suggests no raise, or when
+	// AboveHalfBack is true. It never limits what the teacher may post.
 	CanCorrect bool `json:"can_correct"`
 	// AboveHalfBack is true when an explained Entered score (a regraded new
 	// attempt, a "My call") already meets NewScore; posting would lower it.
@@ -76,9 +76,9 @@ type TrayRow struct {
 	From           string `json:"from"`
 	To             string `json:"to"`
 	Earned         string `json:"earned"`
-	// HalfBack is the computed half-back entered score.
+	// HalfBack is the score the teacher's policy suggests.
 	HalfBack string `json:"half_back"`
-	// DiffersFromHalfBack is true when To is not the half-back score.
+	// DiffersFromHalfBack is true when To is not that suggestion.
 	DiffersFromHalfBack bool   `json:"differs_from_half_back"`
 	GradedAt            string `json:"graded_at"`
 }
@@ -166,14 +166,17 @@ func (m *correctionMatcher) match(text string) map[string]string {
 	return out
 }
 
-type correctionMatchers struct{ comment, call *correctionMatcher }
+type correctionMatchers struct {
+	comment, call *correctionMatcher
+	policy        domain.CorrectionsPolicy
+}
 
 func (s *Service) correctionMatchers(needCall bool) (correctionMatchers, error) {
 	policy, err := s.CorrectionsPolicy()
 	if err != nil {
 		return correctionMatchers{}, err
 	}
-	var out correctionMatchers
+	out := correctionMatchers{policy: policy}
 	if strings.TrimSpace(policy.Daily) == "" {
 		return out, fmt.Errorf("context/grading.md has no corrections block (corrections.daily is missing); add it before using paper corrections")
 	}
@@ -358,7 +361,7 @@ func (s *Service) CorrectionsRoster(ctx context.Context, courseNickname string, 
 		comments := teacherComments(sub, teacherID)
 		row := CorrectionRow{StudentRef: st.Ref, Alias: st.Alias, Attempt: sub.Attempt,
 			Earned: ratText(earned), Entered: ratText(current), NewScore: ratText(earned)}
-		if next, changed := domain.HalfBack(possible, domain.RoundRat(earned, 6)); changed {
+		if next, changed := matchers.policy.Suggest(possible, domain.RoundRat(earned, 6)); changed {
 			row.NewScore, row.CanCorrect = next.String(), true
 		}
 		row.Done = commentDone(comments, matchers)
@@ -469,7 +472,7 @@ func trayRow(sub Submission, feed []Submission, assignment Assignment, teacherID
 	}
 	if possible, err := pointsDecimal(assignment); err == nil {
 		row.PointsPossible = possible.String()
-		if next, changed := domain.HalfBack(possible, domain.RoundRat(earned, 6)); changed {
+		if next, changed := m.policy.Suggest(possible, domain.RoundRat(earned, 6)); changed {
 			row.HalfBack = next.String()
 		}
 	}

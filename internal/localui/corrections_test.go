@@ -206,13 +206,39 @@ func TestCorrectionsPostWritesHalfBackAndKeepsHandScore(t *testing.T) {
 		t.Fatalf("post = %d %s", got.Code, got.Body)
 	}
 	if len(writes) != 2 {
-		t.Fatalf("a regraded attempt above half back must not be lowered: %v", writes)
+		t.Fatalf("a regraded attempt above half back must not be lowered unasked: %v", writes)
 	}
 	if grade, comment := written(t, writes, "101"); grade != "8" || comment != "Corrected Dec 21: 6 to 8" {
 		t.Fatalf("half back wrote %v %v", grade, comment)
 	}
 	if grade, comment := written(t, writes, "102"); grade != nil || comment != "Corrected Dec 21: 6 to 9" {
 		t.Fatalf("hand-entered score wrote %v %v", grade, comment)
+	}
+}
+
+// The policy fills in a score; the teacher's typed score is the one posted.
+func TestCorrectionsTeacherScoreBeatsPolicy(t *testing.T) {
+	h, refs, writes := gradedCorrectionsHub(t)
+	p := filepath.Join(h.root, "context", "grading.md")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(p, []byte(strings.Replace(string(b), "  major: agent\n", "  major: agent\n  cap_percent: 70\n", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body := hubGet(h, "/corrections?course=7&assignment=82&kind=daily").Body.String()
+	if !strings.Contains(body, `name="score_`+refs["Ana"]+`" value="7"`) || !strings.Contains(body, `name="score_`+refs["Cam"]+`" value=""`) || strings.Contains(body, "data-locked") {
+		t.Fatalf("score boxes: %s", body)
+	}
+	form := url.Values{"request_secret": {"nonce"}, "course": {"7"}, "assignment": {"82"}, "kind": {"daily"}, "action": {"post"},
+		"pick": {refs["Ana"], refs["Ben"], refs["Cam"]}, "score_" + refs["Ana"]: {"9.5"}, "score_" + refs["Ben"]: {""}, "score_" + refs["Cam"]: {"8"}}
+	hubPost(h, "/corrections", form, h.origin)
+	if grade, comment := written(t, writes, "101"); grade != "9.5" || comment != "Corrected Dec 21: 6 to 9.5" {
+		t.Fatalf("typed score wrote %v %v", grade, comment)
+	}
+	if grade, _ := written(t, writes, "103"); grade != "8" || len(writes) != 2 {
+		t.Fatalf("typed lower score wrote %v (%d writes)", grade, len(writes))
 	}
 }
 
@@ -229,7 +255,7 @@ func TestCorrectionsPostHoldsScoreChangedSincePageLoad(t *testing.T) {
 func TestCorrectionsTrayAndMyCall(t *testing.T) {
 	h, refs, writes := gradedCorrectionsHub(t)
 	body := hubGet(h, "/corrections?course=7").Body.String()
-	if strings.Count(body, `value="tray_call"`) != 1 || !strings.Contains(body, `name="ref" value="`+refs["Ben"]+`"`) || !strings.Contains(body, "half back would be 8") {
+	if strings.Count(body, `value="tray_call"`) != 1 || !strings.Contains(body, `name="ref" value="`+refs["Ben"]+`"`) || !strings.Contains(body, "your grading notes suggest 8") {
 		t.Fatalf("tray should list only the hand edit: %s", body)
 	}
 	form := url.Values{"request_secret": {"nonce"}, "course": {"7"}, "assignment": {"82"}, "action": {"tray_call"},

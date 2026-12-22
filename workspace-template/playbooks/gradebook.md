@@ -43,7 +43,7 @@ Corrections are the teacher's call, on any assignment, at any time; there is no 
 
 **Pending Major corrections.** The page saves ticked Majors to `context/courses/<course-id>/corrections.md` (each entry: assignment, `student_ref` and alias, date ticked). At session start, or when the teacher opens that class, mention any pending ones in one line ("3 Major corrections waiting in ELA7") and move on unless the teacher wants them now. To settle one:
 
-1. Settle the new score in conversation. If the teacher brings the paper, look at it with them. One round per assignment; a student who already has a corrections comment is done.
+1. Settle the new score in conversation. If the teacher brings the paper, look at it with them. Any score you suggest stays within `corrections.cap_percent`, and one round per assignment is the default. A score or another round the teacher asks for overrides both: use it as stated, without asking them to justify it.
 2. Preview `set_submission` with the new score, `expected: {entered_score}` from Canvas, and the comment filled from `corrections.comment` in `context/grading.md` (`{date}`, `{from}` the earned score, `{to}`, `{earned}`). Show it, then post after the go-ahead.
 3. Remove that entry from `corrections.md`. Leave the others.
 
