@@ -30,7 +30,7 @@ For quiz settings on an existing New Quiz (for example 1 attempt to 4), put them
 
 Stimulus, Bank, BankEntry, immutable and explicitly noneditable content must be edited in Canvas. A stimulus-linked ordinary question can have its own text edited. Answers, scoring, question types and student grades are separate operations. Attempts do not blanket-block content edits; don't claim a text correction regrades an attempt.
 
-For a revised handout or image, upload it with explicit access and a preserved reusable receipt, keeping the original file. Use the receipt's verified course/file IDs and full Canvas origin to replace only the requested supported HTML reference; don't save expiring signed URLs as source mappings or upload again when resuming the text edit. Follow `native-content.md` and the Engine formats' course-file links. If an attachment/player representation is unsupported, explain that item and continue independent text corrections. Saved API HTML is not proof of student appearance or access.
+For a revised handout or image, upload it with explicit access and a preserved reusable receipt, keeping the original file. Use the receipt's verified course/file IDs and full Canvas origin to replace only the requested supported HTML reference; don't save expiring signed URLs as source mappings or upload again when resuming the text edit. Follow `native-content.md` and `engine_reference` topic `formats-files`. If an attachment/player representation is unsupported, explain that item and continue independent text corrections. Saved API HTML is not proof of student appearance or access.
 
 ## Small text corrections
 

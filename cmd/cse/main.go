@@ -87,9 +87,9 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   set-file-access COURSE FILE_ID --access course|hidden|locked Change an existing course file's access
   pull-work [COURSE [ASSIGNMENT]] [--group ID] [--student STUDENT]... [--session [--list]] Pull scoring-session work; no scope uses current courses; --list only lists assignments with work to score; --workload-json with --session --list emits a JSON envelope; --student narrows an explicit assignment pull
   clear-work COURSE ASSIGNMENT_ID [--grades] [--comments] [--preview] Remove the entered grade and the teacher's own comments on each student's submission (never a student's own comments); preview writes nothing, otherwise each student is read back afterward
-  set-submission --input PATH|- [--preview] Write grade, lateness, Missing status, excuse and comment for named students or groups on an ordinary assignment or graded discussion; JSON rows are in engine_reference; preview shows current and new values
-  set-quiz-result --input PATH|- [--preview] Set New Quiz item points, item comments and fudge points in one save per student, keeping everything not named; JSON rows are in engine_reference; preview shows current, new and the quiz total
-  set-dates --input PATH|- [--preview] Set exact personal due, unlock and lock dates for named students across assignments (an ad hoc override per student), with a preview first; JSON rows are in engine_reference
+  set-submission --input PATH|- [--preview] Write grade, lateness, Missing status, excuse and comment for named students or groups on an ordinary assignment or graded discussion; JSON rows are in help formats-direct; preview shows current and new values
+  set-quiz-result --input PATH|- [--preview] Set New Quiz item points, item comments and fudge points in one save per student, keeping everything not named; JSON rows are in help formats-direct; preview shows current, new and the quiz total
+  set-dates --input PATH|- [--preview] Set exact personal due, unlock and lock dates for named students across assignments (an ad hoc override per student), with a preview first; JSON rows are in help formats-dates
   parent-report COURSE [REF ...] [--from DATE --through DATE | --period NAME] [--timezone IANA] Read assignment facts into courses/COURSE/parent-updates/ (default: current term)
   school-calendar --input PATH|-  Read the school calendar, closures, periods, student allowances and absences, and exact school-day math (no Canvas call)
   gradebook-facts --input PATH|-  Read compact Canvas facts (scores, timing, dates, turn_in) for a period, range or assignments; large results go to files under courses/COURSE/gradebook-facts/
@@ -107,15 +107,14 @@ Usage: cse [--workspace PATH] COMMAND [ARGS]
   check-reading PACKET --passage FILE  Compare each attempt's transcript.vtt/.txt (beside its recording) with the passage; writes reading-check.yaml, never writes to Canvas
   doctor [--json] [--offline]   Check this UserInstall; authenticated Canvas and hub checks unless offline
   version [--json]              Print version and build information
-  help [formats|formats-assignment|formats-page|formats-module|formats-quiz|formats-inbox|formats-results|fields|examples|examples/NAME]
-                                Print offline reference, optionally limited to one document kind
+  help [TOPIC]                  Print offline reference; "help topics" lists the topics, one per kind of work
 
 COURSE is an explicit nickname in context/courses.md. FILE paths are relative
 to the workspace unless absolute. Use quotes around paths or titles with spaces.
 ui/setup/students pages exist only while their command runs; Ctrl+C closes them.
 Draft/show-me-first instructions stop before post. A scoring session pulls only.
 Exit codes: 0 success; 2 invalid input; 3 partial/held work; 4 environment/API failure.
-Read the playbooks (playbooks/setup.md, authoring.md, native-content.md, edit.md, score.md, quizzes.md) as needed; use help formats and help examples for file formats, help fields for what Canvas keeps in each field.
+Read the playbooks (playbooks/setup.md, authoring.md, native-content.md, edit.md, score.md, quizzes.md) as needed; use help topics to find the format topic for a task, help examples for samples, help fields for what Canvas keeps in each field.
 `
 
 // printEngineDoc prints the embedded format reference, field limits, or synthetic examples.
@@ -199,8 +198,12 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
+		if len(args) == 2 && args[1] == "topics" {
+			fmt.Fprintf(out, "Topics: %s.\n\nWhat each focused topic covers: %s.\n", embedded.EngineReferenceTopics(), embedded.EngineFormatTopicUses())
+			return 0
+		}
 		if len(args) > 1 && args[0] == "help" {
-			fmt.Fprintf(out, "No separate help for %q. Detailed help topics: formats, formats-assignment, formats-page, formats-module, formats-quiz, formats-inbox, formats-results, fields, examples, examples/NAME. The command list below shows what each command does.\n\n", args[1])
+			fmt.Fprintf(out, "No separate help for %q. Detailed help topics: %s. The command list below shows what each command does.\n\n", args[1], embedded.EngineReferenceTopics())
 		}
 		fmt.Fprint(out, help)
 		return 0

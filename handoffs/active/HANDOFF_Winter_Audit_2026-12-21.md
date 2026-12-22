@@ -14,7 +14,7 @@
 2. The test that failed every GitHub run since 2026-11-04 (143 of 143) compares canonical paths. Reproduced and fixed locally under an 8.3 temp path. Packaging and `scripts/check-mcp.mjs`, which GitHub never reached in that time, pass locally.
 
 **Still to confirm**
-- After a push, the "Windows build" run passes on GitHub.
+- Done 2026-12-21: the "Windows build" run passed on GitHub at `1091ceb`.
 - One Canvas Live check, with the developer's go-ahead: a disposable, unpublished, restricted assignment on a test course; push a date-only edit and confirm the restriction holds. Record the result in both capability records.
 - On the same object, with one student override in place: does the update response return the override's date instead of the base date? The 2026-12-17 engine note had seven "uncertain" results and seven existing overrides, which suggests it. This is a guess. If true, `editPatchMatches` can't confirm base dates from that response and needs another source.
 
@@ -23,11 +23,8 @@
 ### 1. Merge paper corrections: done 2026-12-21
 Merged into local `dev`, with fixes recorded in [its handoff](HANDOFF_Paper_Corrections_2026-12-13.md). The Canvas Live check there is still pending.
 
-### 2. Smaller reference reads for agents
-Six tool descriptions in `internal/mcpserver/server.go` (`clear_work`, `set_submission`, `set_dates`, `set_quiz_result`, `school_calendar`, `gradebook_facts`) say "See engine_reference formats", which returns all of `engine-docs/formats.md` (131 KB). "Direct-write inputs" is about 3 KB and no focused topic includes it.
-- Add focused topics in `EngineFormatSection` (`engine_reference.go`), accept them in `IsEngineReferenceTopic`, and point the six descriptions at them. Check that each tool's section exists in `formats.md`.
-- Also narrow the full-guide pointers in `parent-updates.md`, `family-contact.md`, `native-content.md` and `setup.md`.
-- Done when no tool description or playbook sends an agent to the whole guide for one operation.
+### 2. Smaller reference reads: done 2026-12-21
+Every tool description, Engine message and seed playbook names a focused topic (`formatSections` in `engine_reference.go`); `engine_reference_test.go` fails on a pointer to the whole guide or to a missing topic.
 
 ### 3. One capability record
 97 of 249 commits from 2026-11-01 to 2.21.5 edited both `capabilities.go` (117 KB) and `engine-capabilities.md` (129 KB) by hand. Propose one source to the developer before changing anything, for example the page rendered from a data file and the document kept for evidence only. Keep live, local and pending evidence distinct. Update the root `AGENTS.md` rule and `capabilities_test.go`.

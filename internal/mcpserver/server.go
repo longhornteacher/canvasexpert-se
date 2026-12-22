@@ -320,7 +320,7 @@ type CheckReadingInput struct {
 }
 
 type HelpInput struct {
-	Topic string `json:"topic,omitempty" jsonschema:"Optional reference topic: formats, formats-assignment, formats-page, formats-module, formats-quiz, formats-inbox, formats-results, fields, examples, or examples/NAME for one example (such as examples/synthetic-results-two)"`
+	Topic string `json:"topic,omitempty" jsonschema:"Optional reference topic: a formats- topic from this tool's description, fields, examples, or examples/NAME for one example (such as examples/synthetic-results-two); omit for command help"`
 }
 
 type DraftPDFInput struct {
@@ -346,12 +346,12 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 	addReadTool(server, "list_courses", "Read saved course nicknames, IDs, current selections and timezone locally (default source configured); source canvas discovers the authorized Canvas catalog using the saved connection.", func(ctx context.Context, _ *mcp.CallToolRequest, in ListCoursesInput) (TextOutput, error) {
 		return s.listCourses(ctx, in)
 	})
-	addReadTool(server, "engine_reference", "Read CE-SE command help, document formats, Canvas field limits, or synthetic examples. Use formats-assignment, formats-page, formats-module, formats-quiz, formats-inbox or formats-results for a smaller focused contract, and examples/NAME for one example.", func(ctx context.Context, _ *mcp.CallToolRequest, in HelpInput) (TextOutput, error) {
+	addReadTool(server, "engine_reference", "Read CE-SE command help, document formats, Canvas field limits, or synthetic examples. Read the one focused topic for the task: "+embedded.EngineFormatTopicUses()+". examples/NAME gives one example. formats is the whole guide and is very large; use it only when no focused topic fits.", func(ctx context.Context, _ *mcp.CallToolRequest, in HelpInput) (TextOutput, error) {
 		if in.Topic == "" {
 			return s.command(ctx, "help")
 		}
 		if !embedded.IsEngineReferenceTopic(in.Topic) {
-			return TextOutput{}, errors.New("topic must be formats, formats-assignment, formats-page, formats-module, formats-quiz, formats-inbox, formats-results, fields, examples, or examples/NAME")
+			return TextOutput{}, errors.New("topic must be one of: " + embedded.EngineReferenceTopics())
 		}
 		return s.command(ctx, "help", in.Topic)
 	})
@@ -362,7 +362,7 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "clear_work", "Preview or clear entered grades and/or teacher comments from an assignment. Set grades and/or comments, and preview first; group grades clear once per group. Rows report current, requested, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. Student work and student comments are retained. See engine_reference formats for limits.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
+	addActionTool(server, "clear_work", "Preview or clear entered grades and/or teacher comments from an assignment. Set grades and/or comments, and preview first; group grades clear once per group. Rows report current, requested, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. Student work and student comments are retained. See engine_reference formats-direct for limits.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in ClearWorkInput) (TextOutput, error) {
 		args := []string{"clear-work", in.Course, strconv.FormatInt(in.AssignmentID, 10)}
 		if in.Grades {
 			args = append(args, "--grades")
@@ -375,13 +375,13 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addActionTool(server, "set_submission", "Preview or write specified grade, lateness, excuse, Missing status or comments for students or groups on an assignment. Identify each target by student_ref, alias, Canvas user ID or group; use expected fields to guard against changes. preview returns current, requested, flags and change/nothing/held rows; apply returns changed/nothing/held/uncertain. An identical completed request is nothing before freshness checks. See engine_reference formats for fields and group behavior.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetSubmissionInput) (TextOutput, error) {
+	addActionTool(server, "set_submission", "Preview or write specified grade, lateness, excuse, Missing status or comments for students or groups on an assignment. Identify each target by student_ref, alias, Canvas user ID or group; use expected fields to guard against changes. preview returns current, requested, flags and change/nothing/held rows; apply returns changed/nothing/held/uncertain. An identical completed request is nothing before freshness checks. See engine_reference formats-direct for fields and group behavior.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetSubmissionInput) (TextOutput, error) {
 		return s.longBatchCommand(ctx, "set-submission", in)
 	})
-	addActionTool(server, "set_dates", "Preview or write personal due, unlock and lock dates across assignments. Name each student by student_ref, alias or Canvas user ID; omitted dates stay unchanged and remove deletes that student own override. Copy preview current into expected to guard against changes. Rows report current, requested, resulting, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. See engine_reference formats for fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
+	addActionTool(server, "set_dates", "Preview or write personal due, unlock and lock dates across assignments. Name each student by student_ref, alias or Canvas user ID; omitted dates stay unchanged and remove deletes that student own override. Copy preview current into expected to guard against changes. Rows report current, requested, resulting, flags and change/nothing/held in preview or changed/nothing/held/uncertain on apply. See engine_reference formats-dates for fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetDatesInput) (TextOutput, error) {
 		return s.longBatchCommand(ctx, "set-dates", in)
 	})
-	addActionTool(server, "set_quiz_result", "Preview or write exact item points, item comments, absolute fudge points and a whole-quiz comment explaining the change for named New Quiz students. Student targets accept student_ref, alias or Canvas user ID. Supply attempt and expected_version when needed; an already matching result is nothing before the version check. Preview reports current values, flags and holds; apply reports changed/nothing/held/uncertain. Omitted fields remain unchanged. See engine_reference formats for input fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
+	addActionTool(server, "set_quiz_result", "Preview or write exact item points, item comments, absolute fudge points and a whole-quiz comment explaining the change for named New Quiz students. Student targets accept student_ref, alias or Canvas user ID. Supply attempt and expected_version when needed; an already matching result is nothing before the version check. Preview reports current values, flags and holds; apply reports changed/nothing/held/uncertain. Omitted fields remain unchanged. See engine_reference formats-direct for input fields.", true, func(ctx context.Context, _ *mcp.CallToolRequest, in SetQuizResultInput) (TextOutput, error) {
 		return s.longBatchCommand(ctx, "set-quiz-result", in)
 	})
 	addActionTool(server, "pull_parent_report", "Read Canvas assignment facts for parent updates into a pseudonymized report. Defaults to the current grading period; choose an inclusive date range or named period for another scope. Released scores and submission evidence are current as of the pull; future work is listed separately. No contacts are included.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in ParentReportInput) (TextOutput, error) {
@@ -396,14 +396,14 @@ func NewServer(ctx context.Context, root string) (*mcp.Server, func()) {
 		}
 		return s.longCommand(ctx, args...)
 	})
-	addReadTool(server, "school_calendar", "Read the school calendar, closures, grading periods and optional students absences and saved extra time. Supply math operations school_time, school_dates or shift_days for school-day calculations; results are keyed by id with individual errors. See engine_reference formats for inputs.", func(ctx context.Context, _ *mcp.CallToolRequest, in SchoolCalendarInput) (TextOutput, error) {
+	addReadTool(server, "school_calendar", "Read the school calendar, closures, grading periods and optional students absences and saved extra time. Supply math operations school_time, school_dates or shift_days for school-day calculations; results are keyed by id with individual errors. See engine_reference formats-gradebook for inputs.", func(ctx context.Context, _ *mcp.CallToolRequest, in SchoolCalendarInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err
 		}
 		return s.command(ctx, append([]string{"school-calendar"}, args...)...)
 	})
-	addActionTool(server, "gradebook_facts", "Read Canvas score, timing, date or turn-in facts for a period, date range or named assignments. Choose view scores, timing, dates or turn_in; only and graded_since filter rows. Results use student refs and aliases, with coverage and gaps. Large results are saved under courses/ with a manifest. See engine_reference formats for columns and inputs.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in GradebookFactsInput) (TextOutput, error) {
+	addActionTool(server, "gradebook_facts", "Read Canvas score, timing, date or turn-in facts for a period, date range or named assignments. Choose view scores, timing, dates or turn_in; only and graded_since filter rows. Results use student refs and aliases, with coverage and gaps. Large results are saved under courses/ with a manifest. See engine_reference formats-gradebook for columns and inputs.", false, func(ctx context.Context, _ *mcp.CallToolRequest, in GradebookFactsInput) (TextOutput, error) {
 		args, err := s.batchInputArgs(in)
 		if err != nil {
 			return TextOutput{}, err

@@ -65,7 +65,7 @@ func (q QuizForge) settings() (s QuizSettings, err error) {
 		return s, fmt.Errorf("metadata.canvas is not valid: %v", err)
 	}
 	if !s.AllowMultipleAttempt && (s.AllowedAttempts != nil || s.ScoreToKeep != "" || s.BuildOnLastAttempt || s.AttemptCooldown != 0) {
-		return s, fmt.Errorf("metadata.canvas: allowed_attempts, score_to_keep, build_on_last_attempt and attempt_cooldown require allow_multiple_attempts: true; for one attempt omit these settings and the enabling flag (see engine_reference formats)")
+		return s, fmt.Errorf("metadata.canvas: allowed_attempts, score_to_keep, build_on_last_attempt and attempt_cooldown require allow_multiple_attempts: true; for one attempt omit these settings and the enabling flag (see engine_reference formats-quiz)")
 	}
 	if s.AllowMultipleAttempt {
 		n, e := s.attemptLimit()
@@ -121,7 +121,7 @@ func (s QuizSettings) attemptLimit() (int, error) {
 	if n == -1 || n > 0 {
 		return n, nil
 	}
-	return 0, fmt.Errorf("metadata.canvas.allowed_attempts must be a positive whole number, -1 or \"unlimited\"; see engine_reference formats")
+	return 0, fmt.Errorf("metadata.canvas.allowed_attempts must be a positive whole number, -1 or \"unlimited\"; see engine_reference formats-quiz")
 }
 
 func flag(p *bool, def bool) bool {

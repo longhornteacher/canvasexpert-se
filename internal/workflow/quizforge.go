@@ -253,16 +253,16 @@ func (q *QuizForge) validate() error {
 		label := fmt.Sprintf("item %d (%s %s)", i+1, it.Type, it.ID)
 		for _, key := range it.unknown {
 			if key == "rationale" {
-				return fmt.Errorf("%s: inline rationale is not supported; move it to top-level rationales: [{\"item_id\": %q, \"rationale\": \"...\"}] (MC/MA use choices there); see engine_reference formats/examples", label, it.ID)
+				return fmt.Errorf("%s: inline rationale is not supported; move it to top-level rationales: [{\"item_id\": %q, \"rationale\": \"...\"}] (MC/MA use choices there); see engine_reference formats-quiz", label, it.ID)
 			}
-			q.Warnings = append(q.Warnings, fmt.Sprintf("%s: unknown field %q is ignored; see engine_reference formats/examples", label, key))
+			q.Warnings = append(q.Warnings, fmt.Sprintf("%s: unknown field %q is ignored; see engine_reference formats-quiz", label, key))
 		}
 		for j, choice := range it.Choices {
 			for _, key := range choice.unknown {
 				if key == "rationale" {
-					return fmt.Errorf("%s choice %d (%s): inline rationale is not supported; move it to top-level rationales: [{\"item_id\": %q, \"choices\": [{\"id\": %q, \"rationale\": \"...\"}]}]; see engine_reference formats/examples", label, j+1, choice.ID, it.ID, choice.ID)
+					return fmt.Errorf("%s choice %d (%s): inline rationale is not supported; move it to top-level rationales: [{\"item_id\": %q, \"choices\": [{\"id\": %q, \"rationale\": \"...\"}]}]; see engine_reference formats-quiz", label, j+1, choice.ID, it.ID, choice.ID)
 				}
-				q.Warnings = append(q.Warnings, fmt.Sprintf("%s choice %d (%s): unknown field %q is ignored; see engine_reference formats/examples", label, j+1, choice.ID, key))
+				q.Warnings = append(q.Warnings, fmt.Sprintf("%s choice %d (%s): unknown field %q is ignored; see engine_reference formats-quiz", label, j+1, choice.ID, key))
 			}
 		}
 		switch it.Type {
