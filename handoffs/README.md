@@ -5,7 +5,7 @@ Open implementation lives in `active/`; completed or superseded instructions liv
 ## Active
 
 - [Winter-break audit](active/HANDOFF_Winter_Audit_2026-12-21.md): remaining work from the 2026-12-21 architecture audit, in suggested order. Start here.
-- [Paper corrections and scores changed in Canvas](active/HANDOFF_Paper_Corrections_2026-12-13.md): WebUI corrections box, a tray of scores changed in Canvas, half back for dailies, and removing the correction window. Implemented on the local branch `claude/paper-corrections-491c48`; merge and Canvas Live check pending.
+- [Paper corrections and scores changed in Canvas](active/HANDOFF_Paper_Corrections_2026-12-13.md): WebUI corrections box, a tray of scores changed in Canvas, half back for dailies, and removing the correction window. Merged into `dev` 2026-12-21; Canvas Live check pending.
 
 The [WebUI workbench](retired/webui-workbench/00-BRIEF.md) is retired after local synthetic acceptance; its human and installed-environment evidence remains open in that record.
 
