@@ -25,9 +25,9 @@
 
 ## Canvas Live checks pending
 
-- **Paper corrections:** the check listed in its handoff (a hand edit appears in the tray; Paper corrections and My call each give the right score and comment; a late submission keeps its deduction). Also look at the page in a browser: its script has no automated test, and nobody has opened it since the merge.
-- **Restricted assignment:** on a disposable, unpublished, restricted assignment, push a date-only edit and confirm the restriction holds.
-- On that same assignment, with one student override in place: does the update response return the override's date instead of the base date? The 2026-12-17 engine note had seven "uncertain" results and seven existing overrides, which suggests it. This is a guess. If true, `editPatchMatches` can't confirm base dates from that response and needs another source.
+- **Paper corrections, late submission:** a corrected score keeps its late deduction. This needs an open course with a late penalty and an enrolled test account. CS8 closed when its term ended on 2026-12-19.
+
+Checked 2026-12-21 in Collab: restricted assignment edits, the student-override question (it was true, and is fixed), and the rest of the paper corrections check, page included. A development `ui` run opens the teacher's browser, and its Settings page can link the scratch folder to the real UserSync; that happened during this check. Use a scratch folder with no real roster, and close the page when done.
 
 Record results in `docs/engine-capabilities.md`, separate from local tests, and update the page entry when its status changes.
 

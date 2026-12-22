@@ -1,6 +1,6 @@
 # Paper corrections and scores changed in Canvas — 2026-12-13
 
-Status: implemented in Dev 2026-12-13 (local tests only); Canvas Live check pending for the teacher. See "Implementation record" at the end.
+Status: implemented in Dev 2026-12-13 ; checked in Canvas Live 2026-12-21 except the late deduction. See "Implementation record" at the end.
 
 ## Why
 
@@ -112,5 +112,5 @@ Implemented on branch `claude/paper-corrections-491c48`:
 - Post skips a student whose explained score (a regraded new attempt, "My call") already meets half back; it used to lower it.
 - The page is under Cool tools. Fixture tests now cover both writes, the changed-score hold, and the roster and tray reads. The page script still has no automated test.
 
-**Pending (teacher):** Canvas Live check on a test course as listed under Checks.
+**Pending:** the late-deduction part of the Canvas Live check; the rest passed 2026-12-21 (`docs/engine-capabilities.md`).
 

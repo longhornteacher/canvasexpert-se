@@ -907,7 +907,15 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 	} else if response.ID != d.AssignmentID {
 		d.UpdateOutcome = domain.ActionOutcome{Status: "uncertain", Message: "update response lacks intended assignment ID"}
 	} else {
-		if !editPatchMatches(response, *d, body, patch) {
+		confirmed := editPatchMatches(response, *d, body, patch)
+		if !confirmed && changesDates(patch) {
+			// The update response carries a student override's dates in place of
+			// the base dates it just saved (Canvas Live, 2026-12-21).
+			if saved, e := GetAssignment(ctx, s.Client, d.CourseID, d.AssignmentID); e == nil {
+				confirmed = editPatchMatches(saved, *d, body, patch)
+			}
+		}
+		if !confirmed {
 			d.UpdateOutcome = domain.ActionOutcome{Status: "uncertain", Message: "update response did not confirm targeted changed fields"}
 		} else {
 			d.UpdateOutcome = domain.ActionOutcome{Status: "succeeded"}
@@ -942,6 +950,14 @@ func (s *Service) restoreRestriction(ctx context.Context, d *domain.AssignmentDo
 	if err != nil {
 		report.Message += " (" + err.Error() + ")"
 	}
+}
+func changesDates(patch map[string]any) bool {
+	for _, field := range []string{"due_at", "unlock_at", "lock_at"} {
+		if _, ok := patch[field]; ok {
+			return true
+		}
+	}
+	return false
 }
 func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, patch map[string]any) bool {
 	for field := range patch {

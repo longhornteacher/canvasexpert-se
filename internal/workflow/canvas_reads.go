@@ -379,9 +379,13 @@ func (s *Service) checkAssignmentGroupTarget(ctx context.Context, courseID, grou
 	}
 	return nil
 }
+
+// GetAssignment reads the assignment's own base dates. Without
+// override_assignment_dates=false Canvas puts a student override's dates in
+// due_at, unlock_at and lock_at (Canvas Live, 2026-12-21).
 func GetAssignment(ctx context.Context, c *canvas.Client, courseID, id int64) (Assignment, error) {
 	var result Assignment
-	err := c.Get(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments/%d?include[]=rubric_assessment&include[]=checkpoints&include[]=all_dates&include[]=overrides&include[]=discussion_topic", courseID, id), &result)
+	err := c.Get(ctx, fmt.Sprintf("/api/v1/courses/%d/assignments/%d?include[]=rubric_assessment&include[]=checkpoints&include[]=all_dates&include[]=overrides&include[]=discussion_topic&override_assignment_dates=false", courseID, id), &result)
 	if err != nil {
 		return result, err
 	}
