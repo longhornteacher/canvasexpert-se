@@ -364,9 +364,3 @@ func daysToSeconds(days domain.Decimal) int64 {
 	n := new(big.Int).Div(new(big.Int).Add(new(big.Int).Mul(r.Num(), big.NewInt(2)), r.Denom()), new(big.Int).Mul(r.Denom(), big.NewInt(2)))
 	return n.Int64()
 }
-
-// daysText shows seconds as decimal days, such as "2" or "1.5".
-func daysText(seconds int64) string {
-	text := new(big.Rat).SetFrac64(seconds, secondsPerDay).FloatString(4)
-	return trimZeros(text)
-}
