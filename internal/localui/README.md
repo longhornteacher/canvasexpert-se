@@ -14,7 +14,7 @@ A hub page is declared once, with `register(page{...})` in an `init` func in the
 2. Put page-specific data in the feature's own struct (embed `homeData` if it needs the shared status fields); do not add fields to `homeData`.
 3. Add `templates/foo.html` (copy a small one such as `how.html`) and any `assets/foo.js`.
 4. Add tests for routes, attributes and headers. Do not assert copy.
-5. If the feature changes a capability, update `capabilities.go` and `docs/engine-capabilities.md` together.
+5. If the feature changes a capability, update its short entry in `capabilities.go`; evidence goes only in `docs/engine-capabilities.md`.
 
 ## Remove a page
 

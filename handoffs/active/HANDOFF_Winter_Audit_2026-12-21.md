@@ -5,7 +5,7 @@
 ## Start here
 
 - Audit fixes, item 1 and item 2 are on `origin/dev` (code through `ac8618e`). None of it is in a teacher release yet.
-- **Next is the developer's pick:** item 3 needs a proposal the developer accepts before any change, item 5 needs a choice of gaps, and item 7 is small tidying.
+- **Next is the developer's pick:** item 5 needs a choice of gaps, and item 7 is small tidying.
 - Before the next release, run the Canvas Live checks below. Paper corrections writes real grades. Each check needs the developer's go-ahead and a test course.
 - `go` on the PATH of the PC used for this work is 1.27.0; use the pinned `.tools/go1.27.1/go/bin/go.exe`. Packaging needs it (`-GoExecutable`).
 - `internal/workflow` is the slow test package (about 50 s). Building its test binary once and running the test names in four parallel parts is faster.
@@ -19,6 +19,7 @@
 4. `ac8618e`, item 2: every tool description, Engine message and seed playbook names a focused format topic (`formatSections` in `engine_reference.go`). `engine_reference_test.go` fails on a pointer to the whole guide or to a missing topic.
 5. Item 4: `set-submission`, `set-dates`, `set-quiz-result` and `clear-work` finish the student or group in progress and report the rest as `not_started` (`stop.go`). Local tests only.
 6. Item 6: argument counts, time limit, stop behavior and exit-3 label are one table, `internal/commands/commands.go`, checked equal to the old lists when it replaced them. No behavior change. Its last group lists the writers a cancel still kills (`push`, `set-tags`, `assign-to`, `copy-module`, `inbox-send` and so on); give one a clean stop only when it matters, with a `StopRequested()` check in its loop.
+7. Item 3: the Capabilities page holds short status entries (400 characters at most, tested) and `docs/engine-capabilities.md` is the only evidence record. The page's old text that the record lacked or worded differently is under "Details moved from the Capabilities page" there; it repeats some facts and can be thinned as features get new evidence.
 
 ## Canvas Live checks pending
 
@@ -26,12 +27,9 @@
 - **Restricted assignment:** on a disposable, unpublished, restricted assignment, push a date-only edit and confirm the restriction holds.
 - On that same assignment, with one student override in place: does the update response return the override's date instead of the base date? The 2026-12-17 engine note had seven "uncertain" results and seven existing overrides, which suggests it. This is a guess. If true, `editPatchMatches` can't confirm base dates from that response and needs another source.
 
-Record results in both capability records, separate from local tests.
+Record results in `docs/engine-capabilities.md`, separate from local tests, and update the page entry when its status changes.
 
 ## Remaining work
-
-### 3. One capability record
-97 of 249 commits from 2026-11-01 to 2.21.5 edited both `capabilities.go` (117 KB) and `engine-capabilities.md` (129 KB) by hand. Propose one source to the developer before changing anything, for example the page rendered from a data file and the document kept for evidence only. Keep live, local and pending evidence distinct. Update the root `AGENTS.md` rule and `capabilities_test.go`.
 
 ### 5. Engine gaps still open
 From the teacher's engine notes, checked against the code:

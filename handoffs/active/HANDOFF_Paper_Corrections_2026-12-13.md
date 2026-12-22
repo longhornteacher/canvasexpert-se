@@ -86,7 +86,7 @@ Keep the rule that student-facing text never invites a correction or promises po
 - Unit tests for the half-back arithmetic (points, not only percent; late deduction left to Canvas), Done detection (one round), and the explained/unexplained rule against fixture histories.
 - The `set_submission` path is already tested; add only the new comment and expected-score wiring.
 - One Canvas Live check on a test course: a hand edit appears in the tray; "Paper corrections" and "My call" each produce the right score and comment; a late submission keeps its deduction. Record it as live evidence, separate from local tests.
-- Update `internal/localui/capabilities.go` and `docs/engine-capabilities.md` together.
+- Record evidence in `docs/engine-capabilities.md`, and update the short entry in `internal/localui/capabilities.go` when the status changes.
 
 ## Out of scope
 

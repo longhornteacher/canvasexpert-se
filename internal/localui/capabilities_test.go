@@ -3,9 +3,6 @@ package localui
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -22,6 +19,9 @@ func TestCapabilitiesPageWithoutWorkspace(t *testing.T) {
 		t.Fatalf("capabilities page accepted a write: %d", w.Code)
 	}
 }
+
+// The page is a short status view; evidence lives in docs/engine-capabilities.md.
+const maxCapabilityDetail = 400
 
 func TestCapabilitiesStructureAndReviewDate(t *testing.T) {
 	wording := map[capabilityStatus]string{
@@ -42,6 +42,9 @@ func TestCapabilitiesStructureAndReviewDate(t *testing.T) {
 			if strings.TrimSpace(item.Title) == "" || strings.TrimSpace(item.Detail) == "" {
 				t.Fatalf("group %q has an incomplete capability: %+v", group.Title, item)
 			}
+			if n := len([]rune(item.Detail)); n > maxCapabilityDetail {
+				t.Errorf("%q is %d characters; keep it to %d and put the evidence in docs/engine-capabilities.md", item.Title, n, maxCapabilityDetail)
+			}
 		}
 	}
 
@@ -60,16 +63,7 @@ func TestCapabilitiesStructureAndReviewDate(t *testing.T) {
 		}
 	}
 
-	docs, err := os.ReadFile(filepath.Join("..", "..", "docs", "engine-capabilities.md"))
-	if err != nil {
-		t.Fatalf("read capability evidence record: %v", err)
-	}
-	datePattern := regexp.MustCompile(`Last reviewed: \*\*(\d{4}-\d{2}-\d{2})\*\*`)
-	match := datePattern.FindSubmatch(docs)
-	if len(match) != 2 {
-		t.Fatalf("capability evidence record has no structured review date")
-	}
-	if string(match[1]) != capabilitiesReviewed || !strings.Contains(body, `<time datetime="`+capabilitiesReviewed+`">`+capabilitiesReviewed+`</time>`) {
-		t.Fatalf("review date mismatch: data=%s docs=%s", capabilitiesReviewed, match[1])
+	if !strings.Contains(body, `<time datetime="`+capabilitiesReviewed+`">`+capabilitiesReviewed+`</time>`) {
+		t.Fatalf("capabilities page does not show its review date %s", capabilitiesReviewed)
 	}
 }

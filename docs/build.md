@@ -64,5 +64,5 @@ In Dev, `scripts\webui.cmd` (also `.\scripts\webui.ps1` or `cse ui`) starts the 
 - [development-notes.md](development-notes.md): shell quirks, live-read rules, test fixtures, quiz prior art.
 - [mcp-adapter.md](mcp-adapter.md): MCP adapter tools, client registration and the install journey.
 - [../internal/localui/README.md](../internal/localui/README.md): how WebUI pages are declared and secured.
-- `internal/localui/capabilities.go` and [engine-capabilities.md](engine-capabilities.md): the Capabilities page status data; keep them aligned.
+- `internal/localui/capabilities.go`: the Capabilities page's short status entries; the evidence is only in [engine-capabilities.md](engine-capabilities.md).
 - [ARCHITECTURE.md](ARCHITECTURE.md): UserSync and shared teacher rules.

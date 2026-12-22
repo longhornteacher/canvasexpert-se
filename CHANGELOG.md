@@ -4,6 +4,10 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+### Changed
+
+- **Capabilities page**: each feature now has a short plain entry saying what it does, how it was checked and its limits. The detailed evidence moved to `docs/engine-capabilities.md`.
+
 ### Fixed
 
 - **Assignment edits keep an audience restriction**: a date-only edit of an assignment limited to certain students could make Canvas open it to the whole course (seen on eight unpublished assignments, 2026-12-17) while the Engine reported success. An edit of a restricted assignment or New Quiz now restates the restriction. If Canvas's reply still shows it open, the Engine restores the restriction, and reports `partial` with a warning when it can't confirm that. Local tests only; no Canvas Live check yet.

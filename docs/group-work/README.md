@@ -127,7 +127,7 @@ Reusable coding-agent handoff:
 
 A slice's acceptance list names the **protections** to verify: wrong-target writes, student/unsent work, honest grades, feedback audience, and compatibility with existing behavior. It is not a test matrix. Cover each listed protection with a proportionate check that exercises the real operation path; do not add tests for resume, duplicate or cosmetic cases the teacher would see and cheaply repair unless a bullet says so.
 
-Run focused existing tests and meaningful new regressions for the changed behavior. Run broader checks when integration warrants them; do not create quota-driven matrices. Update `engine-docs/formats.md`, `engine-docs/field-limits.md` where applicable, `docs/mcp-adapter.md`, and the packaged MCP smoke expectations for changed surfaces. Keep `internal/localui/capabilities.go` and `docs/engine-capabilities.md` aligned and dated.
+Run focused existing tests and meaningful new regressions for the changed behavior. Run broader checks when integration warrants them; do not create quota-driven matrices. Update `engine-docs/formats.md`, `engine-docs/field-limits.md` where applicable, `docs/mcp-adapter.md`, and the packaged MCP smoke expectations for changed surfaces. Record dated evidence in `docs/engine-capabilities.md`, and update `internal/localui/capabilities.go` when a status changes.
 
 An authorized live check is useful evidence, not an automatic prerequisite for ordinary use of an implemented supported path. Grade propagation, feedback audience, and student access deserve explicit observation when authorized because local fakes cannot establish Canvas behavior. Do not run probes against historical course IDs just because credentials are available.
 
@@ -142,7 +142,7 @@ The final integrated example uses at least two clubs with different books, multi
 - **Teacher-facing copy** (review cards, WebUI text, Playbook seed text, error messages the teacher sees): a short label plus one plain sentence that names specifics. Warm but plain: no jokes, no exclamation marks, no internal jargon in primary text. Consequential actions get a brief explanation by the action. Honesty limits unchanged.
 - **Installation constraints.** The district locks work laptops (no admin, no installs). District OneDrive blocks `.exe`, `.js`, `.py` and similar, so never design anything that relies on syncing executables or scripts, and never put the CE-SE folder in OneDrive. UserSync (optional cloud folder) is for the agent app's data only.
 - **Three-step bar.** Setup and any new teacher workflow must be agent-driven in conversation; never require a teacher to hand-edit files.
-- **Docs honesty.** Keep Canvas Live evidence, local tests and pending human validation distinct. Local tests alone are never live proof. When a capability, limitation or status changes, update `internal/localui/capabilities.go` and `docs/engine-capabilities.md` together with a review date. Keep `engine-docs/` contracts and `workspace-template/` aligned with behavior, and add notable user-visible changes to `CHANGELOG.md`.
+- **Docs honesty.** Keep Canvas Live evidence, local tests and pending human validation distinct. Local tests alone are never live proof. Record evidence in `docs/engine-capabilities.md`; when a capability, limitation or status changes, also update its short entry and the review date in `internal/localui/capabilities.go`. Keep `engine-docs/` contracts and `workspace-template/` aligned with behavior, and add notable user-visible changes to `CHANGELOG.md`.
 
 ## Regression resolution (2026-10-19)
 

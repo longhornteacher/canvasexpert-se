@@ -24,7 +24,7 @@ This checkout is **Dev**. **UserInstall** is the local runnable CE-SE folder and
 
 ## Docs that change together
 
-`internal/localui/capabilities.go` (status data and review date), [engine-capabilities.md](engine-capabilities.md) (evidence), and `engine-docs/formats.md` (agent-facing formats). Keep Canvas Live evidence, local tests and pending human checks distinct.
+`internal/localui/capabilities.go` (short status entries and review date, only when a status changes), [engine-capabilities.md](engine-capabilities.md) (evidence), and `engine-docs/formats.md` (agent-facing formats). Keep Canvas Live evidence, local tests and pending human checks distinct.
 
 ## Engine notes from teachers
 

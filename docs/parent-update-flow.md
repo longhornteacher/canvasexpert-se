@@ -109,4 +109,4 @@ Dependencies and limits:
 
 ## Remaining checks
 
-A Canvas Live report under the new contract, an authorized email from the review page with inbox arrival, the district PC, printing on paper and MCP-client adoption remain pending; see [capability evidence](engine-capabilities.md). Update it and [WebUI capability data](../internal/localui/capabilities.go) together when that status changes.
+A Canvas Live report under the new contract, an authorized email from the review page with inbox arrival, the district PC, printing on paper and MCP-client adoption remain pending; see [capability evidence](engine-capabilities.md). Record new evidence there, and update the short [WebUI entry](../internal/localui/capabilities.go) when the status changes.

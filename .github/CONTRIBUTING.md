@@ -26,7 +26,7 @@ The build runs Go tests and vet and produces the single current output set in `d
 
 Use focused regressions for changed behavior, with local fixtures and synthetic identities. Do not add coverage quotas or tests that merely restate implementation. A straightforward documentation change generally needs link/content review rather than new runtime tests. Local fixture success must never be labeled Canvas Live proof or destination-client validation.
 
-When capabilities, limitations or verification status change, update `internal/localui/capabilities.go` and [docs/engine-capabilities.md](../docs/engine-capabilities.md) together. Keep Engine contracts in `engine-docs/` and teacher instructions in `workspace-template/` aligned with behavior. Update the [changelog](../CHANGELOG.md) for notable user-visible changes.
+Record evidence in [docs/engine-capabilities.md](../docs/engine-capabilities.md). When a capability, limitation or verification status changes, also update its short entry and the review date in `internal/localui/capabilities.go`. Keep Engine contracts in `engine-docs/` and teacher instructions in `workspace-template/` aligned with behavior. Update the [changelog](../CHANGELOG.md) for notable user-visible changes.
 
 ## Report a bug or propose a change
 
