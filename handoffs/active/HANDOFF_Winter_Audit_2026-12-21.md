@@ -5,7 +5,7 @@
 ## Start here
 
 - Audit fixes, item 1 and item 2 are on `origin/dev` (code through `ac8618e`). None of it is in a teacher release yet.
-- **Next is the developer's pick:** item 5 needs a choice of gaps, and item 7 is two keep-or-remove decisions.
+- **Next is the developer's pick:** item 5 needs a choice of gaps, and item 7 is one keep-or-remove decision.
 - Before the next release, run the Canvas Live checks below. Paper corrections writes real grades. Each check needs the developer's go-ahead and a test course.
 - `go` on the PATH of the PC used for this work is 1.27.0; use the pinned `.tools/go1.27.1/go/bin/go.exe`. Packaging needs it (`-GoExecutable`).
 - `internal/workflow` is the slow test package (about 50 s). Building its test binary once and running the test names in four parallel parts is faster.
@@ -20,7 +20,7 @@
 5. Item 4: `set-submission`, `set-dates`, `set-quiz-result` and `clear-work` finish the student or group in progress and report the rest as `not_started` (`stop.go`). Local tests only.
 6. Item 6: argument counts, time limit, stop behavior and exit-3 label are one table, `internal/commands/commands.go`, checked equal to the old lists when it replaced them. No behavior change. Its last group lists the writers a cancel still kills (`push`, `set-tags`, `assign-to`, `copy-module`, `inbox-send` and so on); give one a clean stop only when it matters, with a `StopRequested()` check in its loop.
 7. Item 3: the Capabilities page holds short status entries (400 characters at most, tested) and `docs/engine-capabilities.md` is the only evidence record. The page's old text that the record lacked or worded differently is under "Details moved from the Capabilities page" there; it repeats some facts and can be thinned as features get new evidence.
-8. Item 7: outdated notes in `docs/ARCHITECTURE.md` and the unused `daysText` are gone.
+8. Item 7: outdated notes in `docs/ARCHITECTURE.md` and the unused `daysText` are gone, and the two throwaway programs in `tmp/` were deleted.
 
 ## Canvas Live checks pending
 
@@ -43,7 +43,6 @@ From the teacher's engine notes, checked against the code:
 Build only what the developer picks. Several older notes are already fixed; offer to clear those from `context/engine-notes.md`, which is the teacher's file.
 
 ### 7. Developer's calls left from tidying
-- Git-ignored `tmp/` holds two throwaway programs (`setgrade-setup`, `setgrade-clear`) that write to the Test Student in a real course, and `./...` compiles them. Delete only with the developer's yes.
 - `internal/skyward` is a tested comparison core imported by nothing (its plan is `docs/skyward/`); `docs/tutor-rooms-spec.md` is a design only. Keep or remove.
 
 ## Not covered by the audit
