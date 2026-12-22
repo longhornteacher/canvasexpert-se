@@ -4,6 +4,8 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 
 ## Unreleased
 
+## 2.22.0 (2026-12-21)
+
 ### Changed
 
 - **Capabilities page**: each feature now has a short plain entry saying what it does, how it was checked and its limits. The detailed evidence moved to `docs/engine-capabilities.md`.
@@ -11,7 +13,7 @@ Notable changes are recorded here. Version names use semantic versioning; **1.0*
 ### Added
 
 - **File upload questions**: `max_files` limits how many files a student may upload.
-
+- **Paper corrections page** (Cool tools → Corrections): tick students who handed back corrected paper, check or type the new score, and post it with a dated note. Majors are saved for the agent to settle with you. It also lists scores changed in Canvas without a note, to mark as paper corrections or "My call". It needs a `corrections` block in `context/grading.md`; installs with an older file get a message saying so. Checked in Canvas Live with the Canvas test student, before the limit and typed scores were added. Not checked: whether a late submission keeps its deduction.
 - **Corrections limit**: `cap_percent` in the `corrections` settings holds the suggested score to a percent of the points possible (70 in the starter file). It is only a suggestion: every student's new score can be typed over on the Corrections page, including students already done or above the limit.
 
 ### Fixed

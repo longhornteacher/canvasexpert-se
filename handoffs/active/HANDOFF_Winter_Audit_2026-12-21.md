@@ -4,9 +4,9 @@
 
 ## Start here
 
-- Audit fixes, item 1 and item 2 are on `origin/dev` (code through `ac8618e`). None of it is in a teacher release yet.
+- Audit fixes, item 1 and item 2 are on `origin/dev` (code through `ac8618e`). Released in 2.22.0 on 2026-12-21.
 - **Next is the developer's pick:** item 5 needs a choice of gaps, and item 7 is one keep-or-remove decision.
-- Before the next release, run the Canvas Live checks below. Paper corrections writes real grades. Each check needs the developer's go-ahead and a test course.
+- The Canvas Live check below was still open when 2.22.0 was released. Paper corrections writes real grades. Each check needs the developer's go-ahead and a test course.
 - `go` on the PATH of the PC used for this work is 1.27.0; use the pinned `.tools/go1.27.1/go/bin/go.exe`. Packaging needs it (`-GoExecutable`).
 - `internal/workflow` is the slow test package (about 50 s). Building its test binary once and running the test names in four parallel parts is faster.
 - Branch `claude/paper-corrections-491c48` and its worktree are fully merged and on GitHub through `dev`, so they can be removed when the developer agrees.
