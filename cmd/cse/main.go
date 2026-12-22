@@ -17,6 +17,7 @@ import (
 	_ "time/tzdata"
 
 	embedded "canvasexpertse"
+	"canvasexpertse/internal/commands"
 	"canvasexpertse/internal/doctor"
 	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/gitupdate"
@@ -543,8 +544,7 @@ func run(ctx context.Context, args []string, out, progress io.Writer) int {
 		}
 		return 0
 	}
-	known := map[string]bool{"students": true, "courses": true, "modules": true, "external-resources": true, "inbox-list": true, "inbox-read": true, "inbox-reply": true, "inbox-send": true, "inbox-set-state": true, "groups": true, "pull": true, "push": true, "rubrics": true, "page-history": true, "upload-file": true, "prepare-audience": true, "pull-work": true, "parent-report": true, "school-calendar": true, "gradebook-facts": true, "clear-work": true, "set-submission": true, "set-quiz-result": true, "set-dates": true, "copy-module": true, "copy-assignment": true, "family-contact-prepare": true, "parent-review": true, "student-report": true, "draft-pdf": true, "post": true, "push-quiz": true, "validate": true, "results-init": true, "check-reading": true, "api": true, "tags": true, "quiz-accommodations": true, "set-tags": true, "assign-to": true, "audience-report": true, "set-file-access": true, "replace-text": true}
-	if !known[cmd] {
+	if _, known := commands.Find(cmd); !known || strings.Contains(cmd, ":") {
 		return fail(inputError(fmt.Errorf("unknown command %q; run cse help", cmd)), progress)
 	}
 	root, e := runtimeRoot(*rootOpt)

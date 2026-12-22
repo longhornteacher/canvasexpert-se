@@ -85,6 +85,7 @@ MCP `list_courses` reads saved nickname/id/current/timezone configuration on eve
 | `internal/workflow` | Feature operations and their relevant preconditions, outcomes and recovery; Service supplies shared dependencies |
 | `internal/domain`, `internal/render` | Feature contracts, rubric arithmetic, feedback and content rendering |
 | `cmd/cse`, `internal/localui` | CLI entry points and temporary setup/student/settings UI |
+| `internal/commands` | One plain table of each command's argument count, time limit, stop behavior and exit-3 label, shared by the CLI and MCP adapter |
 | `internal/mcpserver` | Typed local MCP command/file adapter and temporary page lifecycle; no educational judgment |
 
 A normal Go function/package is a module. A feature usually adds an operation, command entry point and short playbook. Shared utilities emerge from actual use. Assignment editing shares Canvas transport and workspace I/O but owns its field patch and conflict checks. Feedback revision uses those same mechanics but owns selection and recovery of an exact comment ID. Grading semantics belong with grading, even when several grading functions share them.

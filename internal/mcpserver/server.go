@@ -17,6 +17,7 @@ import (
 	"time"
 
 	embedded "canvasexpertse"
+	"canvasexpertse/internal/commands"
 	"canvasexpertse/internal/domain"
 	"canvasexpertse/internal/workflow"
 	"canvasexpertse/internal/workspace"
@@ -604,13 +605,14 @@ func (s *Server) command(ctx context.Context, args ...string) (TextOutput, error
 		full = append(full, "--workload-json")
 	}
 	// A stalled Canvas call must not hold the client's tool call forever.
+	spec := commands.ForLine(args)
 	timeout := commandTimeout
-	if len(args) > 0 && (args[0] == "pull-work" || (args[0] == "pull" && len(args) > 1 && args[1] == "discussion")) && pullCommandTimeout > timeout {
+	if spec.LongPull && pullCommandTimeout > timeout {
 		timeout = pullCommandTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	graceful := len(args) > 0 && gracefulStop[args[0]]
+	graceful := spec.StopsCleanly
 	var cmd *exec.Cmd
 	switch {
 	case s.newChild != nil:
@@ -657,13 +659,13 @@ func (s *Server) command(ctx context.Context, args ...string) (TextOutput, error
 		if result != "" {
 			result += "\n"
 		}
-		return TextOutput{Text: result + note, State: "incomplete", Outcome: exit3Outcome(args)}, nil
+		return TextOutput{Text: result + note, State: "incomplete", Outcome: exit3Outcome(spec)}, nil
 	}
 	if err != nil {
 		if errors.As(err, &exit) && exit.ExitCode() == 3 {
 			// Exit 3 means some items were held, stopped or not completed: the outcomes are the
 			// result, not a tool failure.
-			return TextOutput{Text: result, Workload: workload, State: "incomplete", Outcome: exit3Outcome(args)}, nil
+			return TextOutput{Text: result, Workload: workload, State: "incomplete", Outcome: exit3Outcome(spec)}, nil
 		}
 		return TextOutput{}, fmt.Errorf("CE-SE command failed: %w\n%s", err, result)
 	}
@@ -683,10 +685,6 @@ func decodeWorkloadEnvelope(raw string) (TextOutput, error) {
 	}
 	return TextOutput{Text: envelope.Text, Workload: envelope.Workload}, nil
 }
-
-// gracefulStop lists the batch writers whose child Engine finishes the item in flight and stops
-// before the next one when its stdin is closed. Other commands are killed on cancel as before.
-var gracefulStop = map[string]bool{"post": true, "push-quiz": true, "set-submission": true, "set-dates": true, "set-quiz-result": true, "clear-work": true}
 
 // stopGrace is how long a stopping child may finish its item before it is killed.
 var stopGrace = 2 * time.Minute
@@ -725,12 +723,9 @@ func runGraceful(ctx context.Context, cmd *exec.Cmd) error {
 
 // exit3Outcome names exit code 3: batch commands report partial progress, single-target
 // commands report that they held.
-func exit3Outcome(args []string) string {
-	if len(args) > 0 {
-		switch args[0] {
-		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result", "set-dates", "clear-work":
-			return "partial"
-		}
+func exit3Outcome(spec commands.Spec) string {
+	if spec.Partial {
+		return "partial"
 	}
 	return "held"
 }
