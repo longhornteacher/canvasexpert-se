@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -891,8 +892,16 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 	if err = workspace.WriteDocument(path, d, body); err != nil {
 		return report, err
 	}
+	// A date edit that does not mention the restriction can make Canvas open a
+	// restricted assignment to the whole course (observed 2026-12-17), so every
+	// edit of a restricted assignment restates it.
+	restricted := a.OnlyVisibleToOverrides != nil && *a.OnlyVisibleToOverrides
+	fields := maps.Clone(patch)
+	if restricted {
+		fields["only_visible_to_overrides"] = true
+	}
 	var response Assignment
-	err = s.Client.Write(ctx, "PUT", fmt.Sprintf("/api/v1/courses/%d/assignments/%d", d.CourseID, d.AssignmentID), map[string]any{"assignment": patch}, &response)
+	err = s.Client.Write(ctx, "PUT", fmt.Sprintf("/api/v1/courses/%d/assignments/%d", d.CourseID, d.AssignmentID), map[string]any{"assignment": fields}, &response)
 	if err != nil {
 		d.UpdateOutcome = failedOutcome(err)
 	} else if response.ID != d.AssignmentID {
@@ -913,7 +922,26 @@ func (s *Service) pushUpdate(ctx context.Context, path string, d *domain.Assignm
 		report.Status = "partial"
 		report.Message = "other assignment edits completed; group set or grading mode change held because submissions exist. Change it in Canvas/SpeedGrader, then pull again before editing further."
 	}
+	if restricted && err == nil && response.ID == d.AssignmentID && response.OnlyVisibleToOverrides != nil && !*response.OnlyVisibleToOverrides {
+		s.restoreRestriction(ctx, d, &report)
+	}
 	return report, nil
+}
+
+// restoreRestriction puts back an audience restriction Canvas dropped while
+// accepting an edit, and says plainly when it could not.
+func (s *Service) restoreRestriction(ctx context.Context, d *domain.AssignmentDocument, report *PushReport) {
+	var response Assignment
+	err := s.Client.Write(ctx, "PUT", fmt.Sprintf("/api/v1/courses/%d/assignments/%d", d.CourseID, d.AssignmentID), map[string]any{"assignment": map[string]any{"only_visible_to_overrides": true}}, &response)
+	if err == nil && response.ID == d.AssignmentID && response.OnlyVisibleToOverrides != nil && *response.OnlyVisibleToOverrides {
+		report.Message = appendMessage(report.Message, "Canvas opened this assignment to the whole course during the edit; its restriction was restored")
+		return
+	}
+	report.Status = "partial"
+	report.Message = appendMessage(report.Message, "Canvas opened this assignment to the whole course during the edit and the restriction could not be confirmed as restored; check Assign To in Canvas now")
+	if err != nil {
+		report.Message += " (" + err.Error() + ")"
+	}
 }
 func editPatchMatches(a Assignment, d domain.AssignmentDocument, html string, patch map[string]any) bool {
 	for field := range patch {

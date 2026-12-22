@@ -339,7 +339,7 @@ func TestReconnectedFolderReviewKeepsRevisionNotes(t *testing.T) {
 			if status.State != "finished" || len(status.RevisionNotes) != 1 || status.RevisionNotes[0].Note != "shorter" {
 				t.Fatalf("closed page status: %+v", status)
 			}
-			if filepath.Base(status.ResultPath) != "outcomes.json" || !strings.EqualFold(filepath.Dir(status.ResultPath), dir) {
+			if filepath.Base(status.ResultPath) != "outcomes.json" || hubcoord.CanonicalRoot(filepath.Dir(status.ResultPath)) != hubcoord.CanonicalRoot(dir) {
 				t.Fatalf("result path %s", status.ResultPath)
 			}
 		})

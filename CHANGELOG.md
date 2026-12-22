@@ -2,6 +2,13 @@
 
 Notable changes are recorded here. Version names use semantic versioning; **1.0** is `1.0.0` and **1.0 beta** was `1.0.0-beta.1`.
 
+## Unreleased
+
+### Fixed
+
+- **Assignment edits keep an audience restriction**: a date-only edit of an assignment limited to certain students could make Canvas open it to the whole course (seen on eight unpublished assignments, 2026-12-17) while the Engine reported success. An edit of a restricted assignment or New Quiz now restates the restriction. If Canvas's reply still shows it open, the Engine restores the restriction, and reports `partial` with a warning when it can't confirm that. Local tests only; no Canvas Live check yet.
+- The Windows build check on GitHub failed on every run from 2026-11-04 because one test compared a short Windows folder path with its long form. Test change only.
+
 ## 2.21.5 (2026-12-18)
 
 ### Fixed
