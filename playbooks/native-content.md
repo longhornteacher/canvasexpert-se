@@ -2,7 +2,7 @@
 
 For a book-club or collaborative group unit, read `group-work.md` first for the workflow, supported scope and access limits. This playbook supplies the native Page, asset and module authoring details it references. When the unit targets selected clubs with individual work, `group-work.md` also supplies the audience preparation and refresh procedure; this playbook supplies the content and module assembly.
 
-Use this playbook to turn selected archived teaching material into Canvas Pages, activity Assignments, New Quizzes, Files and Modules. Read `context/courses.md`, the archive's provenance and conversion notes first. Before writing each kind of draft, read its own format topic (`engine_reference`, CLI `help <topic>`): `formats-page`, `formats-module`, `formats-assignment` or `formats-quiz`. Use the full `formats` only for a kind without its own topic. The archive and its capture tools stay outside the Engine.
+Use this playbook to turn selected archived teaching material into Canvas Pages, activity Assignments, New Quizzes, Files and Modules. Read `context/courses.md`, the archive's provenance and conversion notes first. Before writing each kind of draft, read its own format topic (`engine_reference`, CLI `help <topic>`): `formats-page`, `formats-module`, `formats-assignment`, `formats-quiz`, `formats-discussion` or `formats-files`. The full `formats` guide is very large; use it only when no topic fits. The archive and its capture tools stay outside the Engine.
 
 ## Teaching preferences
 
@@ -75,7 +75,7 @@ Report Canvas URLs, returned IDs, publication/access states, successful pieces a
 
 ## Differentiation tags
 
-When the teacher asks to create/rename/delete support tags, move students or re-level a class, use `list_tags` to inspect the exact course/set/tag names, then write a `kind: tags` draft (`engine_reference` formats; example `synthetic-tags.md`). The teacher decides placement. An evidence-based suggestion is a proposal until the teacher approves it; never invent a default level or disclose why a student is in a tag.
+When the teacher asks to create/rename/delete support tags, move students or re-level a class, use `list_tags` to inspect the exact course/set/tag names, then write a `kind: tags` draft (`engine_reference` topic `formats-tags`; example `synthetic-tags.md`). The teacher decides placement. An evidence-based suggestion is a proposal until the teacher approves it; never invent a default level or disclose why a student is in a tag.
 
 Call `set_tags {path, preview: true}` first and show current -> new counts, aliases added/removed, content using the tags and any held removals. Use final names after renames; `members.mode: replace` sets exactly the listed members of each listed tag, `add` only adds, and an explicit empty list requests clearing. The student's stable ref or unique saved alias is the target. Apply with `set_tags {path}` on the teacher's go-ahead; a request already specifying the changes authorizes the write. Report the actual structure/member outcomes, including independent successes.
 

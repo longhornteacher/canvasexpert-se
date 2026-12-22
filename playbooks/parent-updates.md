@@ -1,8 +1,8 @@
 # Parent updates
 
-Updated 2026-11-07: full-term assignments below 70, with direct links, due dates and submission status. This replaces the correction-window email and its course-average skip rule.
+Updated 2026-11-07: full-term assignments below 70, with direct links, due dates and submission status. This replaces the earlier correction email and its course-average skip rule.
 
-The layout and cutoff below are defaults; follow the teacher's requested scope and selection when different. `pull_parent_report` accepts `from` and `through` (inclusive YYYY-MM-DD) or an exact named `period`, with an optional IANA `timezone`. Table selectors can combine `submission_statuses` and `below_percent` with `predicate_mode: "any"` for missing-or-low work; see `help formats`. The report contains current facts even when the selected due dates are historical. Exact undated and upcoming email selection is not yet supported.
+The layout and cutoff below are defaults; follow the teacher's requested scope and selection when different. `pull_parent_report` accepts `from` and `through` (inclusive YYYY-MM-DD) or an exact named `period`, with an optional IANA `timezone`. Table selectors can combine `submission_statuses` and `below_percent` with `predicate_mode: "any"` for missing-or-low work; see `engine_reference` topic `formats-parent` (CLI `help formats-parent`). The report contains current facts even when the selected due dates are historical. Exact undated and upcoming email selection is not yet supported.
 
 You write the email; the Engine supplies the facts. The Engine reads Canvas, matches students, computes percentages, draws the assignment table from its own facts, fills in real names privately, and sends through Outlook. Everything a family reads around that table is yours: subject, greeting, introduction, column headings, status words, empty-list sentence, links and sign-off. The teacher reviews the private page and chooses Send or Outlook Drafts there. Never send through another service or expose contact details in agent context.
 
@@ -18,7 +18,7 @@ After the links, add one short paragraph: before attending tutorials the student
 
 ## Required parent-update format
 
-Use one short introduction naming the class and requested term (for example **Term 2**) and giving the student's next steps as above, followed by one assignment list. Use the saved term's actual dates, not a rolling correction window.
+Use one short introduction naming the class and requested term (for example **Term 2**) and giving the student's next steps as above, followed by one assignment list. Use the saved term's actual dates, not a rolling window.
 
 | Assignment | Score |
 |---|---|
@@ -55,7 +55,7 @@ The report gives each row a `submission` value. Word them for families in `submi
 
 ## The draft
 
-Save `drafts.json` beside the report with write_workspace_file (schema 3; the exact fields are in engine_reference formats under "Parent update reports and drafts"):
+Save `drafts.json` beside the report with write_workspace_file (schema 3; the exact fields are in `engine_reference` topic `formats-parent`):
 
 - `subject` and `body` in Markdown. The body holds `{{assignment_table}}` once, on its own line, where the list goes. Write the links from context into the body, for example `[Skyward Family Access](URL) for official grades.`
 - `table`: `below_percent: 70`, `columns: ["assignment", "score"]`, a family-friendly label for each column, the four `submission_labels` above only if a `submission` column is added, and `empty_text` such as "No assignments below 70% this term." Add `course_headings` with each class's family-facing name when an update covers several classes.
