@@ -45,4 +45,5 @@ func (r *DirectReport) countRows() {
 	for _, row := range r.Rows {
 		r.Counts[row.Status]++
 	}
+	r.Notes = withStoppedNote(r.Notes, r.Counts)
 }

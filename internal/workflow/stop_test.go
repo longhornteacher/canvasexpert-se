@@ -149,3 +149,105 @@ func TestHeldErrorIsRecognizedThroughWrapping(t *testing.T) {
 
 // ResetStop clears the stop flag between tests.
 func ResetStop() { stopRequested.Store(false) }
+
+// stopOnFirstWrite asks for a stop while the first Canvas write is in flight.
+func stopOnFirstWrite(t *testing.T, s *Service) {
+	t.Helper()
+	s.Client.OnWrite = func(string, string, int, bool) { RequestStop() }
+	t.Cleanup(ResetStop)
+}
+
+func wantStopped(t *testing.T, counts map[string]int, notes []string, finished string) {
+	t.Helper()
+	if counts[finished] != 1 || counts["not_started"] != 1 || !strings.Contains(strings.Join(notes, "\n"), "stopped before starting 1 item(s)") {
+		t.Fatalf("a stop must finish the first row and report the second as not started: %v %v", counts, notes)
+	}
+}
+
+func TestSetSubmissionStopsBetweenStudentsAndARerunContinues(t *testing.T) {
+	scores := map[int]any{3: nil, 4: nil}
+	s, _ := workflowFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		sub := func(id int) map[string]any {
+			return map[string]any{"id": 100 + id, "user_id": id, "assignment_id": 10, "attempt": 1, "entered_score": scores[id], "excused": false, "submission_comments": []any{}}
+		}
+		var v any
+		switch {
+		case r.URL.Path == "/api/v1/courses/1/assignments/10":
+			v = map[string]any{"id": 10, "course_id": 1, "name": "Task", "points_possible": 20, "grading_type": "points"}
+		case r.URL.Path == "/api/v1/courses/1/enrollments":
+			v = []any{map[string]any{"user_id": 3, "enrollment_state": "active", "user": map[string]any{"id": 3, "name": "Three"}}, map[string]any{"user_id": 4, "enrollment_state": "active", "user": map[string]any{"id": 4, "name": "Four"}}}
+		case strings.HasSuffix(r.URL.Path, "/submissions"):
+			v = []any{sub(3), sub(4)}
+		case r.Method == "PUT":
+			var id int
+			_, _ = fmt.Sscanf(r.URL.Path, "/api/v1/courses/1/assignments/10/submissions/%d", &id)
+			scores[id] = 8
+			v = sub(id)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(v)
+	})
+	stopOnFirstWrite(t, s)
+	in := SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: []SubmissionRow{{Student: "3", Grade: "8"}, {Student: "4", Grade: "8"}}}
+	report, err := s.SetSubmission(context.Background(), in)
+	if err != nil || scores[4] != nil || report.Rows[1].StudentRef == "" {
+		t.Fatalf("stopped run: %+v scores=%v err=%v", report, scores, err)
+	}
+	wantStopped(t, report.Counts, report.Notes, "changed")
+
+	s.Client.OnWrite = nil
+	ResetStop()
+	report, err = s.SetSubmission(context.Background(), in)
+	if err != nil || report.Rows[0].Status != "nothing" || report.Rows[1].Status != "changed" || len(report.Notes) != 0 {
+		t.Fatalf("rerun: %+v err=%v", report, err)
+	}
+}
+
+// Member rows of a shared group are written together, so a stop during that
+// write still reports what happened to every one of them.
+func TestSetSubmissionStopKeepsTheOutcomeOfEveryGroupMember(t *testing.T) {
+	var events []string
+	s := groupExcuseFixture(t, map[int]bool{10: false, 11: false}, false, &events)
+	stopOnFirstWrite(t, s)
+	report, err := s.SetSubmission(context.Background(), SetSubmissionInput{Course: "TEST", AssignmentID: 10, Rows: []SubmissionRow{{Student: "10", Grade: "8"}, {Student: "11", Grade: "8"}}})
+	if err != nil || len(report.Rows) != 2 || report.Counts["changed"] != 2 {
+		t.Fatalf("group members: %+v err=%v events=%v", report, err, events)
+	}
+}
+
+func TestSetDatesStopsBetweenStudents(t *testing.T) {
+	d := newDatesCanvas()
+	s := datesFixture(t, d)
+	stopOnFirstWrite(t, s)
+	report := runDates(t, s, false, DateRow{Student: "10", AssignmentID: 1, DueAt: "2026-11-11T17:00:00Z"}, DateRow{Student: "11", AssignmentID: 1, DueAt: "2026-11-11T17:00:00Z"})
+	wantStopped(t, report.Counts, report.Notes, "changed")
+	if len(d.overrides[1]) != 1 {
+		t.Fatalf("only the first student may be written: %+v", d.overrides[1])
+	}
+}
+
+func TestSetQuizResultStopsBetweenStudents(t *testing.T) {
+	f := newFudgeFixture(t, "2")
+	stopOnFirstWrite(t, f.s)
+	RequestStop()
+	report, err := f.s.SetQuizResult(context.Background(), SetQuizResultInput{Course: "TEST", AssignmentID: 10, Rows: []QuizResultRow{{Student: f.ref(t, 5), FudgePoints: "4"}}})
+	if err != nil || len(f.posts) != 0 || report.Rows[0].Status != "not_started" || report.Rows[0].StudentRef == "" || len(report.Notes) != 1 {
+		t.Fatalf("a stopped quiz row must not be sent: %+v posts=%d err=%v", report, len(f.posts), err)
+	}
+}
+
+func TestClearWorkStopsBetweenStudentsAndStillReadsBack(t *testing.T) {
+	f := newClearFixture(t)
+	stopOnFirstWrite(t, f.s)
+	report, err := f.s.ClearWork(context.Background(), "TEST", 90, true, true, false)
+	if err != nil || len(f.comments[4]) != 1 {
+		t.Fatalf("student 4 must be untouched: %+v err=%v", f.comments[4], err)
+	}
+	// Student 3 has two writes (grade, then comment); both finish.
+	if f.grades[3] != "" || len(f.comments[3]) != 1 {
+		t.Fatalf("student 3 must be finished: %q %+v", f.grades[3], f.comments[3])
+	}
+	wantStopped(t, report.Counts, report.Notes, "changed")
+}

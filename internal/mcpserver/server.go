@@ -686,7 +686,7 @@ func decodeWorkloadEnvelope(raw string) (TextOutput, error) {
 
 // gracefulStop lists the batch writers whose child Engine finishes the item in flight and stops
 // before the next one when its stdin is closed. Other commands are killed on cancel as before.
-var gracefulStop = map[string]bool{"post": true, "push-quiz": true}
+var gracefulStop = map[string]bool{"post": true, "push-quiz": true, "set-submission": true, "set-dates": true, "set-quiz-result": true, "clear-work": true}
 
 // stopGrace is how long a stopping child may finish its item before it is killed.
 var stopGrace = 2 * time.Minute
@@ -728,7 +728,7 @@ func runGraceful(ctx context.Context, cmd *exec.Cmd) error {
 func exit3Outcome(args []string) string {
 	if len(args) > 0 {
 		switch args[0] {
-		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result", "set-dates":
+		case "pull-work", "post", "push", "push-quiz", "set-tags", "assign-to", "quiz-accommodations", "upload-file", "prepare-audience", "inbox-set-state", "set-submission", "set-quiz-result", "set-dates", "clear-work":
 			return "partial"
 		}
 	}

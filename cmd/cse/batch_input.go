@@ -11,7 +11,7 @@ import (
 
 func printDirectReport(out io.Writer, report any, counts map[string]int) int {
 	fmt.Fprintln(out, mustJSON(report))
-	if counts["held"] > 0 || counts["uncertain"] > 0 {
+	if counts["held"] > 0 || counts["uncertain"] > 0 || counts["not_started"] > 0 {
 		return 3
 	}
 	return 0

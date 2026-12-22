@@ -514,7 +514,7 @@ QuizForge also accepts boolean `only_visible_to_overrides` and `omit_from_final_
 
 ## Direct-write inputs (`set-submission`, `set-quiz-result`)
 
-MCP `set_submission` / `set_quiz_result` and CLI `cse set-submission --input PATH|- [--preview]` / `cse set-quiz-result --input PATH|- [--preview]` take one JSON document. `preview: true` in the JSON or `--preview` writes nothing. The report has `rows` (statuses `change`/`nothing`/`held` in preview; `changed`/`nothing`/`held`/`uncertain` on apply), `counts` and `notes`; each row carries `current`, `requested`, `observed` after apply, `flags`, and `members` for a group. A rerun compares against live Canvas, so an applied row reads `nothing`.
+MCP `set_submission` / `set_quiz_result` and CLI `cse set-submission --input PATH|- [--preview]` / `cse set-quiz-result --input PATH|- [--preview]` take one JSON document. `preview: true` in the JSON or `--preview` writes nothing. The report has `rows` (statuses `change`/`nothing`/`held` in preview; `changed`/`nothing`/`held`/`uncertain` on apply, plus `not_started` for rows a cancel or the time limit left untouched), `counts` and `notes`; each row carries `current`, `requested`, `observed` after apply, `flags`, and `members` for a group. A rerun compares against live Canvas, so an applied row reads `nothing`.
 
 `set_submission` (one ordinary submission PUT per row; a row names exactly one of `student` or `group`):
 

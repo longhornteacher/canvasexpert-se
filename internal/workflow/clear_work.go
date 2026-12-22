@@ -123,6 +123,7 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 			report.Rows = append(report.Rows, u.row)
 			report.Counts[u.row.Status]++
 		}
+		report.Notes = withStoppedNote(report.Notes, report.Counts)
 	}
 	if preview {
 		finish()
@@ -131,6 +132,10 @@ func (s *Service) ClearWork(ctx context.Context, nickname string, assignmentID i
 
 	for _, u := range units {
 		if u.row.Status != "change" {
+			continue
+		}
+		if StopRequested() {
+			u.row.Status = statusNotStarted
 			continue
 		}
 		s.applyClearUnit(ctx, u, assignment)

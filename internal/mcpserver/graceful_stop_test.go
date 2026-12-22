@@ -149,3 +149,17 @@ func TestTimeLimitStopsGracefullyAndSaysSo(t *testing.T) {
 		t.Fatalf("time limit: %+v %v", out, err)
 	}
 }
+
+// The direct writers must be asked to stop, not killed, or their report is lost.
+func TestCancelStopsDirectWritersGracefully(t *testing.T) {
+	for _, command := range []string{"set-submission", "set-dates", "set-quiz-result", "clear-work"} {
+		t.Run(command, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			go func() { time.Sleep(200 * time.Millisecond); cancel() }()
+			out, err := childServer("batch").command(ctx, command)
+			if err != nil || out.Outcome != "partial" || !strings.Contains(out.Text, "stopped before item") {
+				t.Fatalf("%+v %v", out, err)
+			}
+		})
+	}
+}

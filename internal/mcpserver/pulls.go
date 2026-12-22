@@ -63,5 +63,5 @@ func (s *Server) longCommand(ctx context.Context, args ...string) (TextOutput, e
 	case <-timer.C:
 	case <-ctx.Done():
 	}
-	return TextOutput{State: "pending", Text: "Still pulling from Canvas; nothing is wrong. Call this tool again with the same inputs to keep waiting. It continues the same run and does not start a second pull."}, nil
+	return TextOutput{State: "pending", Text: "Still working with Canvas; nothing is wrong. Call this tool again with the same inputs to keep waiting. It continues the same run and does not start a second one."}, nil
 }

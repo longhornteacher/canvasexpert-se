@@ -848,10 +848,7 @@ func runRemote(ctx context.Context, root, cmd string, args []string, out, progre
 		if e != nil {
 			return fail(workflowError(e), progress)
 		}
-		fmt.Fprintln(out, mustJSON(report))
-		if report.Counts["held"] > 0 {
-			return 3
-		}
+		return printDirectReport(out, report, report.Counts)
 	case "set-submission":
 		var input workflow.SetSubmissionInput
 		preview, e := readBatchInput(args, os.Stdin, &input)

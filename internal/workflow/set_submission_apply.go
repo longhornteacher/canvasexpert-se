@@ -161,6 +161,9 @@ func (s *Service) SetSubmission(ctx context.Context, in SetSubmissionInput) (Dir
 		if student != nil {
 			row.StudentRef, row.Alias = student.Ref, student.Alias
 		}
+		// A shared group's rows are written together at its first row; a stop
+		// after that must still report what happened to the rest of them.
+		_, handled := memberRows[i]
 		switch {
 		case reason != "":
 			row.Status, row.Reason = "held", reason
@@ -170,6 +173,11 @@ func (s *Service) SetSubmission(ctx context.Context, in SetSubmissionInput) (Dir
 			row.Status, row.Reason = "held", "group named twice; give each group one row"
 		case groupTargets[i] != nil && directGroupOverlaps(groupTargets[i], overlapping):
 			row.Status, row.Reason = "held", "group and member rows overlap"
+		case StopRequested() && !handled:
+			row.Status = statusNotStarted
+			if group := groupTargets[i]; group != nil {
+				row.Group = fmt.Sprintf("%d: %s", group.id, group.name)
+			}
 		case groupTargets[i] != nil:
 			s.setSubmissionGroup(ctx, &row, input, seconds, assignment, groupTargets[i], byUser, teacherID, in.Preview)
 		case student == nil:

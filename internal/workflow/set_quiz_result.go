@@ -95,6 +95,9 @@ func (s *Service) SetQuizResult(ctx context.Context, in SetQuizResultInput) (Dir
 		case counts[student.UserID] > 1:
 			row.StudentRef, row.Alias = student.Ref, student.Alias
 			row.Status, row.Reason = "held", "student named twice; give each student one row"
+		case StopRequested():
+			row.StudentRef, row.Alias = student.Ref, student.Alias
+			row.Status = statusNotStarted
 		default:
 			row.StudentRef, row.Alias = student.Ref, student.Alias
 			s.setQuizResultRow(ctx, &row, input, course.ID, quiz, student.UserID, byUser[student.UserID], sessions, in.Preview, teacherID)

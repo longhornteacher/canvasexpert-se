@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"fmt"
 	"sync/atomic"
 )
 
@@ -19,6 +20,17 @@ func StopRequested() bool { return stopRequested.Load() }
 
 // StoppedMessage tells the teacher what a stopped batch means.
 const StoppedMessage = "stopped before starting %d item(s) because the operation was cancelled or ran out of time; nothing was lost. Run it again to continue with the items that were not started."
+
+// statusNotStarted marks a direct-write row that a stop left untouched.
+const statusNotStarted = "not_started"
+
+// withStoppedNote adds one note when a stop left rows untouched.
+func withStoppedNote(notes []string, counts map[string]int) []string {
+	if n := counts[statusNotStarted]; n > 0 {
+		notes = append(notes, fmt.Sprintf(StoppedMessage, n))
+	}
+	return notes
+}
 
 // HeldError marks an operation that held rather than failed: the CLI reports it with exit
 // code 3 whatever its wording.

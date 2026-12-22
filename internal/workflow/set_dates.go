@@ -95,6 +95,7 @@ func (r *DatesReport) countRows() {
 	for _, row := range r.Rows {
 		r.Counts[row.Status]++
 	}
+	r.Notes = withStoppedNote(r.Notes, r.Counts)
 }
 
 // requestedDate is one parsed date field: not asked for, "none", or a time.
@@ -247,6 +248,11 @@ func (s *Service) SetDates(ctx context.Context, in SetDatesInput) (DatesReport, 
 			continue
 		case st == nil:
 			hold("student is not an active student in " + course.Nickname)
+			continue
+		}
+		if StopRequested() {
+			row.Status = statusNotStarted
+			report.Rows = append(report.Rows, row)
 			continue
 		}
 		state := load(input.AssignmentID)

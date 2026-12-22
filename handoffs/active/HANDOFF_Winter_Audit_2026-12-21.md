@@ -5,7 +5,7 @@
 ## Start here
 
 - Audit fixes, item 1 and item 2 are on `origin/dev` (code through `ac8618e`). None of it is in a teacher release yet.
-- **Recommended next: item 4** (direct writes stop cleanly). Item 3 needs a proposal the developer accepts before any change.
+- **Recommended next: item 6** (one command table), which follows directly from item 4. Item 3 needs a proposal the developer accepts before any change.
 - Before the next release, run the Canvas Live checks below. Paper corrections writes real grades. Each check needs the developer's go-ahead and a test course.
 - `go` on the PATH of the PC used for this work is 1.27.0; use the pinned `.tools/go1.27.1/go/bin/go.exe`. Packaging needs it (`-GoExecutable`).
 - `internal/workflow` is the slow test package (about 50 s). Building its test binary once and running the test names in four parallel parts is faster.
@@ -17,6 +17,7 @@
 2. `7b64d65`: the test that failed every GitHub run since 2026-11-04 compares canonical paths. The "Windows build" run passed at `1091ceb`.
 3. `1091ceb`, item 1: paper corrections merged under Cool tools. Its score history was wrong as written and now reads the gradebook history feed; see the 2026-12-21 update in [its handoff](HANDOFF_Paper_Corrections_2026-12-13.md).
 4. `ac8618e`, item 2: every tool description, Engine message and seed playbook names a focused format topic (`formatSections` in `engine_reference.go`). `engine_reference_test.go` fails on a pointer to the whole guide or to a missing topic.
+5. Item 4: `set-submission`, `set-dates`, `set-quiz-result` and `clear-work` finish the student or group in progress and report the rest as `not_started` (`stop.go`, `gracefulStop`). Local tests only.
 
 ## Canvas Live checks pending
 
@@ -31,11 +32,6 @@ Record results in both capability records, separate from local tests.
 ### 3. One capability record
 97 of 249 commits from 2026-11-01 to 2.21.5 edited both `capabilities.go` (117 KB) and `engine-capabilities.md` (129 KB) by hand. Propose one source to the developer before changing anything, for example the page rendered from a data file and the document kept for evidence only. Keep live, local and pending evidence distinct. Update the root `AGENTS.md` rule and `capabilities_test.go`.
 
-### 4. Let direct writes finish cleanly
-`gracefulStop` (`server.go:689`) lists only `post` and `push-quiz`. Closing the app, or the 15-minute limit, kills `set-submission`, `set-dates`, `set-quiz-result` and `clear-work` mid-batch. Found by reading the code, not reproduced. A rerun reports matching rows as `nothing`, so the main loss is the report.
-- Adding the names is not enough: each loop also needs a `StopRequested()` check between students, as in `post.go:297`.
-- `longCommand` tells the agent "Still pulling from Canvas" for writes too; reword it.
-
 ### 5. Engine gaps still open
 From the teacher's engine notes, checked against the code:
 - FITB with `options` but no `answer_mode` validates, then becomes a typed blank (`quizforge.go:503`; reproduced with `validate`). Refuse it or infer the mode.
@@ -47,7 +43,7 @@ From the teacher's engine notes, checked against the code:
 Build only what the developer picks. Several older notes are already fixed; offer to clear those from `context/engine-notes.md`, which is the teacher's file.
 
 ### 6. One command table
-A command's arity, timeout, stop behavior and partial-result label live in separate string-keyed lists (`arities` in `cmd/cse/remote.go`, `gracefulStop` and `exit3Outcome` in `server.go`). Item 4 is a result. Use one plain table, not a registry or framework, and do it with or after item 4. Keep MCP running the CLI as a child process: it starts in about 35 ms and isolates updates.
+A command's arity, timeout, stop behavior and partial-result label live in separate string-keyed lists (`arities` in `cmd/cse/remote.go`, `gracefulStop` and `exit3Outcome` in `server.go`). Item 4 was a result. Other writers (`set-tags`, `assign-to`, `copy-module`, `inbox-send` and so on) are still killed on cancel; the table would make that visible. Use one plain table, not a registry or framework. Keep MCP running the CLI as a child process: it starts in about 35 ms and isolates updates.
 
 ### 7. Tidying
 - `docs/ARCHITECTURE.md` says "product line is 1.x" and carries superseded inline notes.
