@@ -21,6 +21,7 @@
 6. Item 6: argument counts, time limit, stop behavior and exit-3 label are one table, `internal/commands/commands.go`, checked equal to the old lists when it replaced them. No behavior change. Its last group lists the writers a cancel still kills (`push`, `set-tags`, `assign-to`, `copy-module`, `inbox-send` and so on); give one a clean stop only when it matters, with a `StopRequested()` check in its loop.
 7. Item 3: the Capabilities page holds short status entries (400 characters at most, tested) and `docs/engine-capabilities.md` is the only evidence record. The page's old text that the record lacked or worded differently is under "Details moved from the Capabilities page" there; it repeats some facts and can be thinned as features get new evidence.
 8. Item 7: outdated notes in `docs/ARCHITECTURE.md` and the unused `daysText` are gone, and the two throwaway programs in `tmp/` were deleted.
+9. Item 5, first two gaps: `FITB` options without a mode are refused; `FILEUPLOAD` type limits work and `max_files` exists (checked in the Collab quiz editor).
 
 ## Canvas Live checks pending
 
@@ -34,10 +35,8 @@ Record results in `docs/engine-capabilities.md`, separate from local tests, and 
 
 ### 5. Engine gaps still open
 From the teacher's engine notes, checked against the code:
-- FITB with `options` but no `answer_mode` validates, then becomes a typed blank (`quizforge.go:503`; reproduced with `validate`). Refuse it or infer the mode.
 - Modules: no prerequisites or "must submit" requirements, and no module deletion.
 - An assignment can't be created restricted with no overrides yet (`validation.go:194`).
-- FILEUPLOAD items have no file-count setting (`quizforge.go:758`). The teacher also saw the type restriction off in Canvas although the Engine sends it; that needs a live look.
 - Written quiz items worth points but outside the attached rubric can't be scored through `item_scores`; `set_quiz_result` works.
 
 Build only what the developer picks. Several older notes are already fixed; offer to clear those from `context/engine-notes.md`, which is the teacher's file.

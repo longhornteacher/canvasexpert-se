@@ -110,6 +110,10 @@ func TestQuizForgeRejectsWhatCanvasCannotDo(t *testing.T) {
 		"no points":               wrap(`{"type":"TF","prompt":"q","answer":true}`),
 		"two correct MC":          wrap(`{"type":"MC","prompt":"q","points":1,"choices":[{"text":"a","correct":true},{"text":"b","correct":true}]}`),
 		"fitb 0 blanks":           wrap(`{"type":"FITB","prompt":"q","points":1,"accept":["a"]}`),
+		"fitb options no mode":    wrap(`{"type":"FITB","prompt":"The [blank]","points":1,"accept":["a"],"options":["a","b"]}`),
+		"fitb open with options":  wrap(`{"type":"FITB","prompt":"The [blank]","points":1,"accept":["a"],"options":["a","b"],"answer_mode":"open_entry"}`),
+		"fitb unknown mode":       wrap(`{"type":"FITB","prompt":"The [blank]","points":1,"accept":["a"],"options":["a","b"],"answer_mode":"menu"}`),
+		"zero upload files":       wrap(`{"type":"FILEUPLOAD","prompt":"q","points":1,"max_files":0}`),
 		"bad stim ref":            wrap(`{"type":"TF","prompt":"q","points":1,"answer":true,"stimulus_id":"nope"}`),
 		"unknown stimulus layout": `{"title":"x","items":[{"id":"S","type":"STIMULUS","layout":"left","prompt":"p"},{"type":"TF","prompt":"q","points":1,"answer":true,"stimulus_id":"S"}]}`,
 		"in-stimulus without id":  `{"title":"x","items":[{"id":"S","type":"STIMULUS","prompt":"p"},{"type":"TF","prompt":"q","points":1,"answer":true},{"type":"STIMULUS_END"}]}`,
@@ -201,7 +205,7 @@ func TestNewQuizWrittenItemsShape(t *testing.T) {
 	body := `{"title":"Mixed","items":[
 		{"id":"M","type":"MC","prompt":"q","points":2,"choices":[{"text":"a","correct":true},{"text":"b"}]},
 		{"id":"E","type":"ESSAY","prompt":"Explain.","points":5,"rubric_hint":"TEACHER ONLY","length_guidance":"TEACHER ONLY","word_limit_max":300},
-		{"id":"F","type":"FILEUPLOAD","prompt":"Upload.","points":3,"accepted_formats":[".pdf","docx"]}],
+		{"id":"F","type":"FILEUPLOAD","prompt":"Upload.","points":3,"accepted_formats":[".pdf","docx"],"max_files":3}],
 		"rationales":[{"item_id":"M","choices":[{"id":"A","rationale":"Right."},{"id":"B","rationale":"Not it."}]}]}`
 	q, e := ReadQuizForge(writeQF(t, body))
 	if e != nil {
@@ -222,8 +226,8 @@ func TestNewQuizWrittenItemsShape(t *testing.T) {
 		t.Errorf("essay shape: %v", essay)
 	}
 	data = up["interaction_data"].(map[string]any)
-	if up["interaction_type_slug"] != "file-upload" || up["scoring_algorithm"] != "None" || fmt.Sprint(up["scoring_data"]) != "map[value:]" || data["restrict_types"] != true ||
-		fmt.Sprint(data["valid_types"]) != "[pdf docx]" || data["files_count"] != "1" {
+	if up["interaction_type_slug"] != "file-upload" || up["scoring_algorithm"] != "None" || fmt.Sprint(up["scoring_data"]) != "map[value:]" || data["files_count"] != "3" || data["restrict_count"] != true ||
+		fmt.Sprint(up["properties"]) != "map[allowed_types:.pdf,.docx restrict_types:true]" {
 		t.Errorf("file upload shape: %v", up)
 	}
 	if b, _ := json.Marshal(ps); strings.Contains(string(b), "TEACHER ONLY") {

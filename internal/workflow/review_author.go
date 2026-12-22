@@ -283,7 +283,14 @@ func studentSide(it qfItem) string {
 	case "ESSAY":
 		return "<p><i>Written response.</i></p>"
 	case "FILEUPLOAD":
-		return "<p><i>File upload.</i></p>"
+		limits := ""
+		if types := it.uploadTypes(); len(types) > 0 {
+			limits += " Accepted types: " + html.EscapeString(strings.Join(types, ", ")) + "."
+		}
+		if it.MaxFiles != nil {
+			limits += fmt.Sprintf(" Most files: %d.", *it.MaxFiles)
+		}
+		return "<p><i>File upload." + limits + "</i></p>"
 	}
 	return ""
 }

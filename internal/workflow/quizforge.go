@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"canvasexpertse/internal/canvas"
@@ -67,6 +68,7 @@ type qfItem struct {
 	WordLimitMin    *int            `json:"word_limit_min"`
 	WordLimitMax    *int            `json:"word_limit_max"`
 	AcceptedFormats []string        `json:"accepted_formats"`
+	MaxFiles        *int            `json:"max_files"`
 	RubricHint      json.RawMessage `json:"rubric_hint"`
 	LengthGuidance  json.RawMessage `json:"length_guidance"`
 	Notes           json.RawMessage `json:"notes"`
@@ -111,7 +113,7 @@ func (it *qfItem) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	var err error
-	it.unknown, err = unknownQuizKeys(raw, "id type title layout prompt points stimulus_id choices answer evaluation pairs distractors items header categories accept answer_mode options case_sensitive fuzzy_match metadata word_limit_min word_limit_max accepted_formats rubric_hint length_guidance notes image region")
+	it.unknown, err = unknownQuizKeys(raw, "id type title layout prompt points stimulus_id choices answer evaluation pairs distractors items header categories accept answer_mode options case_sensitive fuzzy_match metadata word_limit_min word_limit_max accepted_formats max_files rubric_hint length_guidance notes image region")
 	return err
 }
 
@@ -289,6 +291,9 @@ func (q *QuizForge) validate() error {
 		}
 		if inStimulus && it.StimulusID == "" {
 			return fmt.Errorf("%s sits inside a stimulus but has no stimulus_id, so students would not see the passage; add stimulus_id", label)
+		}
+		if it.MaxFiles != nil && (it.Type != "FILEUPLOAD" || *it.MaxFiles < 1) {
+			return fmt.Errorf("%s: max_files is a whole number of 1 or more on a FILEUPLOAD item", label)
 		}
 		if e := it.validateShape(); e != nil {
 			return fmt.Errorf("%s: %v", label, e)
@@ -468,6 +473,15 @@ func (it *qfItem) fitbBlanks() ([][]string, error) {
 	mode := strings.ToLower(it.AnswerMode)
 	if mode == "" {
 		mode = "open_entry"
+		if len(it.Options) > 0 {
+			return nil, fmt.Errorf("options needs answer_mode: use \"dropdown\" for a menu in the sentence or \"wordbank\" for a list of words to drag, or remove options for a typed blank")
+		}
+	}
+	if mode != "open_entry" && mode != "dropdown" && mode != "wordbank" {
+		return nil, fmt.Errorf("answer_mode %q is not supported; use open_entry, dropdown or wordbank", it.AnswerMode)
+	}
+	if mode == "open_entry" && len(it.Options) > 0 {
+		return nil, fmt.Errorf("answer_mode open_entry is a typed blank and never shows options; use dropdown or wordbank, or remove options")
 	}
 	var flat []string
 	var nested [][]string
@@ -748,16 +762,27 @@ func (it qfItem) buildEssay() map[string]any {
 		"interaction_data": data, "scoring_algorithm": "None", "scoring_data": map[string]any{"value": ""}, "feedback": map[string]any{}})
 }
 
-func (it qfItem) buildFileUpload() map[string]any {
-	formats := []string{}
+// uploadTypes lists the accepted file suffixes as Canvas stores them, such as ".pdf".
+func (it qfItem) uploadTypes() []string {
+	var formats []string
 	for _, f := range it.AcceptedFormats {
 		if f = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(f), ".")); f != "" {
-			formats = append(formats, f)
+			formats = append(formats, "."+f)
 		}
 	}
-	data := map[string]any{"files_count": "1", "restrict_count": false, "restrict_types": len(formats) > 0, "valid_types": formats}
+	return formats
+}
+
+func (it qfItem) buildFileUpload() map[string]any {
+	formats := it.uploadTypes()
+	// Without max_files the student may upload any number of files.
+	data := map[string]any{"files_count": "1", "restrict_count": false}
+	if it.MaxFiles != nil {
+		data = map[string]any{"files_count": strconv.Itoa(*it.MaxFiles), "restrict_count": true}
+	}
+	properties := map[string]any{"allowed_types": strings.Join(formats, ","), "restrict_types": len(formats) > 0}
 	return wrap(map[string]any{"title": it.title("FILEUPLOAD"), "item_body": it.Prompt, "interaction_type_slug": "file-upload",
-		"interaction_data": data, "scoring_algorithm": "None", "scoring_data": map[string]any{"value": ""}, "feedback": map[string]any{}})
+		"interaction_data": data, "properties": properties, "scoring_algorithm": "None", "scoring_data": map[string]any{"value": ""}, "feedback": map[string]any{}})
 }
 
 // buildHotspot leaves image_url empty; PushQuiz fills it after the image upload.
