@@ -2,6 +2,11 @@
 schema: 1
 voice: ""
 feedback_guidance: ""
+corrections:
+  daily: half_back
+  major: agent
+  comment: "Corrections completed {date}: {from} → {to}"
+  teacher_call: "Score updated by teacher {date}: {from} → {to}"
 ---
 
 Starter file: no teacher-specific preferences are configured.
@@ -33,6 +38,15 @@ retakes:
 
 `retakes` supplies eligibility, window and cap when the teacher later directs assigning a retake and applying its credit. A missing block does not stop private creation and is not a reason to ask for release terms during routine scoring. Ask for missing terms when the teacher asks to assign the retake or apply credit.
 
-Reopening work for corrections is off unless the teacher selects it. To allow it, the teacher sets `correction_school_days` (the last day for corrections, counted in school days after the due date) in `late_work`, here or per course. A course line of `correction_school_days: 0` in `context/courses.md` turns off a window set here for that course. There is no fallback: with no value, no correction window exists, none is advertised, and nothing is reopened.
+Paper corrections. The `corrections` block above is what the Corrections page and the agent use. It is the teacher's to edit; the Engine only does the arithmetic.
+
+- `daily: half_back`: half of the missed points come back, rounded up to a whole point. A 78 out of 100 misses 22, so 11 come back and the entered score becomes 89. A 77 misses 23, 11.5 rounds up to 12, so it also becomes 89. It works the same on any point scale (half of points possible minus earned). Canvas's late policy still takes its deduction from the entered score, so a late paper stays late.
+- `major: agent`: a Major's new score is settled with the agent in conversation, not by formula.
+- One round per assignment. A student who already has a corrections comment on an assignment is done.
+- A score the teacher typed in Canvas by hand is kept. Only the comment is added.
+- "My call" changes no score. It adds only the `teacher_call` comment.
+- `comment` and `teacher_call` are what students see. Placeholders: `{date}`, `{from}`, `{to}` and `{earned}` (the score first earned). Reword them freely; keep them warm and plain.
+
+Corrections happen at the teacher's discretion, on any assignment, at any time. There is no correction window. An older `correction_school_days` line is ignored.
 
 Omit rules that do not apply. The late penalty and lowest late grade come from the course's Canvas late policy.

@@ -167,7 +167,7 @@ type Enrollment struct {
 	// CourseSectionID is the section this enrollment places the student in.
 	CourseSectionID int64      `json:"course_section_id"`
 	User            CanvasUser `json:"user"`
-	Grades    *struct {
+	Grades          *struct {
 		CurrentScore *json.Number `json:"current_score"`
 	} `json:"grades"`
 }
@@ -204,6 +204,7 @@ type Submission struct {
 	SubmittedAt                   *string                `json:"submitted_at"`
 	SubmittedAtKnown              bool                   `json:"-"`
 	GradedAt                      *string                `json:"graded_at"`
+	GraderID                      *int64                 `json:"grader_id,omitempty"`
 	CachedDueDate                 *string                `json:"cached_due_date"`
 	CachedDueDatePresent          bool                   `json:"-"`
 	Type                          string                 `json:"submission_type"`

@@ -73,7 +73,7 @@ Neither choice makes that decision disposable during a product update.
   offers no further submission, extra credit or correction points. Feedback
   still explains how to improve, and rationales and exemplars stay. A teacher's
   own correction system, from `Teacher_Override.md` or `context/grading.md`,
-  governs; remember it when expressed. The agent applies a teacher-set `correction_school_days` window when authoring directions and may reopen work with `set_dates` when directed; it never invents points.
+  governs; remember it when expressed. Since 2026-12-13 there is no correction window: paper corrections are the teacher's call (see `context/grading.md` `corrections`), and the agent may reopen work with `set_dates` when directed; it never invents points.
 - During Major scoring the agent writes the tutorial retake from what students
   missed and creates it privately: unpublished, assigned to nobody, omitted from
   the final grade. The agent assigns it with `set_dates` and applies credit with `set_submission` or `set_quiz_result` only on explicit teacher direction. Implemented in Dev with local tests only; no Canvas Live
@@ -244,7 +244,7 @@ time becomes a `Teacher_Override.md` entry once with the old file kept under
 `update-playbooks`, which replaces only playbooks still matching the previous
 shipped copy, keeps every teacher-edited one for background reconciliation, and
 leaves `context/` and `Teacher_Override.md` alone. A teacher who already chose a
-correction window (`correction_school_days`, `retakes`) or wrote their own
+correction policy (`retakes`) or wrote their own
 correction rules keeps them; a teacher who relied on the old default gets no
 offers until they choose a policy. Existing Canvas assignments are not edited.
 

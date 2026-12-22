@@ -1,6 +1,6 @@
 # Parent updates
 
-Updated 2026-11-07: full-term assignments below 70, with direct links, due dates and submission status. This replaces the correction-window email and its course-average skip rule.
+Updated 2026-11-07: full-term assignments below 70, with direct links, due dates and submission status. This replaces the earlier correction email and its course-average skip rule.
 
 The layout and cutoff below are defaults; follow the teacher's requested scope and selection when different. `pull_parent_report` accepts `from` and `through` (inclusive YYYY-MM-DD) or an exact named `period`, with an optional IANA `timezone`. Table selectors can combine `submission_statuses` and `below_percent` with `predicate_mode: "any"` for missing-or-low work; see `help formats`. The report contains current facts even when the selected due dates are historical. Exact undated and upcoming email selection is not yet supported.
 
@@ -18,7 +18,7 @@ After the links, add one short paragraph: before attending tutorials the student
 
 ## Required parent-update format
 
-Use one short introduction naming the class and requested term (for example **Term 2**) and giving the student's next steps as above, followed by one assignment list. Use the saved term's actual dates, not a rolling correction window.
+Use one short introduction naming the class and requested term (for example **Term 2**) and giving the student's next steps as above, followed by one assignment list. Use the saved term's actual dates, not a rolling window.
 
 | Assignment | Score |
 |---|---|

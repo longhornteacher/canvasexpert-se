@@ -22,7 +22,7 @@ An online assignment gets one submission: the Engine sends that when `allowed_at
 
 Read `late_work` in `context/grading.md` and the course's overrides in `context/courses.md`. Use `school_calendar` with `shift_days` from `due_at` for the teacher's cutoff or closing date. Set `lock_at` explicitly in the draft. Keep an explicit teacher-provided lock date. Omit the field when no closing rule or date applies. Use `gradebook.md` for personal extensions before a base cutoff could lock out a student.
 
-Write any late-work sentence or timetable directly into the draft. Explain the actual deadline and any teacher-authorized correction window in plain words. Include a point deduction only after checking the course's Canvas late policy with `canvas_get` at `/api/v1/courses/COURSE_ID/late_policy`. For a dated breakdown, calculate each date with `school_calendar`, use the assignment's own point scale and check the closing time against `lock_at`. Keep private allowances out of the directions. When copying or editing, preserve existing text unless the teacher requested changes.
+Write any late-work sentence or timetable directly into the draft. Explain the actual deadline in plain words. Include a point deduction only after checking the course's Canvas late policy with `canvas_get` at `/api/v1/courses/COURSE_ID/late_policy`. For a dated breakdown, calculate each date with `school_calendar`, use the assignment's own point scale and check the closing time against `lock_at`. Keep private allowances out of the directions. When copying or editing, preserve existing text unless the teacher requested changes.
 
 ## Write the draft
 

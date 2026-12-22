@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,11 +35,61 @@ type CourseConfig struct {
 	Courses    []Course `yaml:"courses"`
 }
 type GradingConfig struct {
-	Schema           int             `yaml:"schema"`
-	Voice            string          `yaml:"voice,omitempty"`
-	FeedbackGuidance string          `yaml:"feedback_guidance,omitempty"`
-	LateWork         *LateWorkPolicy `yaml:"late_work,omitempty"`
-	Retakes          *RetakePolicy   `yaml:"retakes,omitempty"`
+	Schema           int                `yaml:"schema"`
+	Voice            string             `yaml:"voice,omitempty"`
+	FeedbackGuidance string             `yaml:"feedback_guidance,omitempty"`
+	LateWork         *LateWorkPolicy    `yaml:"late_work,omitempty"`
+	Retakes          *RetakePolicy      `yaml:"retakes,omitempty"`
+	Corrections      *CorrectionsPolicy `yaml:"corrections,omitempty"`
+}
+
+// CorrectionsPolicy is the teacher's paper-corrections setup from
+// context/grading.md. The Engine holds no default wording: Comment and
+// TeacherCall are templates the teacher's context supplies, with {date},
+// {from}, {to} and {earned} filled in by the Engine. Daily "half_back" returns
+// half the missed points (see HalfBack); Major "agent" means the score is
+// settled in conversation, not by formula.
+type CorrectionsPolicy struct {
+	Daily       string `yaml:"daily,omitempty" json:"daily,omitempty"`
+	Major       string `yaml:"major,omitempty" json:"major,omitempty"`
+	Comment     string `yaml:"comment,omitempty" json:"comment,omitempty"`
+	TeacherCall string `yaml:"teacher_call,omitempty" json:"teacher_call,omitempty"`
+}
+
+// Validate keeps the two rule words to values the Engine understands.
+func (p *CorrectionsPolicy) Validate() error {
+	if p == nil {
+		return nil
+	}
+	if p.Daily != "" && p.Daily != "half_back" {
+		return fmt.Errorf("corrections.daily must be half_back")
+	}
+	if p.Major != "" && p.Major != "agent" {
+		return fmt.Errorf("corrections.major must be agent")
+	}
+	return nil
+}
+
+// HalfBack returns the entered score after a paper correction that returns
+// half of the missed points, rounded up to a whole point and never above
+// pointsPossible. changed is false (and the score unchanged) when earned is
+// already at or above pointsPossible. Late deductions are not handled here;
+// Canvas applies its late policy to the posted entered score.
+func HalfBack(pointsPossible, earned Decimal) (score Decimal, changed bool) {
+	possible, got := pointsPossible.Rat(), earned.Rat()
+	if possible == nil || got == nil || got.Cmp(possible) >= 0 {
+		return earned, false
+	}
+	half := new(big.Rat).Quo(new(big.Rat).Sub(possible, got), big.NewRat(2, 1))
+	back := new(big.Int).Div(half.Num(), half.Denom()) // floor; half is positive
+	if new(big.Rat).SetInt(back).Cmp(half) < 0 {
+		back.Add(back, big.NewInt(1))
+	}
+	next := new(big.Rat).Add(got, new(big.Rat).SetInt(back))
+	if next.Cmp(possible) > 0 {
+		next = possible
+	}
+	return RoundRat(next, 6), true
 }
 
 // RetakePolicy is the teacher's Major retake policy. CapPercent is the most a
@@ -66,9 +117,8 @@ func (p *RetakePolicy) Validate() error {
 
 // LateWorkPolicy stores the teacher’s rules for the agent. The Engine does not choose closing dates or author late-work text.
 type LateWorkPolicy struct {
-	// CorrectionSchoolDays is the teacher's correction window. Only a positive
-	// value offers corrections; there is no default. A course line of 0 turns
-	// off a window set in context/grading.md for that course.
+	// CorrectionSchoolDays is a retired correction window. It is still accepted
+	// so older files load, but nothing reads it: corrections have no window.
 	CorrectionSchoolDays *int `yaml:"correction_school_days,omitempty" json:"correction_school_days,omitempty"`
 	CloseAfterSchoolDays int  `yaml:"close_after_school_days,omitempty" json:"close_after_school_days,omitempty"`
 	ExtraTimeSchoolDays  int  `yaml:"extra_time_school_days,omitempty" json:"extra_time_school_days,omitempty"`
@@ -78,8 +128,8 @@ type LateWorkPolicy struct {
 	LateCutoffSchoolDays *int `yaml:"late_cutoff_school_days,omitempty" json:"late_cutoff_school_days,omitempty"`
 }
 
-// CorrectionWindow is the authorized correction window in school days; 0
-// means the teacher has not offered corrections.
+// CorrectionWindow returns the retired correction_school_days value. It is
+// ignored by the Engine; corrections have no window.
 func (p *LateWorkPolicy) CorrectionWindow() int {
 	if p == nil || p.CorrectionSchoolDays == nil || *p.CorrectionSchoolDays < 0 {
 		return 0

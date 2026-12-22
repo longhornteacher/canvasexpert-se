@@ -5,7 +5,7 @@
 ## Before starting
 
 - Commit `7b64d65` (both fixes below) and the commit adding this file are on local `dev` and were **not pushed** when this was written. Check `git status -sb`.
-- Branch `claude/paper-corrections-491c48` (four commits, worktree in `.claude/worktrees/`) exists **only on the PC where it was written**. It is not on GitHub. Don't clean up that worktree or branch before it is merged or pushed.
+- Branch `claude/paper-corrections-491c48` is merged into local `dev`, but the merge is on GitHub only once `dev` is pushed. Keep the branch and its worktree until then.
 - `go` on that PC's PATH is 1.27.0; packaging needs the pinned `.tools/go1.27.1/go/bin/go.exe` (`-GoExecutable`).
 
 ## Done in `7b64d65`
@@ -20,11 +20,8 @@
 
 ## Remaining work, in suggested order
 
-### 1. Merge paper corrections
-Follow [its handoff](HANDOFF_Paper_Corrections_2026-12-13.md); the copy on the branch has the implementation record.
-- A trial merge conflicts only in `docs/engine-capabilities.md` and `internal/localui/capabilities.go`. With `dev`'s `capabilities.go`, it builds and `internal/localui` tests pass.
-- `corrections.go` registers its page under the "Toolbox" menu, which 2.21.4 removed. Left alone, it creates a one-item Toolbox menu. Ask where it belongs; "Cool tools" uses orders 40–42.
-- Untested: the Post and "My call" writes, the roster and tray reads, and the page script. Add a fixture test for the two writes. The Canvas Live check in its handoff is still pending.
+### 1. Merge paper corrections: done 2026-12-21
+Merged into local `dev`, with fixes recorded in [its handoff](HANDOFF_Paper_Corrections_2026-12-13.md). The Canvas Live check there is still pending.
 
 ### 2. Smaller reference reads for agents
 Six tool descriptions in `internal/mcpserver/server.go` (`clear_work`, `set_submission`, `set_dates`, `set_quiz_result`, `school_calendar`, `gradebook_facts`) say "See engine_reference formats", which returns all of `engine-docs/formats.md` (131 KB). "Direct-write inputs" is about 3 KB and no focused topic includes it.
